@@ -5,7 +5,7 @@
 befold の配布 LP・ダウンロード計測・appcast プロキシ・分析ダッシュボードを
 1 つの Cloudflare Worker（Hono / TypeScript）で提供する。
 
-公開 URL: <https://befold.degino.com>（旧 URL <https://befold.tommy109.workers.dev> も恒久的に併存する。理由は [ADR 0007](../docs/adr/0007-distribution-site-custom-domain.md)）
+公開 URL: <https://befold.degino.com>（旧 URL <https://befold.tommy109.workers.dev> も併存する。残す理由は [ADR 0007](../docs/adr/0007-distribution-site-custom-domain.md)、止める条件は [ADR 0011](../docs/adr/0011-legacy-distribution-shutdown-conditions.md)）
 
 ## ルート
 
@@ -577,10 +577,13 @@ LP と詳細ページは言語ごとに URL を分ける（日本語 = `/` `/fea
 ## リクエスト先ホストと GitHub フォールバックの記録
 
 <!-- constrained-by ../docs/adr/0007-distribution-site-custom-domain.md -->
+<!-- constrained-by ../docs/adr/0011-legacy-distribution-shutdown-conditions.md -->
 
 配布サイトは 3 世代の URL すべてで応答している（GitHub Pages / `befold.tommy109.workers.dev` /
-`befold.degino.com`）。旧世代を止めてよいかは「旧ホストを叩くクライアントがゼロか」で
-決まる（ADR 0007 の決定 1）。それを観測するために `events.host` と `events.fallback` を持つ。
+`befold.degino.com`）。旧世代の配布経路を止めてよいかは、旧ホストと GitHub 経路への
+アクセスが一定期間ゼロかで決まる（条件は ADR 0011）。それを観測するために
+`events.host` と `events.fallback` を持つ。GitHub Pages は配布経路ではなく
+degino へ飛ばすだけなので、この条件の対象外として残している（TASK-489.3）。
 
 - **`host` は全 kind で値を持つ。** `recordEvent` がリクエスト URL から一括で導出し
   （`src/events.ts`）、`EventAttributes` には**含めていない**。経路ごとに渡す形にすると、
@@ -596,10 +599,13 @@ LP と詳細ページは言語ごとに URL を分ける（日本語 = `/` `/fea
 - **記録されないギャップが 3 つある。** 旧ホストの静的アセット（`notFound` →
   `ASSETS.fetch`）と `/healthz`、そして 404 ページ。前 2 つはクライアントの依存を
   示さないため、404 は LP の指標へ混ぜないために追っていない。
-- **`fallback` は R2 ミスで GitHub へ落ちた経路。** `appcast` / `dmg` / `dmg-invalid` /
-  `release-api` の 4 つで、`kind='github_fallback'` のときだけ非 NULL。この対応は
+- **`fallback` は R2 ミスで GitHub へ落ちた経路。** `appcast` / `archive-dmg` / `dmg` /
+  `dmg-invalid` / `release-api` の 5 つで、`kind='github_fallback'` のときだけ非 NULL。この対応は
   `eventSchema` の `refine` が強制する（doc コメントだけでは守られない）。ここが
   0 でないうちは GitHub 側の経路を止められない。
+- **`archive-dmg` は 0 にならない。** 旧バージョン一覧（`/releases`）からの配信で、R2 に
+  成果物を置き始める前のタグは GitHub にしか実体が無い。配置漏れではなく正常な経路なので
+  `dmg` と分けてある。これが続く限り、過去のリリースアセットは消せない（ADR 0011 の決定 3）。
 - **`dmg-invalid` は停止判断の材料に数えない。** `resolveDMGKey` がタグ・ファイル名を
   弾いたリクエスト（＝そもそも配布対象でない。パス探索を含む）で、R2 の欠落ではない。
   応答は `dmg` と同じ 302 だが、原因も対処も違う——片方は配置漏れの修正、もう片方は

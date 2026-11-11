@@ -3,8 +3,8 @@ id: TASK-489.4
 title: 条件を満たした旧世代の配布経路を実際に停止する
 status: To Do
 assignee: []
-created_date: '2026-08-16 02:01'
-updated_date: '2026-10-14 07:39'
+created_date: 2026-08-16 02:01
+updated_date: '2026-11-11T00:13:00Z'
 labels:
   - distribution
   - site
@@ -81,4 +81,10 @@ TASK-489.1 で ADR 0011（docs/adr/0011-legacy-distribution-shutdown-conditions.
 **次回判定日を 2026-11-19 に変更する**（旧ホストの最終 update_check 2026-08-21 の 90 日後）。前の Notes に書いた 2027-09-04 は無効。
 
 4a を 180 日から 90 日へ下げたのは 4b と揃えるため。4b は 4a の充足を要求するので、4a が長いと 4b の期間指定が意味を失う。
+
+【2026-10-14 の curl アクセスは判定から除外する（2026-11-11、ユーザー判断）】
+旧ホストに 2026-10-14 07:45 の curl アクセスがある（update_check 2 件、/dl/ v1.23.0 の download 1 件、legacy_redirect 1 件）。同じ visitor_token が 2 秒で新旧両ホストのトップ・appcast・/dl/ を一通り叩いており（計 8 件、ARTERIA Networks、JP）、配布経路の確認用スクリプトの形。ua_summary は curl で app_version も空、Sparkle クライアントではない。時刻は TASK-489 の更新（07:39）の 6 分後で、Notes 記録時の確認と見られる（確定はできない）。OS は curl の UA に含まれないため記録から判定できない。
+ADR 0011 の 4a は字面上「人間・ロボットとも」ゼロだが、これは出荷済みアプリの依存を測るための条件であり、確認用アクセスは対象外と判断した。除外しなければ判定日は 2027-01-12 になる。
+除外した上での状態（2026-11-11 実測）: 旧ホストの Sparkle の update_check は最終 2026-08-21、旧ホストの download は上記以外 0 件。github_fallback の fallback='dmg' は全期間 0 件（archive-dmg は旧版一覧からの正常な配信で、条件 1 の指標ではない）。**次回判定日 2026-11-19 は変えない。**
+今後、旧ホストを手で確かめるときは UA に目印を付ける（例: curl -A 'befold-probe'）と、判定時に機械的に除ける。
 <!-- SECTION:NOTES:END -->
