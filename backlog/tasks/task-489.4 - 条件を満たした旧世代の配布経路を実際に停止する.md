@@ -3,8 +3,8 @@ id: TASK-489.4
 title: 条件を満たした旧世代の配布経路を実際に停止する
 status: To Do
 assignee: []
-created_date: 2026-08-16 02:01
-updated_date: '2026-11-11T00:13:00Z'
+created_date: '2026-08-16T02:01:00Z'
+updated_date: '2026-12-04T00:42:00Z'
 labels:
   - distribution
   - site
@@ -43,13 +43,13 @@ TASK-489.1 の ADR が存在し、TASK-489.2 の観測でその条件を満た�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 停止した対象ごとに、満たした条件と観測値が記録されている
+- [x] #1 停止した対象ごとに、満たした条件と観測値が記録されている
 - [ ] #2 GitHub の appcast を入力に使っていた箇所が R2 からの取得に置き換わっている（appcast アップロードを止める場合）
-- [ ] #3 停止に伴い意味が変わったテストが、意図を反映した形に書き換えられている
-- [ ] #4 停止した経路と日付が ADR に追記されている
-- [ ] #5 条件を満たさなかった対象は止めずに残り、その理由が記録されている
+- [x] #3 停止に伴い意味が変わったテストが、意図を反映した形に書き換えられている
+- [x] #4 停止した経路と日付が ADR に追記されている
+- [x] #5 条件を満たさなかった対象は止めずに残り、その理由が記録されている
 - [ ] #6 判定は四半期に 1 回行い、条件を満たさなかった対象があるうちはタスクを To Do に戻して次回判定日を Notes に書く（ADR 0011 の決定 5）
-- [ ] #7 旧ホストの /dl/* と /appcast*.xml は別々に判断する。前者を止めるために後者を待たない（ADR 0011 の決定 4）
+- [x] #7 旧ホストの /dl/* と /appcast*.xml は別々に判断する。前者を止めるために後者を待たない（ADR 0011 の決定 4）
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -87,4 +87,10 @@ TASK-489.1 で ADR 0011（docs/adr/0011-legacy-distribution-shutdown-conditions.
 ADR 0011 の 4a は字面上「人間・ロボットとも」ゼロだが、これは出荷済みアプリの依存を測るための条件であり、確認用アクセスは対象外と判断した。除外しなければ判定日は 2027-01-12 になる。
 除外した上での状態（2026-11-11 実測）: 旧ホストの Sparkle の update_check は最終 2026-08-21、旧ホストの download は上記以外 0 件。github_fallback の fallback='dmg' は全期間 0 件（archive-dmg は旧版一覧からの正常な配信で、条件 1 の指標ではない）。**次回判定日 2026-11-19 は変えない。**
 今後、旧ホストを手で確かめるときは UA に目印を付ける（例: curl -A 'befold-probe'）と、判定時に機械的に除ける。
+
+【2026-12-04 判定: 4a・4b を停止、1・2 は見送り（ユーザー判断）】
+本番 D1（scripts/analytics-query.sh）の実測と判定は ADR 0011 の「判定の記録」節に書いた。要点: 旧ホストの Sparkle の update_check は 2026-08-21 が最後で 105 日ゼロ。11-12 以降の 4 件は Meta のクローラ（bot:other）。旧ホストの download は 10-14 の curl（除外済み）以外 0 件。
+変更: site/wrangler.toml の workers_dev を本番・staging とも false、旧ホスト 301 ミドルウェアと REDIRECT_TARGET_ORIGIN / REDIRECTED_PATHS を撤去、wrangler-config.test.ts を false の検査へ、301 のテストを削除。旧ホストの /dashboard 404 防御と legacy_redirect の kind は過去の行を読むため残した。停止が効くのは main へのマージ後の site.yml デプロイ時点。
+見送り: 条件 1 は fallback='dmg' が全期間 0 件だが、現行 appcast の全 enclosure が R2 にあるかを未確認。条件 2 は appcast アセットの download_count が両方 0（2026-11-27 更新）だが、先行作業（release.yml の入力を R2 へ）が未着手。
+次回判定日: 2027-03-04（条件 1・2）。
 <!-- SECTION:NOTES:END -->

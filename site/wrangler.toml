@@ -3,20 +3,15 @@ main = "src/index.ts"
 compatibility_date = "2026-07-28"
 compatibility_flags = ["nodejs_compat"]
 
-# 公開先は独自ドメイン befold.degino.com（下の routes）と、Cloudflare が用意する
-# *.workers.dev の 2 面。
+# 公開先は独自ドメイン befold.degino.com（下の routes）だけ。
 #
-# **workers_dev = true を消してはならない。** routes を書くと workers_dev は
-# 次回デプロイで false と推論される仕様があり（Cloudflare「workers.dev」）、
-# 明示指定しないと旧ホストが落ちる。旧ホストが落ちると、出荷済みアプリに
-# 焼き込まれた Sparkle フィード URL（befold.tommy109.workers.dev/appcast*.xml）と
-# 配信済み appcast の enclosure（/dl/*）が 404 になり、更新経路が止まる。
-# 停止時期は定めない（ADR 0007 の決定 1）。
+# 旧ホスト befold.tommy109.workers.dev は 2026-12-04 に停止した（ADR 0011 の
+# 決定 4）。routes を書くと workers_dev は false と推論されるが、停止は判断の
+# 結果なので推論に任せず明示する。true に戻すと止めた経路が黙って復活する。
 #
-# ダッシュボードの保護は Cloudflare Access（ADR 0007 の決定 5）。workers.dev にも
-# Access はかけられるが、保護面を 2 つ持つと片方だけ設定が抜ける形で破れるため、
-# ダッシュボードは新ドメイン専用とし旧ホストでは 404 を返す。
-workers_dev = true
+# ダッシュボードの保護は Cloudflare Access（ADR 0007 の決定 5）。保護面は
+# 新ドメインだけに置く。
+workers_dev = false
 
 # Cloudflare Access（self-hosted アプリケーション）の検証に使う値。秘密ではない
 # ため secret ではなく vars に置く。空のままだと /dashboard は 503 で閉じる
@@ -80,10 +75,10 @@ enabled = true
 # staging も独自ドメイン配下に置く（ADR 0007 の決定 4）。Custom Domain は
 # 本番でだけ効く経路なので、staging が持たないと「本番にしか存在しない条件を
 # 本番の前に踏む」という staging の意義が移行当日だけ空白になる。
-# workers_dev = true を残す理由は本番と同じ。
+# workers_dev = false は本番と揃える（staging の旧ホストも同時に停止）。
 [env.staging]
 name = "befold-staging"
-workers_dev = true
+workers_dev = false
 
 [env.staging.vars]
 ACCESS_TEAM_DOMAIN = "degino.cloudflareaccess.com"

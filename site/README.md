@@ -5,7 +5,7 @@
 befold の配布 LP・ダウンロード計測・appcast プロキシ・分析ダッシュボードを
 1 つの Cloudflare Worker（Hono / TypeScript）で提供する。
 
-公開 URL: <https://befold.degino.com>（旧 URL <https://befold.tommy109.workers.dev> も併存する。残す理由は [ADR 0007](../docs/adr/0007-distribution-site-custom-domain.md)、止める条件は [ADR 0011](../docs/adr/0011-legacy-distribution-shutdown-conditions.md)）
+公開 URL: <https://befold.degino.com>（旧 URL `befold.tommy109.workers.dev` は 2026-12-04 に停止した。条件と判定の記録は [ADR 0011](../docs/adr/0011-legacy-distribution-shutdown-conditions.md)）
 
 ## ルート
 
@@ -189,7 +189,7 @@ OAuth ログインを開けず `CLOUDFLARE_API_TOKEN` の未設定で失敗す�
 
 ## staging 環境
 
-公開 URL: <https://staging.befold.degino.com>（旧 URL <https://befold-staging.tommy109.workers.dev> も併存する）
+公開 URL: <https://staging.befold.degino.com>（旧 URL `befold-staging.tommy109.workers.dev` は本番と同時に停止した）
 
 本番の分析データを汚さずに、シークレット・バインディング・実 D1・マイグレーション
 適用順序といった「本番にしか存在しない条件」を確認するための環境。デプロイ後の
@@ -579,10 +579,11 @@ LP と詳細ページは言語ごとに URL を分ける（日本語 = `/` `/fea
 <!-- constrained-by ../docs/adr/0007-distribution-site-custom-domain.md -->
 <!-- constrained-by ../docs/adr/0011-legacy-distribution-shutdown-conditions.md -->
 
-配布サイトは 3 世代の URL すべてで応答している（GitHub Pages / `befold.tommy109.workers.dev` /
-`befold.degino.com`）。旧世代の配布経路を止めてよいかは、旧ホストと GitHub 経路への
-アクセスが一定期間ゼロかで決まる（条件は ADR 0011）。それを観測するために
-`events.host` と `events.fallback` を持つ。GitHub Pages は配布経路ではなく
+配布サイトは GitHub Pages と `befold.degino.com` で応答している。旧ホスト
+`befold.tommy109.workers.dev` は ADR 0011 の条件を満たして 2026-12-04 に停止した。
+旧世代の配布経路を止めてよいかは、旧ホストと GitHub 経路へのアクセスが一定期間
+ゼロかで決まる（条件は ADR 0011）。それを観測するために `events.host` と
+`events.fallback` を持つ。旧ホストの行は停止前の記録として残る。GitHub Pages は配布経路ではなく
 degino へ飛ばすだけなので、この条件の対象外として残している（TASK-489.3）。
 
 - **`host` は全 kind で値を持つ。** `recordEvent` がリクエスト URL から一括で導出し
@@ -591,11 +592,9 @@ degino へ飛ばすだけなので、この条件の対象外として残して�
 - **値は既知ホスト名そのものか `other`。** 分類は `src/lib/hosts.ts` の `classifyHost` で、
   ホスト名リテラルはそのファイルだけに置く（同決定 6）。生の Host ヘッダは任意の値を
   送れるので、そのまま列へ入れるとカーディナリティが発散する。
-- **旧ホストの HTML ページは 301 するので `visit` にならない。** 301 は
-  `legacy_redirect` として記録する（`src/index.ts`）。`visit` として記録すると、301 を
-  追った先の正規ホストでも `visit` が記録され、ページアクセス数が二重に数えられる。
-  機械向けの経路（appcast・`/dl/`・`/download`）は 301 せず素通しなので、旧ホストの
-  ままホスト別に出る——ADR 0007 の停止条件が見ているのはこちら。
+- **`legacy_redirect` は停止前の記録だけ。** 旧ホストの HTML ページを新ドメインへ
+  301 していたときの記録で、停止に伴い 301 のミドルウェアは撤去した。過去の行を
+  ダッシュボードで読むため、kind としては残している。
 - **記録されないギャップが 3 つある。** 旧ホストの静的アセット（`notFound` →
   `ASSETS.fetch`）と `/healthz`、そして 404 ページ。前 2 つはクライアントの依存を
   示さないため、404 は LP の指標へ混ぜないために追っていない。
@@ -721,7 +720,8 @@ Access が張れるようになったため撤去した。
 - `ACCESS_TEAM_DOMAIN`（`<team>.cloudflareaccess.com`）と `ACCESS_AUD`（アプリケーションの
   Application Audience タグ）は秘密ではないため `wrangler.toml` の `[vars]` に置く。
   どちらかが空なら 503 で閉じる。
-- 旧ホスト（`*.workers.dev`）の `/dashboard` と `/dashboard/*` は 404 を返す。301 で
-  新ドメインへ送る形は取らない（保護対象の入口を 2 つに増やさないため）。
+- 旧ホスト（`*.workers.dev`）の `/dashboard` と `/dashboard/*` は 404 を返す。旧ホストは
+  停止済みだが、`workers_dev` を誤って戻したときに保護対象の入口が 2 つに増えないよう
+  この防御は残す。
 - ブラウザは Access のセッション Cookie を同一オリジンの後続リクエストにも送るため、
   ヘッダを設定できない `EventSource`（SSE）もそのまま動作する。

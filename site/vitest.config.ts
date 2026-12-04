@@ -34,9 +34,8 @@ async function readAnalyticsSource(): Promise<string> {
 }
 
 /**
- * Worker の公開面（Custom Domain と workers.dev）の設定そのもの。routes を
- * 書くと workers_dev は次回デプロイで false と推論される仕様があるため、
- * 設定ファイルの記述をテストで固定する（ADR 0007 の決定 1 の担保）。
+ * Worker の公開面（Custom Domain と workers.dev）の設定そのもの。旧ホストの
+ * 停止（ADR 0011 の決定 4）を設定ファイルの記述としてテストで固定する。
  */
 const WRANGLER_TOML = path.join(import.meta.dirname, 'wrangler.toml')
 
