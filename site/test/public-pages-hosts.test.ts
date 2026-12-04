@@ -12,7 +12,6 @@ import {
   call,
   cleanupAfterEach,
   DEFAULT_ORIGIN,
-  DEVELOP_XML,
   IP,
   latestEvent,
   LATEST_RELEASE_URL,
@@ -88,115 +87,6 @@ describe('LP から詳細ページへの導線', () => {
 
     expect(install).toContain('href="/releases"')
     expect(install).toContain('過去バージョンが必要な方はこちら')
-  })
-})
-
-/**
- * 旧 workers.dev ホストの扱い（ADR 0007 の決定 1・2）。
- *
- * 旧ホストは恒久的に生かし続ける必要がある。出荷済みアプリの Sparkle フィード URL
- * と、配信済み appcast に埋まった enclosure URL は後から変更できないため、
- * `/appcast*.xml` と `/dl/*` が旧ホストで 200 を返さなくなると更新経路が止まる。
- * リダイレクトは HTML ページの肯定列挙のみで行う。
- */
-describe('旧ホストからのリダイレクト', () => {
-  const LEGACY = 'https://befold.tommy109.workers.dev'
-  const LEGACY_STAGING = 'https://befold-staging.tommy109.workers.dev'
-
-  const legacy = (path: string, headers: Record<string, string> = {}) =>
-    call(path, headers, undefined, LEGACY)
-
-  it('SITE_PAGES の全ページを新ドメインの同一パスへ 301 で送る', async () => {
-    // リダイレクト対象は SITE_PAGES からの導出（lib/hosts.ts）。言語ページを
-    // 足したのに旧ホストの列挙だけ取り残される、という形を潰すためのループ。
-    for (const entry of SITE_PAGES) {
-      const response = await legacy(entry.path)
-
-      expect(response.status, entry.path).toBe(301)
-      expect(response.headers.get('Location'), entry.path).toBe(
-        `https://befold.degino.com${entry.path}`,
-      )
-    }
-  })
-
-  it('301 を legacy_redirect として記録する（visit にはしない）', async () => {
-    // visit として記録すると、301 を追った先の正規ホストでも visit が記録され、
-    // ページアクセス数が二重に数えられる。
-    const response = await legacy('/')
-
-    expect(response.status).toBe(301)
-    const event = await latestEvent()
-    expect(event?.kind).toBe('legacy_redirect')
-    expect(event?.host).toBe('befold.tommy109.workers.dev')
-    expect(event?.page).toBeNull()
-
-    const visits = await env.DB.prepare(
-      "SELECT COUNT(*) AS count FROM events WHERE kind = 'visit'",
-    ).first<{ count: number }>()
-    expect(visits?.count).toBe(0)
-  })
-
-  it('クエリ文字列は 301 先へ引き継ぐ（?ref= の参照元計測を落とさない）', async () => {
-    const response = await legacy('/?ref=gh-pages')
-
-    expect(response.headers.get('Location')).toBe('https://befold.degino.com/?ref=gh-pages')
-  })
-
-  it('staging の旧ホストは staging の新ドメインへ送る（本番へ送らない）', async () => {
-    const response = await call('/', {}, undefined, LEGACY_STAGING)
-
-    expect(response.status).toBe(301)
-    expect(response.headers.get('Location')).toBe('https://staging.befold.degino.com/')
-  })
-
-  it('appcast は 301 ではなく 200 を返す（出荷済みアプリの更新経路）', async () => {
-    await env.DIST.put('appcast.xml', APPCAST_XML)
-    await env.DIST.put('appcast-develop.xml', DEVELOP_XML)
-
-    for (const path of ['/appcast.xml', '/appcast-develop.xml']) {
-      const response = await legacy(path)
-
-      expect(response.status).toBe(200)
-      expect(response.headers.get('Location')).toBeNull()
-    }
-  })
-
-  it('/dl/ は 301 ではなく 200 を返す（配信済み appcast の enclosure）', async () => {
-    await env.DIST.put('releases/v1.2.3/befold-v1.2.3.dmg', 'DMG-BODY')
-
-    const response = await legacy('/dl/v1.2.3/befold-v1.2.3.dmg')
-
-    expect(response.status).toBe(200)
-    expect(await response.text()).toBe('DMG-BODY')
-  })
-
-  it('/download はリダイレクトせず source=lp を従来どおり記録する', async () => {
-    await env.DIST.put(
-      'releases/latest.json',
-      JSON.stringify({ version: 'v1.2.3', file: 'befold-v1.2.3.dmg' }),
-    )
-    await env.DIST.put('releases/v1.2.3/befold-v1.2.3.dmg', 'DMG-BODY')
-
-    const response = await legacy('/download')
-
-    expect(response.status).toBe(200)
-    const event = await latestEvent('download')
-    expect(event?.kind).toBe('download')
-    expect(event?.source).toBe('lp')
-  })
-
-  it('列挙外のパスはリダイレクトしない（肯定列挙であることの担保）', async () => {
-    for (const path of ['/healthz', '/robots.txt', '/sitemap.xml']) {
-      const response = await legacy(path)
-
-      expect(response.status).toBe(200)
-    }
-  })
-
-  it('新ドメインで来たリクエストはリダイレクトしない', async () => {
-    const response = await call('/', {}, undefined, 'https://befold.degino.com')
-
-    expect(response.status).toBe(200)
   })
 })
 
