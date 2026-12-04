@@ -199,9 +199,9 @@ struct ViewerWindowControllerSourceModeTests {
         #expect(controller.displayMode == .source)
     }
 
-    /// cmd+U はレンダリング側から離れたモードも覚える。レンダリング差分(⌘4)から
-    /// ソースへ行って戻ると、ただのレンダリング表示ではなくレンダリング差分へ戻る(TASK-483)。
-    @Test("レンダリング差分中の cmd+U 往復でレンダリング差分に戻る")
+    /// cmd+U は差分の有無を保って側を替える(TASK-934)。レンダリング差分からはソース差分へ移り、
+    /// 戻るとただのレンダリング表示ではなくレンダリング差分へ戻る(TASK-483)。
+    @Test("レンダリング差分中の cmd+U 往復はソース差分を経てレンダリング差分に戻る")
     func toggleSourceViewRoundTripPreservesRenderedDiffMode() {
         let markdown = URL(fileURLWithPath: "/mock/note.md")
         let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.renderedDiff")
@@ -214,10 +214,32 @@ struct ViewerWindowControllerSourceModeTests {
         #expect(controller.displayMode == .renderedDiff)
 
         controller.toggleSourceView(nil)
-        #expect(controller.displayMode == .source)
+        #expect(controller.displayMode == .diff)
 
         controller.toggleSourceView(nil)
 
+        #expect(controller.displayMode == .renderedDiff)
+    }
+
+    /// ⌘1 / ⌘2 と ⌘3 が窓の表示モードへ届く配線(行き先の規則そのものは
+    /// `ViewerDisplayModeTransitionTests` が測る / TASK-934)。
+    @Test("⌘1 / ⌘2 は差分を保って側を替え、⌘3 はいまの側のまま差分を外す")
+    func sideSelectionKeepsDiffAndDiffToggleDropsIt() {
+        let markdown = URL(fileURLWithPath: "/mock/note.md")
+        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.sideAndDiff")
+        let controller = ViewerWindowControllerFixture(
+            file: markdown, contents: "# a", defaults: defaults
+        ).controller
+        defer { controller.close() }
+
+        controller.setDisplayMode(.diff)
+        controller.selectSide(toSource: false)
+        #expect(controller.displayMode == .renderedDiff)
+
+        controller.toggleDiff(nil)
+        #expect(controller.displayMode == .rendered)
+
+        controller.toggleDiff(nil)
         #expect(controller.displayMode == .renderedDiff)
     }
 

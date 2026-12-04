@@ -9,6 +9,8 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
     static let backItemIdentifier = NSToolbarItem.Identifier("historyBack")
     static let forwardItemIdentifier = NSToolbarItem.Identifier("historyForward")
     static let lineNumbersItemIdentifier = NSToolbarItem.Identifier("lineNumbers")
+    static let diffItemIdentifier = NSToolbarItem.Identifier("diff")
+    static let diffLayoutItemIdentifier = NSToolbarItem.Identifier("diffLayout")
     static let bookmarkItemIdentifier = NSToolbarItem.Identifier("bookmark")
 
     /// ツールバー構成。この並びが既定の表示順になり、生成・再同期・許可アイテム一覧は
@@ -17,9 +19,9 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
     /// 読み取り専用の構成表。分割した extension(+State / +ToolbarDelegate)から参照するため
     /// internal だが、書き換えてよい場所は無く、変更はこの宣言そのものを直すことで行う。
     ///
-    /// 差分機能のフィーチャーゲートはこの構成を変えない。差分レイアウトの切替は
-    /// 独立したアイテムではなくモード切替セグメント（差分セグメントの再クリック）が担い、
-    /// 差分セグメント自体の有無は `ModeSegments.all` が決めるため。
+    /// 差分は表示の側(セグメント)とは別軸のオン・オフなので、独立したボタンにしている
+    /// (TASK-934)。差分レイアウト(上下/左右)のボタンを隣に置いて 1 つのまとまりにし、
+    /// ブックマークとの間には `.space` を挟む(隣接するボタンはツールバーが 1 つの枠へまとめるため)。
     static let layout: [ToolbarEntry] = [
         .system(.toggleSidebar), .system(.sidebarTrackingSeparator),
         .item(ToolbarItemSpec(
@@ -55,6 +57,21 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
             menuAction: nil,
             applyState: { $0.applyModeToggleState(to: $1) }
         )),
+        .item(ToolbarItemSpec(
+            identifier: diffItemIdentifier,
+            labelKey: "menu.view.showDiff",
+            view: .button(symbol: "plus.forwardslash.minus", action: #selector(diffItemClicked(_:))),
+            menuAction: #selector(diffItemClicked(_:)),
+            applyState: { $0.applyDiffState(to: $1) }
+        )),
+        .item(ToolbarItemSpec(
+            identifier: diffLayoutItemIdentifier,
+            labelKey: "menu.view.diffSideBySide",
+            view: .button(symbol: "rectangle.split.2x1", action: #selector(diffLayoutItemClicked(_:))),
+            menuAction: #selector(diffLayoutItemClicked(_:)),
+            applyState: { $0.applyDiffLayoutState(to: $1) }
+        )),
+        .system(.space),
         .item(ToolbarItemSpec(
             identifier: bookmarkItemIdentifier,
             labelKey: "menu.bookmarks.add",

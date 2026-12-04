@@ -139,7 +139,7 @@ self_test() {
   trap 'rm -f "$tmp"' RETURN
   cat > "$tmp" <<'EOF'
 削除済みの例: `BookmarkShortcut.keyEquivalent(isSourceDiffEnabled:)`
-実在する例: `ModeSegments.symbol(for:isSideBySide:)`
+実在する例: `ViewerDisplayMode.switchingSide(toSource:canSelect:)`
 実在する init: `ZoomStore.init(defaults:)`
 存在しないラベルの init: `ZoomStore.init(nonexistentLabel:)`
 EOF
@@ -153,7 +153,7 @@ EOF
     echo "self-test 失敗: 存在しないラベルの init 引用を検知できませんでした" >&2
     return 1
   fi
-  if echo "$out" | grep -q 'ModeSegments'; then
+  if echo "$out" | grep -q 'switchingSide'; then
     echo "self-test 失敗: 実在するシンボルを誤検知しました" >&2
     echo "$out" >&2
     return 1

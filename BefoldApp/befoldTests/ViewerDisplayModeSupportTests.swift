@@ -32,7 +32,7 @@ struct ViewerDisplayModeSupportTests {
     }
 
     /// レンダリング差分を持たない種別では、ソース差分(描けなければレンダリング表示)へ落とす。
-    /// Markdown はソース差分(⌘3)とレンダリング差分(⌘4)の両方を持ち、どちらも降格しない。
+    /// Markdown はソース差分とレンダリング差分の両方を持ち、どちらも降格しない。
     @Test("Markdown はソース差分とレンダリング差分を両方保つ")
     func markdownKeepsBothDiffs() {
         #expect(ViewerDisplayMode.diff.supported(for: markdown) == .diff)
@@ -52,7 +52,6 @@ struct ViewerDisplayModeSupportTests {
         #expect(!ViewerDisplayMode.renderedDiff.isSourceMode)
         #expect(ViewerDisplayMode.renderedDiff.showsDiff)
         #expect(ViewerDisplayMode.diff.isSourceMode)
-        #expect(ViewerDisplayMode(menuItemTag: 4) == .renderedDiff)
     }
 
     /// 差分は、ビルド構成によらずそのまま差分として読む(TASK-187)。

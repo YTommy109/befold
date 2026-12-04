@@ -10,11 +10,11 @@ import AppKit
 struct ToolbarItemSpec {
     /// アイテムの view の種類と、その生成に必要なシンボル・アクション。
     enum ViewKind {
-        /// 単一シンボルのボタン(行番号・ブックマーク)。
+        /// 単一シンボルのボタン(行番号・差分・ブックマーク)。
         case button(symbol: String, action: Selector)
         /// 履歴ナビゲーション用ボタン。primaryOffset の符号で戻る/進むを決める。
         case historyButton(symbol: String, offset: Int)
-        /// レンダリング/ソース/差分のモード切替セグメント。
+        /// レンダリング/ソースの表示の側を選ぶセグメント(差分は独立したボタン / TASK-934)。
         case modeSegments
     }
 

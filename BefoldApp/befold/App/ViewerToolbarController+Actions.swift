@@ -8,17 +8,21 @@ import AppKit
 /// 型の外から直接呼ばない。
 extension ViewerToolbarController {
     /// モード切替セグメントコントロールの選択変更を受けて呼ばれる。
-    /// 差分表示中に差分セグメントを押し直した場合だけ、モード選択ではなく
-    /// レイアウト切替として扱う。「すでに差分だったか」は host の状態で判定する
-    /// (sender.selectedSegment は AppKit がクリック時点で更新済みのため、
-    /// 押す前の状態を知る手掛かりにならない)。
+    /// 選ぶのは表示の側だけで、差分の有無は host が保つ(TASK-934)。
     @objc func modeSegmentChanged(_ sender: NSSegmentedControl) {
         let index = sender.selectedSegment
         guard ModeSegments.all.indices.contains(index), let host else { return }
-        switch ModeSegments.action(for: ModeSegments.all[index], current: host.effectiveDisplayMode) {
-        case .toggleDiffLayout: host.toggleDiffLayout(sender)
-        case let .select(mode): host.setDisplayMode(mode)
-        }
+        host.selectSide(toSource: ModeSegments.all[index].isSourceMode)
+    }
+
+    /// 差分ボタン・メニュー表現の共通アクション。host へトグルを委譲する。
+    @objc func diffItemClicked(_ sender: Any?) {
+        host?.toggleDiff(sender)
+    }
+
+    /// 差分レイアウトボタン・メニュー表現の共通アクション。host へトグルを委譲する。
+    @objc func diffLayoutItemClicked(_ sender: Any?) {
+        host?.toggleDiffLayout(sender)
     }
 
     /// 行番号ボタン・メニュー表現の共通アクション。host へトグルを委譲する。

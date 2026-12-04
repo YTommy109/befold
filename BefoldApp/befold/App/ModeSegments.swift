@@ -1,52 +1,43 @@
 import AppKit
 
-/// モード切替セグメントに並べる表示モードと、その順序。
+/// モード切替セグメントに並べる表示の側(レンダリング / ソース)と、その順序。
+/// 差分はセグメントではなく独立したオン・オフのボタン(⌘3)が担う(TASK-934)。
 ///
-/// セグメントの添字はこの配列の添字で解決し、`ViewerDisplayMode` の値そのものからは導かない。
-/// 並びと個数を決めるのは `all` だけであり、添字を列挙の rawValue に直結させると、
-/// 並びを変えた瞬間にソースを選んだつもりで差分が選ばれるような静かな取り違えになる。
+/// セグメントの添字・メニューのタグはこの配列の添字で解決し、`ViewerDisplayMode` の値そのものからは
+/// 導かない。並びと個数を決めるのは `all` だけであり、添字を列挙の rawValue に直結させると、
+/// 並びを変えた瞬間にソースを選んだつもりでレンダリングが選ばれるような静かな取り違えになる。
 @MainActor
 enum ModeSegments {
-    static let all: [ViewerDisplayMode] = [.rendered, .source, .diff, .renderedDiff]
+    static let all: [ViewerDisplayMode] = [.rendered, .source]
 
-    /// セグメントの表示に使う SF Symbol 名。
-    ///
-    /// 差分セグメントだけは固定ではなく、**現在の差分レイアウトの絵**を出す。
-    /// インラインは 1 カラムに +/- 行が混ざる見た目、左右分割は 2 面の分割そのもので、
-    /// どちらのアイコンもそのレイアウトを写している。これによりセグメントが
-    /// 「いまどちらのレイアウトか」の表示を兼ね、独立したレイアウトボタンが要らなくなる。
-    /// レイアウトを引数で受けるのは、両方の状態をユニットテストで押さえるため。
-    static func symbol(for mode: ViewerDisplayMode, isSideBySide: Bool) -> String {
-        switch mode {
-        case .rendered: "doc.richtext"
-        case .source: "chevron.left.forwardslash.chevron.right"
-        case .diff: isSideBySide ? "rectangle.split.2x1" : "plus.forwardslash.minus"
-        // レンダリング差分はレイアウトを持たない(常に 1 カラム)ので固定の絵にする。
-        case .renderedDiff: "doc.badge.plus"
-        }
+    /// いまのモードがどのセグメントに当たるか。差分の有無は問わず側だけで決める
+    /// (`firstIndex(of:)` で引くと `.diff` / `.renderedDiff` が見つからず、無言で先頭が選ばれる)。
+    static func index(for mode: ViewerDisplayMode) -> Int {
+        all.firstIndex { $0.isSourceMode == mode.isSourceMode } ?? 0
     }
 
-    /// 差分セグメントのクリックが「モード選択」と「レイアウト切替」のどちらになるか。
-    enum SegmentAction: Equatable {
-        case select(ViewerDisplayMode)
-        case toggleDiffLayout
+    /// View メニューの ⌘1 / ⌘2 が「どちらの側を選ぶ項目か」を運ぶタグ。キー(数字)も兼ねる。
+    /// NSMenuItem.tag の既定値は 0 で「未設定」と区別できないため 1 から振る。
+    static func menuItemTag(for side: ViewerDisplayMode) -> Int {
+        index(for: side) + 1
     }
 
-    /// クリックされたセグメントと、押す前の表示モードから動作を決める。
-    ///
-    /// 差分表示中に差分セグメントを押し直したときだけレイアウト切替になる。判定を
-    /// 純粋関数にしているのは、AppKit のイベントを起こさずに両方の分岐を
-    /// テストで押さえるため。
-    static func action(for tapped: ViewerDisplayMode, current: ViewerDisplayMode) -> SegmentAction {
-        tapped == .diff && current == .diff ? .toggleDiffLayout : .select(tapped)
+    /// メニュー項目のタグから側を復元する。該当が無ければ nil（他の項目のタグ）。
+    static func side(menuItemTag tag: Int) -> ViewerDisplayMode? {
+        all.indices.contains(tag - 1) ? all[tag - 1] : nil
     }
 
-    static func labelKey(for mode: ViewerDisplayMode) -> String.LocalizationValue {
-        switch mode {
-        case .rendered: "toolbar.mode.preview"
-        case .source: "toolbar.mode.source"
-        case .diff: "toolbar.mode.diff"
-        case .renderedDiff: "toolbar.mode.renderedDiff"
-        }
+    /// 側のセグメントに使う SF Symbol 名。
+    static func symbol(for side: ViewerDisplayMode) -> String {
+        side.isSourceMode ? "chevron.left.forwardslash.chevron.right" : "doc.richtext"
+    }
+
+    static func labelKey(for side: ViewerDisplayMode) -> String.LocalizationValue {
+        side.isSourceMode ? "toolbar.mode.source" : "toolbar.mode.preview"
+    }
+
+    /// View メニューの ⌘1 / ⌘2 の項目名のローカライズキー。
+    static func menuLabelKey(for side: ViewerDisplayMode) -> String.LocalizationValue {
+        side.isSourceMode ? "menu.view.showSource" : "menu.view.showRendered"
     }
 }

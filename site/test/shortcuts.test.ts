@@ -6,7 +6,6 @@ import {
   formatShortcut,
   type MenuShortcutItem,
   parseSwiftMenuShortcuts,
-  parseSwiftMenuItemTags,
   parseSwiftModeSegments,
   parseSwiftStringConstants,
   shortcutsInProse,
@@ -22,18 +21,16 @@ import { SHORTCUTS } from '../src/views/features'
 
 const parsed = parseSwiftMenuShortcuts(env.TEST_MAIN_MENU_BUILDER_SWIFT)
 
+/** 表示の側の項目のキー等価（メニュー定義に現れる計算式）。 */
+const SIDE_KEY_EXPRESSION = 'String(ModeSegments.menuItemTag(for: side))'
+
 /**
- * 表示モードの ⌘1〜⌘3 のキー。メニュー定義には `String(mode.menuItemTag)` の
- * 計算値としてしか現れないため、参照先（ModeSegments.all の並びと
- * ViewerDisplayMode.menuItemTag の対応）をパースして静的に解決する。
- * タグが引けなければモード名がそのまま残り、下の期待値と一致せず落ちる。
+ * 表示の側の ⌘1 / ⌘2 のキー。メニュー定義には計算値としてしか現れないため、
+ * 参照先（ModeSegments.all の並び。キーは 1 始まりの位置）をパースして静的に解決する。
  */
-const displayModeKeys = (() => {
-  const tags = parseSwiftMenuItemTags(env.TEST_VIEWER_DISPLAY_MODE_SWIFT)
-  return parseSwiftModeSegments(env.TEST_MODE_SEGMENTS_SWIFT).map((name) =>
-    String(tags.get(name) ?? name),
-  )
-})()
+const displayModeKeys = parseSwiftModeSegments(env.TEST_MODE_SEGMENTS_SWIFT).map((_, index) =>
+  String(index + 1),
+)
 
 /**
  * MainMenuBuilder*.swift でキー等価を与えている項目の全件。
@@ -47,7 +44,7 @@ const displayModeKeys = (() => {
  * 固定して、割り当ての増減・変更が必ずこのテストに現れるようにする。
  *
  * ここが落ちたら、この表と features.tsx の SHORTCUTS を更新すること。
- * `keyEquivalent` がリテラルでない項目（表示モードの ⌘1〜）は、参照先の
+ * `keyEquivalent` がリテラルでない項目（表示の側の ⌘1 / ⌘2）は、参照先の
  * Swift ソースから displayModeKeys として解決する。
  */
 const EXPECTED_MENU_ITEMS: {
@@ -128,10 +125,11 @@ const EXPECTED_MENU_ITEMS: {
   { localizationKey: 'menu.window.minimize', keyEquivalent: '"m"', modifiers: null },
   { localizationKey: 'menu.help.visitWebsite', keyEquivalent: '"?"', modifiers: null },
   {
-    localizationKey: 'mode.menuLabelKey',
-    keyEquivalent: 'String(mode.menuItemTag)',
+    localizationKey: 'ModeSegments.menuLabelKey(for: side)',
+    keyEquivalent: SIDE_KEY_EXPRESSION,
     modifiers: ['.command'],
   },
+  { localizationKey: 'menu.view.showDiff', keyEquivalent: '"3"', modifiers: ['.command'] },
   {
     localizationKey: 'menu.view.diffSideBySide',
     keyEquivalent: '"\\\\"',
@@ -214,9 +212,9 @@ function implementedShortcuts(): Set<string> {
   return shortcuts
 }
 
-/** 1 項目が表すキーの列。表示モードの項目だけ複数キー（⌘1〜⌘3）へ展開する。 */
+/** 1 項目が表すキーの列。表示の側の項目だけ複数キー（⌘1 / ⌘2）へ展開する。 */
 function resolveKeys(item: MenuShortcutItem): string[] {
-  if (item.keyEquivalent === 'String(mode.menuItemTag)') return displayModeKeys
+  if (item.keyEquivalent === SIDE_KEY_EXPRESSION) return displayModeKeys
   const key = resolveKeyEquivalent(item.keyEquivalent)
   return key === null ? [] : [key]
 }
@@ -255,17 +253,17 @@ describe('MainMenuBuilder.swift のパース', () => {
       .map((item) => item.keyEquivalent)
       .filter((expression) => resolveKeyEquivalent(expression) === null)
 
-    // 表示モードの項目だけは単キーとして解決できず、displayModeKeys へ展開される。
+    // 表示の側の項目だけは単キーとして解決できず、displayModeKeys へ展開される。
     // ここが増えたら、解決の手段を用意してから期待値を更新すること。
-    expect(unresolved).toEqual(['String(mode.menuItemTag)'])
+    expect(unresolved).toEqual([SIDE_KEY_EXPRESSION])
   })
 
   it('ブックマークのキー等価を BookmarkShortcut から解決する', () => {
     expect(resolveKeyEquivalent('BookmarkShortcut.keyEquivalent')).toBe('d')
   })
 
-  it('表示モードのキーを ModeSegments と ViewerDisplayMode から解決する', () => {
-    expect(displayModeKeys).toEqual(['1', '2', '3', '4'])
+  it('表示の側のキーを ModeSegments の並びから解決する', () => {
+    expect(displayModeKeys).toEqual(['1', '2'])
   })
 })
 

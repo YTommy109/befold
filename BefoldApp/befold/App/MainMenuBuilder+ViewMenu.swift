@@ -142,20 +142,25 @@ extension MainMenuBuilder {
         )
     }
 
-    /// 表示モードの選択項目(⌘1〜⌘4)と差分レイアウトの切替(⌘\\)を View メニューへ足す。
+    /// 表示の側(⌘1 / ⌘2)・差分のオン・オフ(⌘3)・差分レイアウトの切替(⌘\\)を View メニューへ足す。
     ///
-    /// どのモードを選ぶ項目かは NSMenuItem.tag が運ぶため、項目ごとにセレクタを増やさない。
+    /// どちらの側を選ぶ項目かは NSMenuItem.tag が運ぶため、項目ごとにセレクタを増やさない。
     /// 並びと個数は `ModeSegments.all` だけが決める(ツールバーのセグメントと同じ源)。
     static func addDisplayModeItems(to menu: NSMenu) {
-        for mode in ModeSegments.all {
-            let item = menu.addLocalizedItem(
-                mode.menuLabelKey,
+        for side in ModeSegments.all {
+            menu.addLocalizedItem(
+                ModeSegments.menuLabelKey(for: side),
                 action: #selector(ViewerWindowController.selectDisplayMode(_:)),
-                keyEquivalent: String(mode.menuItemTag),
+                keyEquivalent: String(ModeSegments.menuItemTag(for: side)),
                 modifiers: [.command]
-            )
-            item.tag = mode.menuItemTag
+            ).tag = ModeSegments.menuItemTag(for: side)
         }
+        menu.addLocalizedItem(
+            "menu.view.showDiff",
+            action: #selector(ViewerWindowController.toggleDiff(_:)),
+            keyEquivalent: "3",
+            modifiers: [.command]
+        )
         menu.addLocalizedItem(
             "menu.view.diffSideBySide",
             action: #selector(ViewerWindowController.toggleDiffLayout(_:)),

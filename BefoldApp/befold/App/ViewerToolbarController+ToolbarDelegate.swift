@@ -62,13 +62,12 @@ extension ViewerToolbarController {
         }
     }
 
-    /// レンダリング/ソース(/差分)のモード切替セグメントコントロールを生成する。
+    /// レンダリング/ソースのモード切替セグメントコントロールを生成する。
     /// セグメントの並びと個数は ModeSegments.all だけが決める。
     private func makeModeSegmentedControl() -> NSSegmentedControl {
-        let isSideBySide = host?.isDiffLayoutSideBySide ?? false
-        let labels = ModeSegments.all.map { Self.segmentLabel(for: $0, isSideBySide: isSideBySide) }
-        let images = zip(ModeSegments.all, labels).map { mode, label in
-            Self.segmentImage(for: mode, isSideBySide: isSideBySide, label: label)
+        let labels = ModeSegments.all.map { String(localized: ModeSegments.labelKey(for: $0), bundle: .l10n) }
+        let images = zip(ModeSegments.all, labels).map { side, label in
+            Self.symbolImage(ModeSegments.symbol(for: side), label: label)
         }
         let segmentedControl = NSSegmentedControl(
             images: images,
@@ -76,8 +75,7 @@ extension ViewerToolbarController {
             target: self,
             action: #selector(modeSegmentChanged(_:))
         )
-        // 差分セグメントはレイアウトでアイコンが入れ替わる。シンボルごとの
-        // 固有幅に引きずられてセグメント幅が動かないよう、幅を明示的に固定する。
+        // シンボルごとの固有幅に引きずられて 2 つのセグメント幅が揃わないよう、幅を明示的に固定する。
         for (index, label) in labels.enumerated() {
             segmentedControl.setWidth(Self.segmentWidth, forSegment: index)
             segmentedControl.setToolTip(label, forSegment: index)

@@ -242,47 +242,4 @@ struct ViewerMenuValidatorTests {
         #expect(ViewerMenuValidator.validate(back, source: source))
         #expect(ViewerMenuValidator.validate(forward, source: source))
     }
-
-    @Test("表示モード項目は現在のモードにだけチェックを付け、選べるものだけを有効にする")
-    func checksCurrentDisplayMode() {
-        let source = StubSource()
-        source.effectiveDisplayMode = .source
-        // 画像・PDF 相当(ソースを持たない)。プレビューだけが選べる。
-        source.capabilities = ViewerCapabilities(
-            isPresentingDocument: true, isRejected: false, isRenderable: true,
-            isBinaryContent: true, showsCodeContent: false, supportsSourceMode: false,
-            supportsDiffDisplay: false, supportsRenderedDiff: false, supportsFind: true,
-            gitDiffAvailability: .changed, isDirectHTMLMode: false, supportsHeadingJump: true,
-            codeLanguage: "swift"
-        )
-
-        let selector = #selector(ViewerWindowController.selectDisplayMode(_:))
-        for mode in ViewerDisplayMode.allCases {
-            let item = makeItem(selector, tag: mode.menuItemTag)
-            let enabled = ViewerMenuValidator.validate(item, source: source)
-
-            #expect(enabled == source.capabilities.canSelect(mode))
-            #expect(item.state == (mode == .source ? .on : .off))
-        }
-    }
-
-    @Test("タグが表示モードに対応しない項目は無効にする")
-    func rejectsUnknownDisplayModeTag() {
-        let item = makeItem(#selector(ViewerWindowController.selectDisplayMode(_:)), tag: -1)
-
-        #expect(!ViewerMenuValidator.validate(item, source: StubSource()))
-    }
-
-    @Test("差分レイアウト切替のチェックは現在のレイアウトを映す")
-    func reflectsDiffLayout() {
-        let source = StubSource()
-        let item = makeItem(#selector(ViewerWindowController.toggleDiffLayout(_:)))
-
-        #expect(ViewerMenuValidator.validate(item, source: source))
-        #expect(item.state == .off)
-
-        source.isDiffLayoutSideBySide = true
-        #expect(ViewerMenuValidator.validate(item, source: source))
-        #expect(item.state == .on)
-    }
 }

@@ -173,8 +173,21 @@ final class ViewerDocumentPresenter {
         presentationMemory.restoredDisplayMode(for: url)
     }
 
+    /// ⌘1 / ⌘2 / ツールバーの [レンダリング|ソース]。差分の有無を保ったまま表示の側を選ぶ
+    /// (行き先の規則は `ViewerDisplayMode.switchingSide(toSource:canSelect:)` / TASK-934)。
+    func selectSide(toSource: Bool) {
+        setDisplayMode(store.effectiveDisplayMode.switchingSide(toSource: toSource, canSelect: canSelect))
+    }
+
+    /// ⌘3 / ツールバーの差分ボタン。いまの側のまま差分をオン・オフする
+    /// (行き先の規則は `ViewerDisplayMode.togglingDiff(canSelect:)` / TASK-934)。
+    func toggleDiff() {
+        guard let target = store.effectiveDisplayMode.togglingDiff(canSelect: canSelect) else { return }
+        setDisplayMode(target)
+    }
+
     /// 表示モードを変更し、store・この窓の記憶・ツールバーの表示更新までを一貫して行う。
-    /// ツールバーのモード切替セグメントからも View メニューの ⌘1〜⌘4 からも呼ばれる。
+    /// ⌘1〜⌘3・⌘U・ツールバー・オーバーフローメニューはすべてここを通る。
     /// 表示モードを変える入口はここだけ。
     func setDisplayMode(_ newValue: ViewerDisplayMode) {
         // validate を通らない経路（ツールバーのセグメント・オーバーフローメニュー）も
@@ -268,9 +281,9 @@ final class ViewerDocumentPresenter {
     }
 
     /// cmd+U のソース表示トグル。レンダリング表示とソース表示を往復する。
-    /// ⌘1〜⌘4 の「指定」に対し、こちらは「往復」で動作が違う。
+    /// ⌘1 / ⌘2 の「指定」に対し、こちらは「往復」で動作が違う。
     /// 記憶（sourceToggleReturn）と消費がこのメソッドに閉じるため、
-    /// 他の入口（⌘1〜⌘4・ツールバー）は関与しない。
+    /// 他の入口（⌘1〜⌘3・ツールバー）は関与しない。
     func toggleSourceView() {
         let leaving = (pathKey: currentDocument.url.normalizedPathKey, mode: store.effectiveDisplayMode)
         let target = sourceToggleTarget
@@ -281,10 +294,13 @@ final class ViewerDocumentPresenter {
 
     /// cmd+U の行き先。いまソース側ならレンダリング側、レンダリング側ならソース側。
     /// 直前に cmd+U で反対側から離れた同じファイルならそのモード（差分なら差分）、
-    /// それ以外・選べなくなっている場合は `.rendered` / `.source`。
+    /// それ以外・選べなくなっている場合は ⌘1 / ⌘2 と同じ規則（差分の有無を保つ / TASK-934）。
+    /// 記憶を残すのは、片側でしか差分を描けない種別（Mermaid など）で
+    /// 「差分 → cmd+U → cmd+U」が差分へ戻れるようにするため（規則だけだと往路で差分が外れる）。
     var sourceToggleTarget: ViewerDisplayMode {
         let toSource = !store.isSourceMode
-        return rememberedToggleTarget(toSource: toSource) ?? (toSource ? .source : .rendered)
+        return rememberedToggleTarget(toSource: toSource)
+            ?? store.effectiveDisplayMode.switchingSide(toSource: toSource, canSelect: canSelect)
     }
 
     /// cmd+U の戻り先の記憶のうち、いま使えるもの。別ファイル・同じ側・選べないモードは使わない。

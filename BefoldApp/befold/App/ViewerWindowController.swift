@@ -121,9 +121,14 @@ final class ViewerWindowController: NSWindowController {
 
     // MARK: - 提示状態の遷移(実体は documentPresenter。ここは外から呼ばれる入口)
 
-    /// 表示モードを変える唯一の入口(ViewerToolbarHost の要求。メニュー ⌘1〜⌘3 も通る)。
+    /// 表示モードを変える唯一の入口(⌘1〜⌘3・⌘U・ツールバーも最終的にここを通る)。
     func setDisplayMode(_ newValue: ViewerDisplayMode) {
         documentPresenter.setDisplayMode(newValue)
+    }
+
+    /// 差分の有無を保ったまま表示の側を選ぶ(ViewerToolbarHost の要求。メニュー ⌘1 / ⌘2 も通る)。
+    func selectSide(toSource: Bool) {
+        documentPresenter.selectSide(toSource: toSource)
     }
 
     /// 差分の比較基準(SidebarNavigatorHost / FileListViewDelegate の要求)。実体は store、書き込み口は presenter。
