@@ -51,6 +51,24 @@ export const SCREENSHOTS: {
     kind: 'feature',
   },
   {
+    src: '/images/screenshot-12.png',
+    alt: {
+      ja: 'befold で Markdown をレンダリングしたまま表示した差分。削除した段落と表が赤、追加した段落・図・表が緑で並ぶ',
+      en: 'A Markdown diff in befold that stays rendered, with the removed paragraph and table in red and the added paragraph, diagram and table in green',
+    },
+    caption: 'Markdown Diff',
+    kind: 'feature',
+  },
+  {
+    src: '/images/screenshot-13.png',
+    alt: {
+      ja: 'befold で CSV を表のまま表示した差分。削除したレコードが赤、追加したレコードが緑の行になる',
+      en: 'A CSV diff in befold that keeps the table, with removed records as red rows and added records as green rows',
+    },
+    caption: 'CSV Diff',
+    kind: 'feature',
+  },
+  {
     src: '/images/screenshot-8.png',
     alt: {
       ja: 'befold のサイドバーに出る変更ファイルの git ステータス',

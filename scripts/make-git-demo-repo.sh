@@ -157,6 +157,68 @@ func evictsLeastRecentlyUsed() {
 }
 EOF
 
+# --- レンダリング差分（Markdown・CSV）と幅の広い CSV の題材 ---
+mkdir -p docs
+
+cat > docs/design.md <<'EOF'
+# Cache Design
+
+## Goals
+
+- Keep the results of expensive computations in memory
+- Bound memory by the number of entries, not by bytes
+
+## Eviction
+
+When the cache is full, it drops the least recently used entry.
+
+| Setting  | Default |
+| -------- | ------- |
+| capacity | 128     |
+
+## Open Questions
+
+- Should entries expire after a fixed time?
+EOF
+
+# 数値列は桁数をばらす。befold は「全セルが同じ桁数(4 桁以上)」の列を固定長のコードとみなして
+# 桁区切りを入れないので、揃えると一部の列だけ区切られない絵になる(csv-columns.ts の fixed-width)。
+cat > docs/benchmarks.csv <<'EOF'
+policy,capacity,requests,hits,misses,hit_rate
+LRU,64,1000,701,299,0.701
+LRU,128,10000,8125,1875,0.813
+LRU,256,20000,17780,2220,0.889
+LRU,512,50000,46000,4000,0.920
+EOF
+
+# 列が多く、メモ欄の長い CSV。列幅が内容で決まり、横スクロールと省略記号が出る様子を撮る。
+# メモ欄は窓の中で切り取られて省略記号が写るよう、前のほうの列に置く。
+{
+    echo "run,date,policy,capacity,notes,machine,os,warmup,requests,hits,misses,evictions,hit_rate,p50_us,p90_us,p99_us,max_us,memory_mb"
+    notes=(
+        "baseline run on a cold cache; the first 500 requests are excluded from the latency figures"
+        "same workload with the capacity doubled to see where the hit rate levels off"
+        "repeated after a reboot to rule out thermal throttling from the previous run"
+        "skewed key distribution (Zipf s=1.1), closer to the access pattern seen in production"
+        "LFU for comparison; misses rise while the working set is still shifting"
+        "long-tail workload with many one-off keys that never repeat"
+    )
+    policies=(LRU LRU LRU LRU LFU LFU)
+    for i in $(seq 1 24); do
+        k=$(((i - 1) % 6))
+        capacity=$((64 << ((i - 1) % 4)))
+        # 桁数を行ごとにばらす(benchmarks.csv と同じ理由)
+        requests=$((5000 * (1 + (i - 1) % 4)))
+        rate=$((700 + (i * 137) % 250))
+        hits=$((requests * rate / 1000))
+        misses=$((requests - hits))
+        printf '%d,2026-11-%02d,%s,%d,"%s",mac-mini-m4,macOS 15.2,500,%d,%d,%d,%d,0.%03d,%d,%d,%d,%d,%d.%d\n' \
+            "$i" "$(((i - 1) % 28 + 1))" "${policies[$k]}" "$capacity" "${notes[$k]}" "$requests" "$hits" "$misses" \
+            "$((misses / 3))" "$rate" "$((38 + i % 7))" "$((95 + i * 3 % 40))" \
+            "$((410 + i * 17 % 300))" "$((800 + i * 97 % 2200))" "$((12 + capacity / 32))" "$((i % 10))"
+    done
+} > docs/benchmark-runs.csv
+
 git add -A
 git commit -qm "Add LRU cache"
 
@@ -234,6 +296,45 @@ enum EvictionPolicy {
         }
     }
 }
+EOF
+
+cat > docs/design.md <<'EOF'
+# Cache Design
+
+## Goals
+
+- Keep the results of expensive computations in memory
+- Bound memory by the number of entries, not by bytes
+
+## Eviction
+
+When the cache is full, it asks its eviction policy which entry to drop. LRU drops the least recently used entry; LFU drops the least frequently used one.
+
+```mermaid
+flowchart LR
+    insert[insert] --> full{full?}
+    full -- yes --> policy[policy.victim] --> drop[drop entry]
+    full -- no --> store[store entry]
+    drop --> store
+```
+
+| Setting  | Default |
+| -------- | ------- |
+| capacity | 128     |
+| policy   | LRU     |
+
+## Metrics
+
+`CacheMetrics` counts hits, misses and evictions, so the capacity can be tuned from real numbers.
+EOF
+
+cat > docs/benchmarks.csv <<'EOF'
+policy,capacity,requests,hits,misses,hit_rate
+LRU,64,1000,701,299,0.701
+LRU,128,10000,8142,1858,0.814
+LRU,256,20000,17780,2220,0.889
+LFU,64,1000,674,326,0.674
+LFU,128,10000,7981,2019,0.798
 EOF
 
 git commit -qam "Make the eviction policy pluggable"

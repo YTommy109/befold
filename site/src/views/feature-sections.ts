@@ -21,7 +21,11 @@ function pick(features: Feature[], title: string): Feature {
  * test/file-types.test.ts が実装と突き合わせる。`0.2 秒` や `⌘クリック` のように
  * 書くと誤検知で落ちるので、`約 200 ミリ秒`・`Command キーを押しながらクリック` と書く。
  */
-export const FEATURE_SECTIONS: { heading: Localized; items: Feature[] }[] = [
+export const FEATURE_SECTIONS: {
+  heading: Localized
+  /** images は説明の下に並べるスクリーンショット（撮影は scripts/capture-screenshots.applescript）。 */
+  items: (Feature & { images?: { src: string; alt: Localized }[] })[]
+}[] = [
   {
     heading: { ja: '読む', en: 'Reading' },
     items: [
@@ -53,6 +57,15 @@ export const FEATURE_SECTIONS: { heading: Localized; items: Feature[] }[] = [
         en: [
           'CSV / TSV Tables',
           'Laid out as a table with column widths fitted to the content. Drag a column border to resize it or auto-fit it to its content; the resize handles can be reached with Tab too, and widths you set survive saving the file. Wide tables keep a horizontal scrollbar pinned to the bottom of the window, and clipped cells end in an ellipsis without ever cutting digits off a number. Numbers are right-aligned, with digit grouping and the negative-number style set in Settings. Search hits inside clipped cells stay visible, and printing or saving as PDF outputs every column in full',
+        ],
+        images: [
+          {
+            src: '/images/screenshot-15.png',
+            alt: {
+              ja: '列の多い CSV を befold で表示したところ。長いメモの列は省略記号で切られ、ウィンドウの下端に横スクロールバーが出ている',
+              en: 'A CSV with many columns in befold. The long notes column is clipped with an ellipsis, and a horizontal scrollbar sits at the bottom of the window',
+            },
+          },
         ],
       },
       {
@@ -169,6 +182,22 @@ export const FEATURE_SECTIONS: { heading: Localized; items: Feature[] }[] = [
           'Diffs in the Rendered View',
           'Markdown keeps its rendered look and marks removed and added top-level blocks — headings, paragraphs, tables; CSV/TSV keeps its table and marks removed and added records. You read what changed with the diagrams and tables still drawn',
         ],
+        images: [
+          {
+            src: '/images/screenshot-12.png',
+            alt: {
+              ja: 'Markdown のレンダリング差分。削除した段落と表が赤、追加した段落・Mermaid の図・表が緑のブロックで並ぶ',
+              en: 'A rendered Markdown diff, with the removed paragraph and table in red blocks and the added paragraph, Mermaid diagram and table in green blocks',
+            },
+          },
+          {
+            src: '/images/screenshot-13.png',
+            alt: {
+              ja: 'CSV のテーブル差分。削除したレコードが赤、追加したレコードが緑の行になっている',
+              en: 'A CSV table diff, with removed records as red rows and added records as green rows',
+            },
+          },
+        ],
       },
       {
         ja: [
@@ -214,6 +243,15 @@ export const FEATURE_SECTIONS: { heading: Localized; items: Feature[] }[] = [
         en: [
           'Folder Listings',
           'Opening a folder — from the befold command, Finder, the Dock or Recent Items — shows its listing in a new window, with the item count in the header and each row’s modified date, size and kind. Opening the same folder again brings that window forward. Stepping into or out of a folder in the sidebar list shows that folder’s listing instead of opening a file inside it',
+        ],
+        images: [
+          {
+            src: '/images/screenshot-14.png',
+            alt: {
+              ja: 'フォルダーを開いたウィンドウ。ヘッダーに項目数が、各行に変更日・サイズ・種類が並ぶ',
+              en: 'A folder opened in its own window, with the item count in the header and each row’s modified date, size and kind',
+            },
+          },
         ],
       },
       {
