@@ -14865,6 +14865,10 @@
     );
     if (cell instanceof HTMLTableCellElement && cell.scrollWidth > cell.clientWidth)
       revealClippedCell(cell);
+    var closed = current.startContainer.parentElement?.closest("details:not([open])");
+    for (; closed instanceof HTMLDetailsElement; closed = closed.parentElement?.closest("details:not([open])")) {
+      closed.open = true;
+    }
     var highlight = new Highlight(new StaticRange(current));
     highlight.priority = 1;
     CSS.highlights.delete("mmd-find-match-current");
@@ -21182,14 +21186,14 @@
       if (nextLine2 >= endLine || state.isEmpty(nextLine2)) {
         return null;
       }
-      let isContinuation = false;
+      let isContinuation2 = false;
       if (state.sCount[nextLine2] - state.blkIndent > 3) {
-        isContinuation = true;
+        isContinuation2 = true;
       }
       if (state.sCount[nextLine2] < 0) {
-        isContinuation = true;
+        isContinuation2 = true;
       }
-      if (!isContinuation) {
+      if (!isContinuation2) {
         const terminatorRules = state.md.block.ruler.getRules("reference");
         const oldParentType = state.parentType;
         state.parentType = "reference";
@@ -23821,6 +23825,39 @@
       tokens[i].attrSet("id", slug);
     }
   }
+  function isContinuation(env) {
+    return typeof env === "object" && env !== null && "continuation" in env && env.continuation === true;
+  }
+  function isFrontMatterFence(state, line) {
+    if (state.sCount[line] !== 0) {
+      return false;
+    }
+    return state.src.slice(state.bMarks[line], state.eMarks[line]).trimEnd() === "---";
+  }
+  var FRONT_MATTER = "befold-front-matter";
+  function frontMatter(state, startLine, endLine, silent) {
+    if (startLine !== 0 || state.parentType !== "root" || isContinuation(state.env) || !isFrontMatterFence(state, 0)) {
+      return false;
+    }
+    var close = 1;
+    while (close < endLine && !isFrontMatterFence(state, close)) {
+      close += 1;
+    }
+    if (close >= endLine) {
+      return false;
+    }
+    if (silent) {
+      return true;
+    }
+    var token = state.push("fence", "code", 0);
+    token.info = "yaml";
+    token.markup = "---";
+    token.meta = FRONT_MATTER;
+    token.content = state.getLines(1, close, 0, true);
+    token.map = [0, close + 1];
+    state.line = close + 1;
+    return true;
+  }
   function markdownRenderer() {
     return md;
   }
@@ -23840,6 +23877,7 @@
     };
     instance.linkify.set({ fuzzyLink: false });
     instance.core.ruler.push("befold_heading_ids", assignHeadingIds);
+    instance.block.ruler.before("table", "befold_front_matter", frontMatter);
     instance.validateLink = isSafeLinkURL;
     var defaultFence = instance.renderer.rules.fence;
     instance.renderer.rules.fence = function(tokens, idx, options, env, self) {
@@ -23847,10 +23885,12 @@
       if (token.info.trim() === "mermaid") {
         return '<pre class="mermaid">' + instance.utils.escapeHtml(token.content) + "</pre>";
       }
-      if (defaultFence) {
-        return defaultFence(tokens, idx, options, env, self);
+      var html2 = defaultFence ? defaultFence(tokens, idx, options, env, self) : "<pre><code>" + instance.utils.escapeHtml(token.content) + "</code></pre>";
+      if (token.meta !== FRONT_MATTER) {
+        return html2;
       }
-      return "<pre><code>" + instance.utils.escapeHtml(token.content) + "</code></pre>";
+      var label = window._mmdUIStrings?.frontMatter || "Front Matter";
+      return '<details class="front-matter"><summary>' + instance.utils.escapeHtml(label) + "</summary>" + html2 + "</details>";
     };
     return instance;
   }
@@ -25615,7 +25655,8 @@
   }
   function appendMarkdownChunk(diagramWrap, text3) {
     var previousLastChild = diagramWrap.lastChild;
-    diagramWrap.insertAdjacentHTML("beforeend", markdownRenderer().render(text3));
+    var html2 = markdownRenderer().render(text3, { continuation: true });
+    diagramWrap.insertAdjacentHTML("beforeend", html2);
     var next = previousLastChild ? previousLastChild.nextSibling : diagramWrap.firstChild;
     while (next) {
       var node = next;

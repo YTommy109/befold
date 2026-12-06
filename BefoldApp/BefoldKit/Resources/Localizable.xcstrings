@@ -422,6 +422,24 @@
         }
       }
     },
+    "viewer.markdown.frontMatter": {
+      "comment": "Summary of the collapsed YAML front matter block at the top of a rendered Markdown document.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Front Matter"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フロントマター"
+          }
+        }
+      }
+    },
     "viewer.mode.changeBlock": {
       "comment": "バーのモード切替ボタンの名前。キー末尾「changeBlock」は viewer-src/bar-mode.ts の MODES と ViewerBridge.barModes の要素と一致させること（一致しないと viewer.html の静的な英語のまま出る）。",
       "extractionState": "manual",

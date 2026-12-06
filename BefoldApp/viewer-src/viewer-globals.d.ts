@@ -34,6 +34,7 @@ interface ViewerUIStrings {
   csvResizeColumn?: string;
   csvResizeHint?: string;
   csvScrollHorizontally?: string;
+  frontMatter?: string;
 }
 
 /// ViewerBridge.bannerStringsScript(bundle:) が注入する段階読み込みバナーの文言。

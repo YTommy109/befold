@@ -48,6 +48,16 @@ viewer.html・style.css・mermaid 初期化設定は BefoldKit の `Resources/` 
 - **`.md` の扱い**: markdown-it.js で markdown → HTML 変換する。
   ` ```mermaid ` フェンスは markdown-it のカスタムレンダラーで `<pre class="mermaid">` に
   出力し mermaid.js が SVG 描画する
+- **フロントマター（TASK-935）**: 文書の 1 行目が `---` で、後に同じ形の `---` の
+  閉じ行があれば、その間を閉じた折りたたみ（`<details class="front-matter">`、見出しは
+  「フロントマター」）の中の YAML コードブロックとして描く（`viewer-src/markdown.ts` の
+  `frontMatter`）。素の CommonMark のように水平線・段落・Setext 見出しにはしない。
+  閉じ行が無い文書、インデントや引用の中の `---`、段階読み込みで足す続きのチャンクの
+  先頭にある `---` は対象外で、従来どおり水平線などになる。検索の現在の一致が閉じた
+  `<details>` の中にあれば開く（`viewer-src/find-host.ts` の `moveFindHighlight`）。
+  コードブロックは開きから閉じまでのソース行を持つので、レンダリング差分では
+  フロントマターの変更も 1 ブロックとして色付けされる。再描画（ファイルの変更検知を含む）の
+  たびに折りたたみは閉じた状態に戻る
 
 ## XML（XSLT 変換）
 

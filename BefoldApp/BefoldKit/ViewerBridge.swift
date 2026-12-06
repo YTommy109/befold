@@ -317,9 +317,10 @@ public enum ViewerBridge {
         let csvResizeColumn: String
         let csvResizeHint: String
         let csvScrollHorizontally: String
+        let frontMatter: String
     }
 
-    /// ロード時に表示モード・Mermaid 個別ズーム・CSV 操作の文言を注入する。
+    /// ロード時に表示モード・Mermaid 個別ズーム・CSV 操作・Markdown のフロントマターの文言を注入する。
     /// モード名は `viewer.mode.<モード名>` から引く。キーが無ければキー文字列そのものが入る。
     public static func uiStringsScript(bundle: Bundle = .befoldKitResources) -> String {
         let modes = Dictionary(uniqueKeysWithValues: barModes.map { mode in
@@ -332,7 +333,8 @@ public enum ViewerBridge {
             zoomIn: String(localized: "viewer.diagram.zoomIn", bundle: bundle),
             csvResizeColumn: String(localized: "viewer.csv.resizeColumn", bundle: bundle),
             csvResizeHint: String(localized: "viewer.csv.resizeHint", bundle: bundle),
-            csvScrollHorizontally: String(localized: "viewer.csv.scrollHorizontally", bundle: bundle)
+            csvScrollHorizontally: String(localized: "viewer.csv.scrollHorizontally", bundle: bundle),
+            frontMatter: String(localized: "viewer.markdown.frontMatter", bundle: bundle)
         )
         return assignGlobalScript("window._mmdUIStrings", strings)
     }

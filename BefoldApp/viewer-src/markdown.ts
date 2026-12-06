@@ -168,6 +168,67 @@ function assignHeadingIds(state: { tokens: MarkdownToken[] }): void {
   }
 }
 
+// render / parse の env に { continuation: true } があるか。続きのチャンク
+// (appendMarkdownChunk)は文書の先頭ではないのでフロントマターを探さない。
+function isContinuation(env: unknown): boolean {
+  return (
+    typeof env === 'object' && env !== null && 'continuation' in env && env.continuation === true
+  );
+}
+
+type BlockState = Parameters<Parameters<MarkdownItInstance['block']['ruler']['before']>[2]>[0];
+
+// 行が `---`(末尾の空白は可)だけか。インデントのある行は該当しない。
+function isFrontMatterFence(state: BlockState, line: number): boolean {
+  if (state.sCount[line]! !== 0) {
+    return false;
+  }
+  return state.src.slice(state.bMarks[line], state.eMarks[line]).trimEnd() === '---';
+}
+
+// フロントマターの fence トークンに付ける目印(token.meta)。
+var FRONT_MATTER = 'befold-front-matter';
+
+// 文書先頭の YAML フロントマター(TASK-935)。素の CommonMark では開きの --- が水平線、
+// 中身が段落、閉じの --- がその段落を Setext 見出しにする。開きから閉じまでを
+// info 'yaml' の fence トークンとして出し(描画は fence 側で折りたたみに包む)、既存の
+// ハイライトと、token.map で行を引き当てるレンダリング差分をそのまま通す。閉じが無ければ何もしない。
+// shortcut: 最初のチャンクの境界を越えるほど長いフロントマターは閉じが見つからず水平線に
+// 落ちる。段階読み込みの最初のチャンクより長い例が出たら StringChunkReader 側で扱う。
+function frontMatter(
+  state: BlockState,
+  startLine: number,
+  endLine: number,
+  silent: boolean,
+): boolean {
+  if (
+    startLine !== 0 ||
+    state.parentType !== 'root' ||
+    isContinuation(state.env) ||
+    !isFrontMatterFence(state, 0)
+  ) {
+    return false;
+  }
+  var close = 1;
+  while (close < endLine && !isFrontMatterFence(state, close)) {
+    close += 1;
+  }
+  if (close >= endLine) {
+    return false;
+  }
+  if (silent) {
+    return true;
+  }
+  var token = state.push('fence', 'code', 0);
+  token.info = 'yaml';
+  token.markup = '---';
+  token.meta = FRONT_MATTER;
+  token.content = state.getLines(1, close, 0, true);
+  token.map = [0, close + 1];
+  state.line = close + 1;
+  return true;
+}
+
 // 構成済みの markdown-it。ベンダーはバンドル同梱(vendor.js)のため常に構成済みで、
 // 「未ロード」状態は存在しない。
 function markdownRenderer(): MarkdownItInstance {
@@ -206,6 +267,7 @@ function buildMarkdownRenderer(): MarkdownItInstance {
   // reference-clicks.js が getElementById で解決するため、id が無いと黙って何も
   // 起きない。core チェーンの最後に置き、inline 解析後の children を読む。
   instance.core.ruler.push('befold_heading_ids', assignHeadingIds);
+  instance.block.ruler.before('table', 'befold_front_matter', frontMatter);
   instance.validateLink = isSafeLinkURL;
   var defaultFence = instance.renderer.rules.fence;
   instance.renderer.rules.fence = function (tokens, idx, options, env, self) {
@@ -213,10 +275,21 @@ function buildMarkdownRenderer(): MarkdownItInstance {
     if (token.info.trim() === 'mermaid') {
       return '<pre class="mermaid">' + instance.utils.escapeHtml(token.content) + '</pre>';
     }
-    if (defaultFence) {
-      return defaultFence(tokens, idx, options, env, self);
+    var html = defaultFence
+      ? defaultFence(tokens, idx, options, env, self)
+      : '<pre><code>' + instance.utils.escapeHtml(token.content) + '</code></pre>';
+    if (token.meta !== FRONT_MATTER) {
+      return html;
     }
-    return '<pre><code>' + instance.utils.escapeHtml(token.content) + '</code></pre>';
+    // メタ情報は本文ではないので既定で閉じておく。文言は ViewerBridge.uiStringsScript(bundle:) が注入する。
+    var label = window._mmdUIStrings?.frontMatter || 'Front Matter';
+    return (
+      '<details class="front-matter"><summary>' +
+      instance.utils.escapeHtml(label) +
+      '</summary>' +
+      html +
+      '</details>'
+    );
   };
   return instance;
 }
