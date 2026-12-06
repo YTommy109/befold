@@ -145,3 +145,6 @@ GitHub のリリース body は 1 本しか持てないため、README のよう
 
 `CHANGELOG.md` は日本語のみで維持する（`.claude/skills/changelog/SKILL.md` を参照）。
 リリースノートから**日本語セクションだけ**を取り出して追記する。
+
+日本語セクションはユーザーに見せる前に `yomiyasu:yomiyasu` スキルで推敲する。
+`CHANGELOG.md` はこの節を写すだけなので、推敲はここで 1 回行えば足りる。英語セクションは対象外。

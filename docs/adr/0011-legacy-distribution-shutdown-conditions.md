@@ -52,7 +52,7 @@ curl -s https://befold.degino.com/appcast.xml | grep -o 'url="[^"]*"'
 
 `generate_appcast` が保持するエントリは 3 件で、そのすべてが新ドメインの `/dl/` を
 指す。**旧ホストの `/appcast*.xml` を叩いた v1.12.x のクライアントも、返ってくる
-enclosure は degino の `/dl/` になる。**同一 Worker が両ホストで同じ内容を返すため
+enclosure は degino の `/dl/` になる**。同一 Worker が両ホストで同じ内容を返すため
 （ADR 0007 の決定 1）、ホスト名だけが旧で中身は新しい。実測でも旧ホストの
 `download`（`/dl/`）は全期間で 0 件である。
 

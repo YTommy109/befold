@@ -104,8 +104,15 @@ SPM がディレクトリを走査するため通ってしまい、`.app` バン
 | JS/TS コーディング規約（Oxlint / Oxfmt） | `.claude/rules/js-ts.md` | JS/TS・oxlint/oxfmt の設定ファイル |
 | Swift コーディング規約 | `.claude/rules/swift.md` | `.swift` / `.xcstrings` |
 | UserDefaults キーの廃止・改名 | `.claude/rules/userdefaults.md` | `.swift` |
+| 日本語の文書の推敲（yomiyasu） | `.claude/rules/docs.md` | `.md` |
 
 理由: 3 節で本ファイルの約 3 分の 1 を占め、サイトだけ・文書だけの作業でも毎回読み込まれていた。
+
+**日本語の文書を書いたり直したりするときは、常に `yomiyasu:yomiyasu` スキルで推敲する。**
+PR の本文・コミットメッセージ・会話での作業報告は対象外。対象・範囲・結果の扱いは
+`.claude/rules/docs.md` にある。新しい文書を Write で作るときはルールが自動で読み込まれない
+ことがあるので、先に読むこと。この指示が無いと、スキルは文書の更新では動かない
+（スキルの説明が、名前を出して頼まれたときだけ動くと定めている）。
 
 サブエージェントを worktree で動かす場合など、パス条件が効くかが不確かなときは、
 プロンプトで該当するルールファイルを読むよう指示する。

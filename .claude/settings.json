@@ -125,6 +125,11 @@
           },
           {
             "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.md) \"${CLAUDE_PROJECT_DIR:-.}/scripts/check-yomiyasu.sh\" \"$f\" || exit 2;; esac",
+            "statusMessage": "yomiyasu lint (error のみ)"
+          },
+          {
+            "type": "command",
             "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *project.yml) cd \"${CLAUDE_PROJECT_DIR:-.}/BefoldApp\" && { out=$(xcodegen generate 2>&1) || { printf '%s\\n' \"$out\" | tail -20 >&2; exit 2; }; };; esac",
             "statusMessage": "xcodegen generate (project.yml 変更検出)"
           }
