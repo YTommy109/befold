@@ -33,6 +33,11 @@ settings:
 schemes:
   befold:
     build:
+      # XcodeGen 2.47.0 以降の既定 matchRunDestination だと、release.yml の
+      # xcodebuild が arm64 だけを作り Intel Mac で起動しない（v1.27.0〜1.27.1 で発生）。
+      # ターゲット設定（Release は x86_64 + arm64）に従わせる。
+      # scripts/check-app-universal.sh が release.yml で検査する。
+      buildArchitectures: useTargetSettings
       targets:
         befold: all
     run:
