@@ -218,15 +218,15 @@ function _mmdInitCsvNumberFormat(): void {
   _mmdRerenderCurrent();
 }
 
-// Markdown はチャンク境界がブロック境界(コードフェンス外の空行)に揃えられて
-// いるため(StringChunkReader の markdownBlocks)、チャンク単体を描画して
-// 末尾へ足せる。全文を再描画すると巨大ファイルで DOM を作り直すことになり、
-// 段階読み込みの意味がなくなる。
+// Markdown はチャンク境界がブロック境界(コードフェンス外の空行)に揃えられているため
+// (StringChunkReader の markdownBlocks)、チャンク単体を描画して末尾へ足せる(continuation で
+// 文書先頭のフロントマター判定を切る)。全文の再描画は巨大ファイルで DOM を作り直してしまう。
 // 以降の append*Chunk は、追記できたら true、DOM が見つからず何もしなかったら false を返す
 // (false のとき appendChunk は _mmdChunkTail の記録も参照解決も行わずに戻る)。
 function appendMarkdownChunk(diagramWrap: HTMLElement, text: string): boolean {
   var previousLastChild = diagramWrap.lastChild;
-  diagramWrap.insertAdjacentHTML('beforeend', markdownRenderer().render(text));
+  var html = markdownRenderer().render(text, { continuation: true });
+  diagramWrap.insertAdjacentHTML('beforeend', html);
   // 既存本文の再走査を避け、追記量に比例する仕事だけでパスを注釈する。
   var next = previousLastChild ? previousLastChild.nextSibling : diagramWrap.firstChild;
   while (next) {

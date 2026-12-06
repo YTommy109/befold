@@ -138,6 +138,15 @@ export function moveFindHighlight(current: StaticRangeInit): void {
   );
   if (cell instanceof HTMLTableCellElement && cell.scrollWidth > cell.clientWidth)
     revealClippedCell(cell);
+  // 閉じた <details>(フロントマターの折りたたみ等)の中の一致は描かれず、位置も測れないので開く。
+  var closed = current.startContainer.parentElement?.closest('details:not([open])');
+  for (
+    ;
+    closed instanceof HTMLDetailsElement;
+    closed = closed.parentElement?.closest('details:not([open])')
+  ) {
+    closed.open = true;
+  }
   var highlight = new Highlight(new StaticRange(current));
   highlight.priority = 1;
   // Older WebKit does not repaint replacement entries (webkit.org/b/321567).

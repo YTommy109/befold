@@ -142,7 +142,7 @@ struct ViewerBridgeContractTests {
         let keys = try ViewerBridgeContractSupport.bridgeGlobalKeys(
             from: ViewerBridge.uiStringsScript(), global: "window._mmdUIStrings"
         )
-        #expect(keys.count == 7)
+        #expect(keys.count == 8)
         for key in keys {
             #expect(source.contains(".\(key)"), "UI キー '\(key)' が viewer-bundle.js で読まれていない")
         }
@@ -158,7 +158,15 @@ struct ViewerBridgeContractTests {
         let data = try #require(jsonPart.data(using: .utf8))
         let decoded = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
 
-        for key in ["zoomOut", "zoomReset", "zoomIn", "csvResizeColumn", "csvResizeHint", "csvScrollHorizontally"] {
+        for key in [
+            "zoomOut",
+            "zoomReset",
+            "zoomIn",
+            "csvResizeColumn",
+            "csvResizeHint",
+            "csvScrollHorizontally",
+            "frontMatter",
+        ] {
             #expect((decoded[key] as? String)?.isEmpty == false)
         }
         let modes = try #require(decoded["modes"] as? [String: String])
