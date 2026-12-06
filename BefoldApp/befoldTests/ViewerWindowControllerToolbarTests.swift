@@ -157,9 +157,9 @@ struct ViewerWindowControllerToolbarTests {
         #expect(segmented.segmentCount == ModeSegments.all.count)
     }
 
-    /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのアイコンが追従する。
+    /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのオン・オフが追従する。
     /// view ベースのアイテムは validate を通らないため、再同期でしか更新されない(ADR 0002)。
-    @Test("差分レイアウトの変更がレイアウトボタンの色へ反映される")
+    @Test("差分レイアウトの変更がレイアウトボタンの state へ反映される")
     func diffLayoutChangeUpdatesLayoutButton() async throws {
         let file = URL(fileURLWithPath: "/mock/a.swift")
         let preference = DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "ToolbarDiffLayoutIcon"))
@@ -172,16 +172,16 @@ struct ViewerWindowControllerToolbarTests {
 
         preference.layout = .inline
         controller.toolbarController?.refreshToolbarState()
-        #expect(button.contentTintColor == nil)
+        #expect(button.state == .off)
 
         preference.layout = .sideBySide
         controller.toolbarController?.refreshToolbarState()
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.state == .on)
     }
 
-    /// 差分のオン・オフは行番号ボタンと同じくアクセント色とツールチップで示す。
+    /// 差分のオン・オフは行番号ボタンと同じくボタンの state(塗り)とツールチップで示す。
     /// 差分を出している間も、側のセグメントはいまの側(ソース)を指したまま。
-    @Test("差分ボタンはオンでアクセント色になり、セグメントは側を指したまま")
+    @Test("差分ボタンはオンで state が on になり、セグメントは側を指したまま")
     func diffButtonReflectsDiffState() async throws {
         let controller = makeController(file: URL(fileURLWithPath: "/mock/a.swift"), contents: "let x = 1")
         defer { controller.close() }
@@ -192,7 +192,7 @@ struct ViewerWindowControllerToolbarTests {
         let segmented = try #require(
             toolbar.items.first { $0.itemIdentifier == .init("modeToggle") }?.view as? NSSegmentedControl
         )
-        #expect(button.contentTintColor == nil)
+        #expect(button.state == .off)
         #expect(item.toolTip == ViewerCommandTitles.diff(isShown: false))
         // フィクスチャは git 管理外に解決されるため、差分を選べる未解決の状態へ戻す
         // (`diffButtonFollowsGitFacts` と同じ手順)。
@@ -202,7 +202,7 @@ struct ViewerWindowControllerToolbarTests {
 
         controller.toggleDiff(nil)
         #expect(controller.displayMode == .diff)
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.state == .on)
         #expect(item.toolTip == ViewerCommandTitles.diff(isShown: true))
         // 状態はボタンのラベルと » メニューの題名に載る(全窓で共有する画像の説明には載せない)。
         #expect(button.accessibilityLabel() == ViewerCommandTitles.diff(isShown: true))

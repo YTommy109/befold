@@ -60,14 +60,14 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
         .item(ToolbarItemSpec(
             identifier: diffItemIdentifier,
             labelKey: "menu.view.showDiff",
-            view: .button(symbol: "plus.forwardslash.minus", action: #selector(diffItemClicked(_:))),
+            view: .toggleButton(symbol: "plus.forwardslash.minus", action: #selector(diffItemClicked(_:))),
             menuAction: #selector(diffItemClicked(_:)),
             applyState: { $0.applyDiffState(to: $1) }
         )),
         .item(ToolbarItemSpec(
             identifier: diffLayoutItemIdentifier,
             labelKey: "menu.view.diffSideBySide",
-            view: .button(symbol: "rectangle.split.2x1", action: #selector(diffLayoutItemClicked(_:))),
+            view: .toggleButton(symbol: "rectangle.split.2x1", action: #selector(diffLayoutItemClicked(_:))),
             menuAction: #selector(diffLayoutItemClicked(_:)),
             applyState: { $0.applyDiffLayoutState(to: $1) }
         )),

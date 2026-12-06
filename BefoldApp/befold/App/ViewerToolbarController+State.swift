@@ -44,25 +44,23 @@ extension ViewerToolbarController {
     }
 
     /// 差分ボタンの有効/無効・オンオフ表示・ツールチップを反映する。
-    /// オンは行番号ボタンと同じくアクセント色で示す。
     func applyDiffState(to item: NSToolbarItem) {
         guard let host, let button = item.view as? NSButton else { return }
         let isShown = host.effectiveDisplayMode.showsDiff
         let label = ViewerCommandTitles.diff(isShown: isShown)
         button.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
         button.setAccessibilityLabel(label)
-        button.contentTintColor = isShown ? .controlAccentColor : nil
+        button.state = isShown ? .on : .off
         item.toolTip = label
         item.menuFormRepresentation?.title = label
     }
 
-    /// 差分レイアウトボタン。左右分割のときにアクセント色にする(行番号ボタンと同じ表し方)。
+    /// 差分レイアウトボタン。左右分割のときにオンにする(行番号ボタンと同じ表し方)。
     /// 設定はアプリ全体共有なので、⌘\\ やメニューからの変更は全窓の再同期で届く。
     func applyDiffLayoutState(to item: NSToolbarItem) {
         guard let host, let button = item.view as? NSButton else { return }
         button.isEnabled = host.capabilities.canToggleDiffLayout
-        button.contentTintColor = host.isDiffLayoutSideBySide ? .controlAccentColor : nil
-        button.setAccessibilityValue(host.isDiffLayoutSideBySide)
+        button.state = host.isDiffLayoutSideBySide ? .on : .off
     }
 
     /// セグメントのアイコン。`refreshToolbarState` は再読込のたびに走るため、

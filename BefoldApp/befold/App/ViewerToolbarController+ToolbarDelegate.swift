@@ -42,13 +42,14 @@ extension ViewerToolbarController {
     /// - Parameter label: アイテムのラベル。ボタンのアクセシビリティ記述に使う。
     private func makeView(for kind: ToolbarItemSpec.ViewKind, label: String) -> NSView {
         switch kind {
-        case let .button(symbol, action):
+        case let .button(symbol, action), let .toggleButton(symbol, action):
             let button = NSButton(
                 image: NSImage(systemSymbolName: symbol, accessibilityDescription: label)!,
                 target: self,
                 action: action
             )
             button.bezelStyle = .texturedRounded
+            if case .toggleButton = kind { button.setButtonType(.pushOnPushOff) }
             return button
         case let .historyButton(symbol, offset):
             return HistoryButtonView(
