@@ -9,10 +9,10 @@
 
 **Open a file. See it rendered. Instantly.**
 
-A native macOS viewer for Mermaid, Markdown, SVG, CSV, images, PDF, and source code —
-with live reload, fuzzy file search, and side-by-side git diffs.
+A native macOS viewer for Mermaid, Markdown, SVG, HTML, CSV, images, PDF, and source code —
+with live reload, fuzzy file search, and git diffs.
 
-[![Release](https://img.shields.io/github/v/release/YTommy109/befold?label=release&color=0a7)](https://github.com/YTommy109/befold/releases/latest)
+[![Release](https://img.shields.io/github/v/release/YTommy109/befold?label=release&color=0a7)](https://befold.degino.com/download?ref=readme)
 [![macOS 14.2+](https://img.shields.io/badge/macOS-14.2%2B-000?logo=apple&logoColor=fff)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -38,8 +38,9 @@ file, and repaints the moment you save — no editor, no server, no upload.
 
 Everything befold shows is rendered locally, and nothing about the document leaves the machine.
 
-- **Documents are never sent anywhere.** The only request befold makes is the update check
-  (`appcast.xml`); it carries no file contents, names or paths.
+- **Documents are never sent anywhere.** befold goes online only to check for and download
+  updates. The server logs those requests for usage counts (app version, approximate location,
+  no raw IP address), but they carry no file contents, names or paths.
 - **Documents cannot phone home either.** A `WKContentRuleList` blocks every `http(s)://` and
   `ws(s)://` request from the rendered page, so remote images, tracking pixels, web fonts and
   scripts embedded in a file are never fetched.
@@ -48,7 +49,7 @@ Everything befold shows is rendered locally, and nothing about the document leav
 - **Files are never modified.** befold has no write path to the files it opens; git integration
   reads the repository and never runs hooks or filters.
 
-Releases are Developer ID signed, notarized and stapled, and updates are verified with an Ed25519
+`befold.app` is Developer ID signed, notarized and stapled, and updates are verified with an Ed25519
 signature. Note that befold itself is not sandboxed — the QuickLook extension is.
 
 ## Use cases
@@ -69,20 +70,21 @@ repaints on every save. It only reads the file, so it never fights your tools ov
 in a viewer you don't have to configure.
 
 **Review changes with a real diff.**
-Inside a git repository, befold shows side-by-side diffs in the source view and marks changed
-files in the sidebar.
+Inside a git repository, `⌘3` shows the diff — unified or side-by-side in the source view, and
+added / removed blocks in rendered Markdown and CSV. Compare against your branch's own changes,
+the whole stack, or uncommitted work, and mark or filter changed files in the sidebar.
 
 **Preview from Finder without opening anything.**
-The bundled QuickLook extension means pressing Space on a `.mmd` or `.md` file shows the
-rendered result straight away.
+The bundled QuickLook extension means pressing Space on a Mermaid, Markdown, CSV, HTML, SVG or
+source file shows the rendered result straight away.
 
 ## What it renders
 
 | | |
 |---|---|
 | <img src="site/public/images/screenshot-3.png" alt="Markdown preview in befold" width="380"><br>**Markdown** — GitHub-flavored, with syntax-highlighted code blocks | <img src="site/public/images/screenshot-1.png" alt="Mermaid flowchart in befold" width="380"><br>**Mermaid** — flowcharts, sequence, class, ER, state diagrams |
-| <img src="site/public/images/screenshot-2.png" alt="SVG diagram rendering in befold" width="380"><br>**SVG & images** — plus PNG / JPG / GIF / WebP / BMP / ICO / PDF | <img src="site/public/images/screenshot-4.png" alt="CSV table view in befold" width="380"><br>**CSV / TSV** — rendered as a table, streamed for large files |
-| <img src="site/public/images/screenshot-5.png" alt="Source code view in befold" width="380"><br>**Source code** — 30+ languages, 49 extensions, `⌘U` to toggle | <img src="site/public/images/screenshot-7.png" alt="Side-by-side git diff in the source view of befold" width="380"><br>**Git diff** — side-by-side, right in the source view |
+| <img src="site/public/images/screenshot-2.png" alt="SVG diagram rendering in befold" width="380"><br>**SVG & images** — plus PNG / JPEG / GIF / WebP / BMP / ICO / PDF | <img src="site/public/images/screenshot-4.png" alt="CSV table view in befold" width="380"><br>**CSV / TSV** — rendered as a table, streamed for large files |
+| <img src="site/public/images/screenshot-5.png" alt="Source code view in befold" width="380"><br>**Source code** — 30 languages, 50 extensions, `⌘2` to switch | <img src="site/public/images/screenshot-7.png" alt="Side-by-side git diff in the source view of befold" width="380"><br>**Git diff** — unified or side-by-side, `⌘3` to toggle |
 | <img src="site/public/images/screenshot-6.png" alt="Quick Open fuzzy search panel in befold" width="380"><br>**Quick Open** — `⌘P` fuzzy path search, keyboard only | <img src="site/public/images/screenshot-8.png" alt="Sidebar showing git status badges for changed files in befold" width="380"><br>**Git status** — changed files marked in the sidebar |
 
 ## Requirements
@@ -100,7 +102,7 @@ Run **"Install Command Line Tool"** from the app menu to get the `befold` comman
 
 ```bash
 befold path/to/diagram.mmd     # open a file (multiple paths open in separate windows)
-befold path/to/dir             # open a folder's supported files with the sidebar
+befold path/to/dir             # open a folder as a listing in its own window
 befold --check path/to/file    # only report whether the file can be opened
 befold --bookmark path/to/file # add to bookmarks without opening
 befold --help                  # list available options
@@ -111,8 +113,10 @@ Display options can be passed alongside the paths: `--line-numbers` / `--no-line
 `--sort folders-first|alphabetical`, `--hidden-files` / `--no-hidden-files`, and `--new-window` (don't reuse an already open window).
 `--line N` opens the file in source view scrolled to line N (one path only; lines past the end
 land on the last line). `--diff` opens the git diff view; add `--compare parent-branch|default-branch|head` to pick
-what it compares against (`--compare` requires `--diff`). They apply to the files being opened (if a file is
-already open, its window is updated). To open a path starting with a hyphen, put
+what it compares against (`--compare` requires `--diff` unless every path is a folder). They apply to the
+files being opened (if a file is already open, its window is updated). For a folder, the document-only
+options (`--source` / `--preview` / `--diff`, `--line-numbers`, `--line`) are ignored with a warning.
+To open a path starting with a hyphen, put
 it after `--` (e.g. `befold -- -notes.md`).
 
 `--check` and `--bookmark` don't open a window, so they can't be combined with each other or
@@ -127,36 +131,57 @@ be opened or bookmarked, or the app failed to launch), `64` on invalid arguments
 
 ### Viewing
 
-- **Formats**: Mermaid (`.mmd` / `.mermaid`), Markdown (`.md` / `.markdown`), SVG, HTML,
-  CSV, TSV rendered; PNG / JPG / GIF / WebP / BMP / ICO / PDF displayed; 30+ languages
-  (49 extensions) shown with syntax highlighting
-- **Rendered / source toggle**: `⌘U` switches between the rendered result and the source
-  (`⌘L` toggles line numbers)
+- **Formats**: Mermaid (`.mmd` / `.mermaid`), Markdown (`.md` / `.markdown`), SVG,
+  HTML (`.html` / `.htm`), CSV, TSV rendered; XML rendered through XSLT when a stylesheet is
+  found (its `<?xml-stylesheet?>`, a same-named `.xsl`, or the bundled one for Japanese
+  statutory XML), otherwise shown as source; PNG / JPEG / GIF / WebP /
+  BMP / ICO / PDF displayed; 30 languages (50 extensions) shown with syntax highlighting
+- **Display modes**: `⌘1` rendered, `⌘2` source (`⌘U` toggles between them), `⌘3` git diff;
+  `⌘L` toggles line numbers
+- **Git diff**: unified or side-by-side (`⌘\`), with word-level highlights; Markdown and
+  CSV/TSV also show changes in the rendered view. The comparison base (this branch's changes,
+  the whole stack, or uncommitted changes) is chosen per window from View > Compare Against
 - **Live reload**: saving the file refreshes the preview automatically (0.2s debounce)
-- **Progressive rendering**: Markdown, CSV/TSV, and source files are read and drawn from the
-  top in chunks, so huge files don't block
+- **Progressive rendering**: Markdown, CSV/TSV, XML, and source files are read and drawn from
+  the top in chunks, so huge files don't block
+- **Tables**: CSV/TSV columns can be resized or auto-fit, and numbers are right-aligned with
+  optional digit grouping
+- **PDF**: continuous scrolling, find, and a page indicator you can type a page number into
 - **Zoom**: `⌘+` / `⌘-` / `⌘0`
-- **Find in page**: `⌘F` to search, `⌘G` / `⇧⌘G` to step through matches
-- **Finder QuickLook**: the bundled QuickLook extension previews files with the Space key,
-  without launching the app
+- **Find in page**: `⌘F` to search (case-sensitive, whole-word and regex options), `⌘G` /
+  `⇧⌘G` to step through matches
+- **Jump**: `⇧⌘F` opens a jump bar for Markdown headings, diff hunks, or code definitions;
+  `⌘G` / `⇧⌘G` step through them
+- **Slide mode**: "Open in Slide Mode" from the sidebar's context menu shows a document
+  full-window in a separate 16:9 window; Space / `↓` moves to the next file and `↑` to the previous one
+- **Finder QuickLook**: the bundled QuickLook extension previews Mermaid, Markdown, CSV/TSV,
+  HTML, SVG and source files with the Space key, without launching the app
 
 ### Moving between files
 
-- **Sidebar**: `⌘S` toggles it. Lists files in the same folder with folders-first or
-  alphabetical sorting, name filtering, and `⌃⌘H` to show hidden files. Inside a git
-  repository, relative paths are resolved against the repository root
+- **Sidebar**: `⌘S` toggles it. Shows the folder as a list or a tree (`⌃⌘T`), with
+  folders-first or alphabetical sorting, name filtering, `⌃⌘H` to show hidden files, and
+  `⌃⌘G` to show only changed files. Inside a git repository, relative paths are resolved
+  against the repository root. The context menu opens files in a new tab or window, copies
+  the path or a GitHub / GitLab / Bitbucket link, and reveals the file in Finder
+- **Folders**: opening a folder shows its listing (with modified date, size and kind) in its
+  own window
 - **Quick Open**: `⌘P` fuzzy-searches paths and opens files from the keyboard
 - **Follow file references**: `⌘+click` opens a link or referenced file. `⌘[` / `⌘]`
   (or a two-finger swipe) goes back and forward
-- **Bookmarks**: `⌘D` marks files you open often; reopen them from the Bookmarks menu
+- **Bookmarks**: `⌘D` marks files you open often; reopen them from the Bookmarks menu, and
+  rename or group them in the Bookmark Editor (`⇧⌘D`)
 - **Recent items / repositories**: recent files, plus repositories that reopen with their
   previous tab layout
 
 ### Windows and app
 
-- **Tabs & session restore**: native macOS tabs, with the previous window and tab layout
-  restored automatically
-- **Preferences**: change the code font family and size used in the source view (`⌘,`)
+- **Tabs & session restore**: native macOS tabs (`⌘T` opens an empty tab), with the previous
+  window and tab layout restored automatically
+- **Print / Save as PDF**: `⇧⌘P` prints the whole document
+- **Preferences** (`⌘,`): code font family and size for the source view, and digit grouping and
+  negative-number style for CSV/TSV
+- **Languages**: English and Japanese; runs natively on Apple silicon and Intel Macs
 - **In-app updates**: new version notifications and one-click updating
 - **Help**: feature guide, keyboard shortcut reference, and a guide to using befold with AI
   coding agents, all from the Help menu
