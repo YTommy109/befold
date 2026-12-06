@@ -3,8 +3,8 @@ id: TASK-522
 title: awesome 系のキュレーションリストへ befold の掲載を申請する
 status: To Do
 assignee: []
-created_date: '2026-08-18 14:58'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-08-18T14:58:00Z'
+updated_date: '2026-12-06T06:03:06Z'
 labels:
   - marketing
 milestone: m-10
@@ -32,3 +32,9 @@ awesome-claude-code / awesome-mcp などのキュレーションリストは、�
 - [ ] #2 各リストへ掲載申請（PR 等）が出されている
 - [ ] #3 申請の結果（マージ / 却下 / 保留）が Notes に記録されている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-06 見送り: キュレーションリストの掲載も知名度を前提とする施策で、TASK-523 を見送ったのと同じ理由（ダウンロード数・スター数が少ない）が当てはまるため（ユーザー判断）。
+<!-- SECTION:NOTES:END -->

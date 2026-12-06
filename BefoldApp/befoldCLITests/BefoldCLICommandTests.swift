@@ -182,7 +182,10 @@ struct BefoldCLICommandTests {
 
     @Test("help文言は英語で統一されている")
     func helpTextIsEnglishOnly() {
-        #expect(BefoldCLICommand.configuration.abstract == "Mermaid/Markdown viewer.")
+        let abstract = BefoldCLICommand.configuration.abstract
+        #expect(!abstract.isEmpty)
+        let isASCII = abstract.unicodeScalars.allSatisfy(\.isASCII)
+        #expect(isASCII)
     }
 
     @Test(

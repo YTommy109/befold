@@ -3,8 +3,8 @@ id: TASK-397
 title: オープンソースのままバイナリを販売する場合の配布・課金モデルを ADR にまとめる
 status: To Do
 assignee: []
-created_date: '2026-08-09 13:34'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-08-09T13:34:00Z'
+updated_date: '2026-12-06T06:01:42Z'
 labels:
   - monetization
   - docs
@@ -41,3 +41,9 @@ ordinal: 121000
 - [ ] #3 現時点では採用しない（判断を保留する）という結論と、再検討の条件（どの指標がどうなったら着手するか）が明記されている
 - [ ] #4 ADR が docs/adr/ 配下に既存の採番規則に従って追加されている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-06 見送り: ダウンロード数があまりにも少なく、有償化を検討する段階にないため当分着手しない（ユーザー判断）。再検討するなら restore して Description の前提（実測値）を取り直すところから。
+<!-- SECTION:NOTES:END -->

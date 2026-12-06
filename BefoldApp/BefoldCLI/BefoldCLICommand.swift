@@ -12,7 +12,7 @@ import Foundation
 struct BefoldCLICommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "befold",
-        abstract: "Mermaid/Markdown viewer.",
+        abstract: "Document and diagram viewer (Markdown, Mermaid, code, CSV, PDF, images and more).",
         usage: "befold [options] [file/folder...]",
         discussion: """
         Each path opens in its own window. A folder opens as a listing of its contents.
@@ -57,9 +57,7 @@ struct BefoldCLICommand: AsyncParsableCommand {
         }
         if check || bookmark {
             throw ValidationError(
-                "Display options (--source/--preview/--diff, --compare, --line-numbers/--no-line-numbers, "
-                    + "--sidebar/--no-sidebar, --sort, --line, --new-window) cannot be combined "
-                    + "with --check/--bookmark, which don't open a window."
+                "Display options cannot be combined with --check/--bookmark, which don't open a window."
             )
         }
     }
@@ -81,14 +79,10 @@ struct BefoldCLICommand: AsyncParsableCommand {
         }
     }
 
-    /// パス無しで表示オプションだけを渡したときの案内。対象フラグを列挙して、
-    /// アプリ全体設定の `--hidden-files` は対象外であることまで伝える。
-    static let displayOptionsRequirePathMessage = """
-    Display options (--source/--preview/--diff, --compare, --line-numbers/--no-line-numbers, \
-    --sidebar/--no-sidebar, --sort, --line, --new-window) apply to the file being opened, \
-    so at least one path is required. \
-    Use --hidden-files/--no-hidden-files to change the app-wide setting without opening a file.
-    """
+    /// パス無しで表示オプションだけを渡したときの案内。フラグは列挙しない(増えるたびにずれるため。
+    /// 一覧は --help が持つ)。
+    static let displayOptionsRequirePathMessage =
+        "Display options apply to the files being opened, so at least one path is required."
 
     @MainActor
     func run() async throws {
