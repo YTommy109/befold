@@ -4,8 +4,8 @@ import BefoldKit
 import Foundation
 import Testing
 
-/// パス引数なしの CLI 起動(`befold --hidden-files` 等)でも、
-/// セッション復元されるウィンドウへ表示オプションが適用されることを検証する。
+/// セッション復元されるウィンドウへ、渡した表示オプションが適用されることを検証する
+/// (本番の呼び出し元は既定値で呼ぶ。CLI の表示オプションはパスを要し `openPaths` から届く)。
 /// SessionRestorer の存在確認とコントローラ生成パイプラインの双方を
 /// MockedViewerWindowManager の InMemoryFileReader へ揃えているため実 FS を踏まない。
 @Suite

@@ -25,7 +25,8 @@ CLI は 2 つのターゲットに分かれる。
 ## 起動 → 前面化までの全経路
 
 エントリポイントは `BefoldCLICommand`（`BefoldCLI/BefoldCLICommand.swift`、
-`@main struct ... AsyncParsableCommand`、`commandName: "befold"`）。フラグは
+`AsyncParsableCommand`、`commandName: "befold"`）。実行ファイル側は
+`BefoldCLIEntryPoint.run()` 経由でこれを呼ぶ。フラグは
 `--check` / `--bookmark`、表示オプションは `@OptionGroup var openOptions:
 OpenCLIOptions`、位置引数は `@Argument var paths: [String]`。
 
@@ -57,19 +58,18 @@ OpenCLIOptions`、位置引数は `@Argument var paths: [String]`。
 
 ### 表示オプションはパスを要する
 
-`--source` / `--preview` / `--diff`、`--compare`、`--line-numbers` / `--no-line-numbers`、
-`--sidebar` / `--no-sidebar`、`--sort`、`--line`、`--new-window` は「その文書をどう表示するか」の指定なので、
-対象が無ければ適用先が無い。`BefoldCLICommand.validate()` が
+表示オプション（`--check` / `--bookmark` 以外のすべて）は、開いた窓への**この起動限りの上書き**
+なので、対象が無ければ適用先が無い。`BefoldCLICommand.validate()` が
 `CLIOpenOptions.requiresPaths` を見て、次の 2 つをパース段階でエラーにする。
 
 - パスを 1 つも渡していない
 - ウィンドウを開かない `--check` / `--bookmark` と併用している
 
-例外は `--hidden-files` / `--no-hidden-files` だけで、これはサイドバーの不可視ファイル
-表示というアプリ全体設定のため対象を要さない。`requiresPaths` を
-`options != CLIOpenOptions()` で代用してはならない（`--hidden-files` 単独まで弾く）。
-`CLIAppLauncher` が使う `options == CLIOpenOptions()` は「そもそも GUI へ転送するか」の
-別判定であり、目的が違う。
+例外は無い。`--hidden-files` / `--no-hidden-files` は以前アプリ全体設定を書き換えていたため
+パス無しでも受け付けていたが、TASK-480.3 で `--sort` と同じ窓単位の上書きになった。パス無しでは
+前面の文書窓にしか効かず（フォルダー一覧の窓だけなら何も起きない）、`--check` と併用すると黙って
+捨てられていたため、TASK-936 で他の表示オプションと同じくパス必須にした。したがって
+`requiresPaths` は `self != CLIOpenOptions()`（何か指定したか）と同値である。
 
 かつてはパス無しの表示オプションを、開いている全ウィンドウへ適用していた
 （`ViewerWindowManager.applyDisplayOverrides`、TASK-82）。この経路だけが
@@ -110,7 +110,7 @@ flowchart TD
 
 引数変換の境界は `OpenCLIOptions`（`BefoldCLI/OpenCLIOptions.swift`）。
 ArgumentParser 依存の Flag を、`cliOpenOptions` プロパティで ArgumentParser 非依存
-の `CLIOpenOptions`（BefoldCLI）へ変換する。3 値意味論（nil = 保存済み設定を維持）。
+の `CLIOpenOptions`（BefoldKit）へ変換する。3 値意味論（nil = 保存済み設定を維持）。
 
 ## ワイヤプロトコル
 
@@ -232,9 +232,9 @@ Distributed Notification の `requestNotificationName` を購読する。`AppDel
    `.bookmark(paths)` → `onBookmark`（前面化しない）
 
 `DocumentOpener.openPaths(_:options:)` はパスを `openSequentially(_:options:)` へ渡して
-個別ウィンドウに開く。paths が空になるのは `--hidden-files` 単独のときだけで、
-その場合は操作対象の窓へ適用する。他の表示オプションは対象の文書を要するため CLI の
-パース段階で弾かれる（上記「表示オプションはパスを要する」）。
+個別ウィンドウに開く。表示オプションはどれもパスを要し、CLI のパース段階で弾かれる
+（上記「表示オプションはパスを要する」）ので、paths が空の要求は何もしない（届くのは更新途中の
+旧 CLI からだけ）。
 
 ## 終了コード
 

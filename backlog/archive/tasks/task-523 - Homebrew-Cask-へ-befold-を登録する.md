@@ -3,8 +3,8 @@ id: TASK-523
 title: Homebrew Cask へ befold を登録する
 status: To Do
 assignee: []
-created_date: '2026-08-18 14:58'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-08-18T14:58:00Z'
+updated_date: '2026-12-06T06:01:43Z'
 labels:
   - marketing
   - distribution
@@ -34,3 +34,9 @@ brew install --cask befold は開発者にとって最も摩擦の少ない入�
 - [ ] #3 選んだ方式で brew 経由のインストールが実際に成功する
 - [ ] #4 配布サイトにインストール手順が追記されている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-06 見送り: ダウンロード数・GitHub のスター数とも homebrew-cask の notability 基準に届く見込みが無いため（ユーザー判断）。独自 tap 案も含めて当面は着手しない。
+<!-- SECTION:NOTES:END -->

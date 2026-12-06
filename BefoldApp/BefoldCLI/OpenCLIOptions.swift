@@ -112,7 +112,7 @@ extension CLIComparisonTargetOption: ExpressibleByArgument {}
 /// @Flag として宣言することで、同時指定を ArgumentParser のパース段階で構造的に弾く。
 /// 各フラグ未指定は nil(保存済み設定・既定値を維持)を表す 3 値意味論を保つ。
 ///
-/// パース結果は `cliOpenOptions` で ArgumentParser 非依存の `CLIOpenOptions`(BefoldCLI)へ
+/// パース結果は `cliOpenOptions` で ArgumentParser 非依存の `CLIOpenOptions`(BefoldKit)へ
 /// 変換して受け渡す。この境界より内側にだけ ArgumentParser を閉じ込める。
 public struct OpenCLIOptions: ParsableArguments {
     @Flag var hiddenFiles: HiddenFilesFlag?
@@ -126,7 +126,7 @@ public struct OpenCLIOptions: ParsableArguments {
 
     @Option(
         name: .customLong("compare"),
-        help: "Diff base: parent-branch, default-branch or head. Requires --diff unless all paths are folders."
+        help: "Diff base. Requires --diff unless all paths are folders."
     )
     var comparisonTarget: CLIComparisonTargetOption?
 

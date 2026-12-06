@@ -3,8 +3,8 @@ id: TASK-521
 title: befold-review スキルを公開配布し、コーディングエージェント経由の入口にする
 status: To Do
 assignee: []
-created_date: '2026-08-18 14:58'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-08-18T14:58:00Z'
+updated_date: '2026-12-06T06:03:07Z'
 labels:
   - marketing
   - skill
@@ -36,3 +36,9 @@ ordinal: 761000
 - [ ] #3 スキルの説明文から befold の配布サイトへ辿れる
 - [ ] #4 配布形態の選定理由がタスクの Notes に記録されている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-06 見送り: スキルの中身は「レビュー依頼の前に befold で開く」だけで、Claude を使いこなすためのスキルでもない。マーケットに出ている他のスキルと比べて単体の価値が薄く、入口として機能する見込みが低いため（ユーザー判断）。
+<!-- SECTION:NOTES:END -->

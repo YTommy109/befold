@@ -87,20 +87,8 @@ final class DocumentOpener {
     }
 
     /// CLI から渡されたパス群を、表示オプション付きでそれぞれ別ウィンドウに開く。
-    ///
-    /// `--hidden-files`/`--no-hidden-files` は `--sort` と同じ**その起動限りの窓単位の上書き**で、
-    /// 保存された既定値は書き換えない(TASK-480.3)。パスがあるときは options がそのまま
-    /// 各ウィンドウへ流れるのでここでは何もしない。
-    /// パス無し起動でここへ来るのは `--hidden-files` 単独のときだけ(それ以外の表示オプションは
-    /// 対象の文書を要するため CLI のパース段階で弾かれる = `CLIOpenOptions.requiresPaths`)。
-    /// その場合だけ適用先の窓が決まらないため、いま操作対象になっている窓へ適用する。
+    /// 表示オプションはどれもパスを要する(`CLIOpenOptions.requiresPaths`)ので、パス無しの要求は何もしない。
     func openPaths(_ paths: [String], options: CLIOpenOptions) {
-        guard !paths.isEmpty else {
-            if let controller = activeViewer() {
-                ViewerDisplayOptionsApplier.apply(options, to: controller, forceSidebarVisible: false)
-            }
-            return
-        }
         // CLI で開いた窓は本文にフォーカスを置く（TASK-584）。サイドバーを操作して
         // 開いたわけではないので、本文に居るのが妥当。
         openSequentially(

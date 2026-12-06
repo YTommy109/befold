@@ -57,15 +57,6 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
         self.opensInNewWindow = opensInNewWindow
     }
 
-    /// 開く対象(パス)を伴わなければ意味を持たない指定が含まれるか。
-    ///
-    /// 表示オプションはどれも「その文書をどう表示するか」の指定なので、対象が無ければ
-    /// 適用先が無い。`BefoldCLICommand.validate()` はこれを見てパース段階で弾く。
-    /// `showHiddenFiles` だけはアプリ全体設定(サイドバーの不可視ファイル表示)のため対象を要さない。
-    ///
-    /// `self != CLIOpenOptions()` で代用してはいけない。それでは `--hidden-files` 単独の
-    /// 指定まで弾いてしまう。`CLIAppLauncher` が使う `options == CLIOpenOptions()` は
-    /// 「そもそも GUI へ転送するか」の別判定であり、この述語とは目的が違う。
     /// 文書の窓にしか効かない指定(表示モード・行番号・`--line`)があるか。ディレクトリだけを
     /// 開くときに警告するために使う(TASK-930.8)。フォルダーの一覧の窓が受けるのは並び順・
     /// 不可視ファイル・開閉・比較基準・`--new-window` で、適用は
@@ -74,9 +65,13 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
         showLineNumbers != nil || line != nil || displayMode != nil
     }
 
+    /// 開く対象(パス)を伴わなければ意味を持たない指定が含まれるか。
+    ///
+    /// どの指定も開いた窓への**この起動限りの上書き**で、対象が無ければ適用先が無い。
+    /// `BefoldCLICommand.validate()` はこれを見てパース段階で弾く。不可視ファイル表示も
+    /// TASK-480.3 で窓単位の上書きになったため例外にしない(TASK-936)。
     public var requiresPaths: Bool {
-        sortOrder != nil || showLineNumbers != nil || displayMode != nil
-            || comparisonTarget != nil || showSidebar != nil || line != nil || opensInNewWindow
+        self != CLIOpenOptions()
     }
 
     private enum CodingKeys: String, CodingKey {
