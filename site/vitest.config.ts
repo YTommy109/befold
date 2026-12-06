@@ -44,11 +44,9 @@ const APP = path.join(import.meta.dirname, '..', 'BefoldApp', 'befold', 'App')
 const BOOKMARK_SHORTCUT_SWIFT = path.join(APP, 'BookmarkShortcut.swift')
 
 /**
- * 表示モードの ⌘1〜⌘3 の解決に使う参照先。メニュー定義はキー等価を
- * `String(mode.menuItemTag)` の計算値で与えるため、並び（ModeSegments.all）と
- * タグ（ViewerDisplayMode.menuItemTag）をソースから読む。
+ * 表示の側の ⌘1 / ⌘2 の解決に使う参照先。メニュー定義はキー等価を
+ * `ModeSegments.all` の並び（1 始まりの位置）の計算値で与えるため、並びをソースから読む。
  */
-const VIEWER_DISPLAY_MODE_SWIFT = path.join(APP, 'ViewerDisplayMode.swift')
 const MODE_SEGMENTS_SWIFT = path.join(APP, 'ModeSegments.swift')
 
 /**
@@ -78,7 +76,6 @@ export default defineConfig({
       const normalizedTextCacheSwift = await readFile(NORMALIZED_TEXT_CACHE_SWIFT, 'utf8')
       const mainMenuBuilderSwift = await readMainMenuBuilderSwift()
       const bookmarkShortcutSwift = await readFile(BOOKMARK_SHORTCUT_SWIFT, 'utf8')
-      const viewerDisplayModeSwift = await readFile(VIEWER_DISPLAY_MODE_SWIFT, 'utf8')
       const modeSegmentsSwift = await readFile(MODE_SEGMENTS_SWIFT, 'utf8')
       const analyticsSource = await readAnalyticsSource()
       const wranglerToml = await readFile(WRANGLER_TOML, 'utf8')
@@ -95,7 +92,6 @@ export default defineConfig({
             TEST_NORMALIZED_TEXT_CACHE_SWIFT: normalizedTextCacheSwift,
             TEST_MAIN_MENU_BUILDER_SWIFT: mainMenuBuilderSwift,
             TEST_BOOKMARK_SHORTCUT_SWIFT: bookmarkShortcutSwift,
-            TEST_VIEWER_DISPLAY_MODE_SWIFT: viewerDisplayModeSwift,
             TEST_MODE_SEGMENTS_SWIFT: modeSegmentsSwift,
             TEST_ANALYTICS_SOURCE: analyticsSource,
             TEST_WRANGLER_TOML: wranglerToml,

@@ -49,8 +49,8 @@ export const SHORTCUTS: { keys: string; ja: string; en: string }[] = [
   },
   {
     keys: '⌘1 / ⌘2 / ⌘3',
-    ja: '表示モードの切替（レンダリング / ソース / 差分）',
-    en: 'Switch the display mode (rendered / source / diff)',
+    ja: 'レンダリング / ソースの切替と、差分表示のオン・オフ',
+    en: 'Switch between rendered and source view, and turn the diff on or off',
   },
   {
     keys: '⌘\\',

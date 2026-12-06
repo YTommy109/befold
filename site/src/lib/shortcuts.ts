@@ -17,7 +17,7 @@ export type MenuShortcutItem = {
   /**
    * `keyEquivalent:` に渡された式をソースのまま持つ。
    * 文字列リテラルなら `"p"`、定数参照なら `BookmarkShortcut.keyEquivalent`、
-   * 計算値なら `String(mode.menuItemTag)` のようになる。
+   * 計算値なら `String(ModeSegments.menuItemTag(for: side))` のようになる。
    */
   keyEquivalent: string
   /**
@@ -92,7 +92,7 @@ function parseCallChunk(chunk: string): MenuShortcutItem | null {
 
 /**
  * `start` から 1 引数分の式を読む。深さ 0 の `,` か `)` で終端する
- * （`String(mode.menuItemTag)` のように式の内側に括弧があっても途中で切らない）。
+ * （`String(ModeSegments.menuItemTag(for: side))` のように式の内側に括弧があっても途中で切らない）。
  */
 function readArgumentExpression(chunk: string, start: number): { expression: string; end: number } {
   const open = '([{'
@@ -156,27 +156,10 @@ export function parseSwiftStringConstants(source: string): Map<string, string> {
 }
 
 /**
- * `ViewerDisplayMode.menuItemTag` の switch から、モード名 → タグ数値の対応を拾う。
+ * `ModeSegments.all` に並ぶ表示の側の名前を宣言順に拾う。
  *
- * 表示モードのメニュー項目はキー等価を `String(mode.menuItemTag)` の計算値で
- * 与えており、メニュー定義側には数字が現れない。参照先の enum から解決する。
- * 数値を返す case はこのプロパティにしか無いため、ファイル全体を対象にする。
- */
-export function parseSwiftMenuItemTags(source: string): Map<string, number> {
-  const tags = new Map<string, number>()
-  for (const match of source.matchAll(/case \.([A-Za-z0-9_]+):\s*(\d+)\b/gu)) {
-    const [, name, tag] = match
-    if (name === undefined || tag === undefined) continue
-    tags.set(name, Number(tag))
-  }
-  return tags
-}
-
-/**
- * `ModeSegments.all` に並ぶモード名を宣言順に拾う。
- *
- * View メニューの表示モード項目は `ModeSegments.all` を回して作られるため、
- * メニューに現れる項目の並びと個数はこの配列が決める。
+ * View メニューの側の項目（⌘1 / ⌘2）は `ModeSegments.all` を回して作られ、キーは
+ * 1 始まりの位置になるため、項目の並び・個数・キーはこの配列が決める。
  */
 export function parseSwiftModeSegments(source: string): string[] {
   const list = /static let all[^=]*=\s*\[([^\]]*)\]/u.exec(source)?.[1] ?? ''

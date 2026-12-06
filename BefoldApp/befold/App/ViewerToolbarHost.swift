@@ -12,16 +12,17 @@ protocol ViewerToolbarHost: AnyObject {
     var store: ViewerStore { get }
     /// いま何ができるか。ツールバーの有効/無効はここだけを見る(ADR 0002)。
     var capabilities: ViewerCapabilities { get }
-    /// いまの表示モード。セグメントの選択位置に使う。
+    /// いまの表示モード。セグメントの選択位置と差分ボタンのオンオフに使う。
     var effectiveDisplayMode: ViewerDisplayMode { get }
-    /// モード切替セグメントの選択変更を反映する。
-    func setDisplayMode(_ newValue: ViewerDisplayMode)
-    /// そのモードをいま選べるか(セグメントごとの有効/無効に使う)。
+    /// モード切替セグメントの選択変更を反映する。差分の有無は保つ。
+    func selectSide(toSource: Bool)
+    /// そのモードをいま選べるか(セグメント・差分ボタンの有効/無効に使う)。
     func canSelect(_ mode: ViewerDisplayMode) -> Bool
-    /// 差分レイアウト(インライン/左右分割)の切替。差分表示中に差分セグメントを
-    /// 再クリックしたときに呼ばれる。
+    /// 差分ボタン・メニュー表現から呼ばれる差分のオン・オフ。
+    func toggleDiff(_ sender: Any?)
+    /// 差分レイアウトボタン・メニュー表現から呼ばれる上下 / 左右の切替。
     func toggleDiffLayout(_ sender: Any?)
-    /// 差分レイアウトが左右分割か。差分セグメントのアイコン・説明に使う。
+    /// 差分レイアウトが左右分割か。差分レイアウトボタンのオンオフ表示に使う。
     var isDiffLayoutSideBySide: Bool { get }
     /// 戻る/進むアイテム・メニュー表現から呼ばれる履歴ナビゲーション。
     func navigateHistory(by offset: Int)

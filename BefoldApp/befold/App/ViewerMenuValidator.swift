@@ -18,7 +18,7 @@ protocol ViewerMenuValidationSource: AnyObject {
     var canGoBack: Bool { get }
     /// ファイル履歴を進めるか。
     var canGoForward: Bool { get }
-    /// チェックを付けるモード(⌘1〜⌘3)。
+    /// チェックを付ける側(⌘1 / ⌘2)と差分の題名(⌘3)を決めるモード。
     var effectiveDisplayMode: ViewerDisplayMode { get }
     /// 差分レイアウトが左右分割か(⌘\\ のチェック状態)。
     var isDiffLayoutSideBySide: Bool { get }
@@ -80,7 +80,7 @@ enum ViewerMenuValidator {
         return true
     }
 
-    /// 表示モード選択(⌘1〜⌘3)とレイアウト切替(⌘\\)の validate。
+    /// 表示の側の選択(⌘1 / ⌘2)・差分のオン・オフ(⌘3)・レイアウト切替(⌘\\)の validate。
     /// 自分の担当外の項目には nil を返し、呼び出し側(validate)の判定を続けさせる。
     /// サイドバーと本文の行き来（⌘← / ⌘→ / TASK-584）。担当外なら nil。
     ///
@@ -112,10 +112,18 @@ enum ViewerMenuValidator {
     private static func validateDisplayModeItem(
         _ menuItem: NSMenuItem, source: some ViewerMenuValidationSource
     ) -> Bool? {
+        // ⌘1 / ⌘2 のチェックは側で判定する(差分表示中もいまの側に付く)。
         if menuItem.action == #selector(ViewerWindowController.selectDisplayMode(_:)) {
-            guard let mode = ViewerDisplayMode(menuItemTag: menuItem.tag) else { return false }
-            menuItem.state = source.effectiveDisplayMode == mode ? .on : .off
-            return source.capabilities.canSelect(mode)
+            guard let side = ModeSegments.side(menuItemTag: menuItem.tag) else { return false }
+            menuItem.state = source.effectiveDisplayMode.isSourceMode == side.isSourceMode ? .on : .off
+            return source.capabilities.canSelect(side)
+        }
+        // ⌘3 は行番号と同じく題名でオンオフを示す。有効可否は行き先があるか(差分表示中は
+        // 素の表示へ戻れるので、git が使えなくなっても切れる)。
+        if menuItem.action == #selector(ViewerWindowController.toggleDiff(_:)) {
+            let mode = source.effectiveDisplayMode
+            menuItem.title = ViewerCommandTitles.diff(isShown: mode.showsDiff)
+            return mode.togglingDiff(canSelect: source.capabilities.canSelect) != nil
         }
         if menuItem.action == #selector(ViewerWindowController.toggleDiffLayout(_:)) {
             menuItem.state = source.isDiffLayoutSideBySide ? .on : .off

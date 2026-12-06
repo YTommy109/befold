@@ -10,11 +10,12 @@ import AppKit
 struct ToolbarItemSpec {
     /// アイテムの view の種類と、その生成に必要なシンボル・アクション。
     enum ViewKind {
-        /// 単一シンボルのボタン(行番号・ブックマーク)。
-        case button(symbol: String, action: Selector)
+        /// オン・オフを持つボタン(行番号・差分・差分レイアウト・ブックマーク)。1 区画のセグメントで作り、オンは選択の見た目にする
+        /// (macOS 27 のツールバーでは `contentTintColor` が描かれないことを実測で確認した。色では示せない)。
+        case toggleButton(symbol: String, action: Selector)
         /// 履歴ナビゲーション用ボタン。primaryOffset の符号で戻る/進むを決める。
         case historyButton(symbol: String, offset: Int)
-        /// レンダリング/ソース/差分のモード切替セグメント。
+        /// レンダリング/ソースの表示の側を選ぶセグメント(差分は独立したボタン / TASK-934)。
         case modeSegments
     }
 

@@ -67,16 +67,21 @@ extension ViewerWindowController {
     }
 
     /// View メニュー > ソース表示トグル(⌘U)。レンダリング表示とソース表示を往復する。
-    /// ⌘1〜⌘3 の「指定」に対し、こちらは「往復」で動作が違うため両方を残している。
+    /// ⌘1 / ⌘2 の「指定」に対し、こちらは「往復」で動作が違うため両方を残している。
     @objc func toggleSourceView(_ sender: Any?) {
         documentPresenter.toggleSourceView()
     }
 
-    /// View メニュー > レンダリング / ソース / 差分(⌘1〜⌘3)。
-    /// どのモードを選ぶ項目かは NSMenuItem.tag が運ぶ(項目ごとに別セレクタを生やさない)。
+    /// View メニュー > レンダリング / ソース(⌘1 / ⌘2)。差分の有無は保ったまま表示の側を選ぶ。
+    /// どちらの側の項目かは NSMenuItem.tag が運ぶ(項目ごとに別セレクタを生やさない)。
     @objc func selectDisplayMode(_ sender: Any?) {
-        guard let tag = (sender as? NSMenuItem)?.tag, let mode = ViewerDisplayMode(menuItemTag: tag) else { return }
-        setDisplayMode(mode)
+        guard let tag = (sender as? NSMenuItem)?.tag, let side = ModeSegments.side(menuItemTag: tag) else { return }
+        selectSide(toSource: side.isSourceMode)
+    }
+
+    /// View メニュー > 変更を表示(⌘3)/ ツールバーの差分ボタン。いまの側のまま差分をオン・オフする。
+    @objc func toggleDiff(_ sender: Any?) {
+        documentPresenter.toggleDiff()
     }
 
     /// View メニュー > 比較基準。どの基準かは NSMenuItem.tag が運ぶ。
@@ -91,7 +96,7 @@ extension ViewerWindowController {
     @objc func toggleDiffLayout(_ sender: Any?) {
         guard capabilities.canToggleDiffLayout else { return }
         diffPresenter.toggleLayout()
-        // ツールバーの差分セグメントはこの値をアイコンで映すが、view ベースのアイテムは
+        // ツールバーの差分ボタンはこの値をアイコンで映すが、view ベースのアイテムは
         // 状態変化で自動更新されない。設定はアプリ全体共有なので、自窓だけでなく
         // 全窓を再同期する(委譲先: ViewerWindowManager)。
         delegate?.viewerWindowDidToggleDiffLayout(self)

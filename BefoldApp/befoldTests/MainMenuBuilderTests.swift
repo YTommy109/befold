@@ -183,19 +183,23 @@ struct MainMenuBuilderTests {
         #expect(Set(shortcuts).count == shortcuts.count)
     }
 
-    /// 表示モードの選択(⌘1〜⌘3)とレイアウト切替(⌘\\)。並びと個数は ModeSegments.all が決める。
-    @Test("View メニューの表示モード項目は ⌘1〜⌘3、差分レイアウトは ⌘\\")
+    /// 表示の側の選択(⌘1 / ⌘2)・差分のオン・オフ(⌘3)・レイアウト切替(⌘\\)。
+    /// 側の並びと個数は ModeSegments.all が決める(TASK-934 で ⌘4 は無くなった)。
+    @Test("View メニューは ⌘1 / ⌘2 で側、⌘3 で差分のオン・オフ、⌘\\ で差分レイアウト")
     func viewMenuHasDisplayModeItems() throws {
         let view = try #require(fixture.submenu(titledKey: "menu.view.title"))
 
         let modeItems = view.items.filter {
             $0.action == #selector(ViewerWindowController.selectDisplayMode(_:))
         }
-        #expect(modeItems.map(\.tag) == ModeSegments.all.map(\.menuItemTag))
-        for (item, mode) in zip(modeItems, ModeSegments.all) {
-            #expect(item.keyEquivalent == String(mode.menuItemTag))
-            #expect(item.keyEquivalentModifierMask == [.command])
-        }
+        #expect(modeItems.map { "\($0.tag):\($0.keyEquivalent)" } == ["1:1", "2:2"])
+        #expect(modeItems.compactMap { ModeSegments.side(menuItemTag: $0.tag) } == [.rendered, .source])
+        #expect(modeItems.allSatisfy { $0.keyEquivalentModifierMask == [.command] })
+
+        let diff = try #require(view.items.first { $0.action == #selector(ViewerWindowController.toggleDiff(_:)) })
+        #expect(diff.keyEquivalent == "3")
+        #expect(diff.keyEquivalentModifierMask == [.command])
+        #expect(!view.items.contains { $0.keyEquivalent == "4" && $0.keyEquivalentModifierMask == [.command] })
 
         let layout = try #require(
             view.items.first { $0.action == #selector(ViewerWindowController.toggleDiffLayout(_:)) }

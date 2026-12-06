@@ -58,13 +58,17 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("lineNumbers") })
-        let button = try #require(liveItem.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        // .mmd はレンダリング表示で行番号を出せず選択表示はオフのままなので、設定に追従するツールチップで測る。
+        #expect(liveItem.toolTip == ViewerCommandTitles.lineNumbers(isShown: false))
 
         // 行番号だけを上書きする(他オプションの間接発火に頼れない経路)。
         fixture.manager.openViewer(for: file, options: CLIOpenOptions(showLineNumbers: true))
 
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(liveItem.toolTip == ViewerCommandTitles.lineNumbers(isShown: true))
+        // 設定がオンでも、出せない間は選択中に見せない(押せないのに選択中に見えるため)。
+        let control = try #require(liveItem.view as? NSSegmentedControl)
+        #expect(!control.isEnabled)
+        #expect(!control.isSelected(forSegment: 0))
     }
 
     @Test("未指定(nil)のオプションは既に開いているウィンドウの状態を変えない")

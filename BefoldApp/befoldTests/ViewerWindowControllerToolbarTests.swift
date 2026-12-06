@@ -33,15 +33,16 @@ struct ViewerWindowControllerToolbarTests {
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
 
-        // 既定アイテムは サイドバー開閉/仕切り/戻る/進む/可変スペース/行番号/差分の比較基準/
-        // モード切替/ブックマーク の順。差分レイアウトの切替は独立アイテムを持たず、モード切替
-        // セグメントの差分セグメント再クリックが担うため、構成はゲートで変わらない。
+        // 既定アイテムは サイドバー開閉/仕切り/戻る/進む/可変スペース/行番号/
+        // モード切替(レンダリング|ソース)/差分/差分レイアウト/スペース/ブックマーク の順(TASK-934)。
+        // 差分と差分レイアウトを 1 つのまとまりにし、スペースでブックマークと分ける。
         let toolbarController = try #require(controller.toolbarController)
         let identifiers = toolbarController.toolbarDefaultItemIdentifiers(toolbar)
         #expect(identifiers == [
             .toggleSidebar, .sidebarTrackingSeparator,
             .init("historyBack"), .init("historyForward"),
-            .flexibleSpace, .init("lineNumbers"), .init("modeToggle"), .init("bookmark"),
+            .flexibleSpace, .init("lineNumbers"), .init("modeToggle"),
+            .init("diff"), .init("diffLayout"), .space, .init("bookmark"),
         ])
 
         for identifier in ["historyBack", "historyForward"] {
@@ -79,50 +80,23 @@ struct ViewerWindowControllerToolbarTests {
         #expect(button.isEnabled == false, "先頭へ戻ったら戻るアイテムは無効に戻るはず")
     }
 
-    /// 差分セグメントのアイコンは「いまどちらのレイアウトか」の唯一の表示なので、
-    /// レイアウトの 2 状態でシンボルが入れ替わることを固定する。
-    /// 他のモードはレイアウトに影響されない。
-    @Test("差分セグメントのシンボルは現在の差分レイアウトを表す")
-    func diffSegmentSymbolFollowsLayout() {
-        #expect(ModeSegments.symbol(for: .diff, isSideBySide: false) == "plus.forwardslash.minus")
-        #expect(ModeSegments.symbol(for: .diff, isSideBySide: true) == "rectangle.split.2x1")
-        for isSideBySide in [true, false] {
-            #expect(ModeSegments.symbol(for: .rendered, isSideBySide: isSideBySide) == "doc.richtext")
-            #expect(
-                ModeSegments.symbol(for: .source, isSideBySide: isSideBySide)
-                    == "chevron.left.forwardslash.chevron.right"
-            )
-        }
-    }
-
-    /// 差分セグメントの再クリックだけがレイアウト切替になる。AppKit のイベントを
-    /// 起こさずに両分岐を押さえるため、判定は純粋関数として検証する。
-    @Test("セグメントのクリックは、差分表示中の差分セグメントだけレイアウト切替になる")
-    func diffSegmentReclickTogglesLayout() {
-        #expect(ModeSegments.action(for: .diff, current: .diff) == .toggleDiffLayout)
-        #expect(ModeSegments.action(for: .diff, current: .source) == .select(.diff))
-        #expect(ModeSegments.action(for: .diff, current: .rendered) == .select(.diff))
-        #expect(ModeSegments.action(for: .source, current: .diff) == .select(.source))
-        #expect(ModeSegments.action(for: .rendered, current: .rendered) == .select(.rendered))
-    }
-
-    @Test("ブックマークボタンをクリックすると状態がトグルされアイコン・色に反映される")
+    @Test("ブックマークボタンをクリックすると状態がトグルされ選択表示に反映される")
     func bookmarkItemTogglesOnClick() throws {
         let controller = makeController(file: URL(fileURLWithPath: "/mock/a.mmd"))
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
 
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(item.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        let button = try #require(item.view as? NSSegmentedControl)
+        #expect(!button.isSelected(forSegment: 0))
 
         controller.toggleBookmark(nil)
 
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.isSelected(forSegment: 0))
 
         controller.toggleBookmark(nil)
 
-        #expect(button.contentTintColor == nil)
+        #expect(!button.isSelected(forSegment: 0))
     }
 
     @Test("行番号アイテムはコード表示中のみ有効")
@@ -143,7 +117,7 @@ struct ViewerWindowControllerToolbarTests {
         let codeToolbarController = try #require(codeController.toolbarController)
         let codeButton = try #require(codeToolbarController.toolbar(
             codeToolbar, itemForItemIdentifier: .init("lineNumbers"), willBeInsertedIntoToolbar: false
-        )?.view as? NSButton)
+        )?.view as? NSSegmentedControl)
         #expect(codeButton.isEnabled == true)
 
         let previewController = makeController(file: URL(fileURLWithPath: "/mock/b.mmd"))
@@ -153,7 +127,7 @@ struct ViewerWindowControllerToolbarTests {
         let previewItem = try #require(previewToolbarController.toolbar(
             previewToolbar, itemForItemIdentifier: .init("lineNumbers"), willBeInsertedIntoToolbar: false
         ))
-        let previewButton = try #require(previewItem.view as? NSButton)
+        let previewButton = try #require(previewItem.view as? NSSegmentedControl)
         #expect(previewButton.isEnabled == false)
     }
 
@@ -183,58 +157,76 @@ struct ViewerWindowControllerToolbarTests {
         #expect(segmented.segmentCount == ModeSegments.all.count)
     }
 
-    /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのアイコンが追従する。
+    /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのオン・オフが追従する。
     /// view ベースのアイテムは validate を通らないため、再同期でしか更新されない(ADR 0002)。
-    @Test("差分レイアウトの変更がモード切替セグメントのアイコンへ反映される")
-    func diffLayoutChangeUpdatesSegmentImage() async throws {
+    @Test("差分レイアウトの変更がレイアウトボタンの選択表示へ反映される")
+    func diffLayoutChangeUpdatesLayoutButton() async throws {
         let file = URL(fileURLWithPath: "/mock/a.swift")
         let preference = DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "ToolbarDiffLayoutIcon"))
         let controller = makeController(file: file, contents: "let x = 1", diffDisplayPreference: preference)
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         await controller.store.loadTask?.value
-        let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("modeToggle") })
-        let segmented = try #require(item.view as? NSSegmentedControl)
-        let diffIndex = try #require(ModeSegments.all.firstIndex(of: .diff))
+        let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diffLayout") })
+        let button = try #require(item.view as? NSSegmentedControl)
 
         preference.layout = .inline
         controller.toolbarController?.refreshToolbarState()
-        let inlineImage = try #require(segmented.image(forSegment: diffIndex))
-        #expect(inlineImage === ViewerToolbarController.segmentImage(for: .diff, isSideBySide: false, label: ""))
+        #expect(!button.isSelected(forSegment: 0))
 
         preference.layout = .sideBySide
         controller.toolbarController?.refreshToolbarState()
-        let sideBySideImage = try #require(segmented.image(forSegment: diffIndex))
-        #expect(sideBySideImage === ViewerToolbarController.segmentImage(for: .diff, isSideBySide: true, label: ""))
-        #expect(inlineImage !== sideBySideImage)
-
-        // レンダリング/ソースのアイコンはレイアウトで変わらない。
-        for (index, mode) in ModeSegments.all.enumerated() where mode != .diff {
-            #expect(
-                segmented.image(forSegment: index)
-                    === ViewerToolbarController.segmentImage(for: mode, isSideBySide: true, label: "")
-            )
-        }
+        #expect(button.isSelected(forSegment: 0))
     }
 
-    // MARK: - git の事実に応じた差分セグメント(TASK-438.2)
+    /// 差分のオン・オフは行番号ボタンと同じくボタンの選択表示とツールチップで示す。
+    /// 差分を出している間も、側のセグメントはいまの側(ソース)を指したまま。
+    @Test("差分ボタンはオンで 選択表示 になり、セグメントは側を指したまま")
+    func diffButtonReflectsDiffState() async throws {
+        let controller = makeController(file: URL(fileURLWithPath: "/mock/a.swift"), contents: "let x = 1")
+        defer { controller.close() }
+        let toolbar = try #require(controller.window?.toolbar)
+        await controller.store.loadTask?.value
+        let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
+        let button = try #require(item.view as? NSSegmentedControl)
+        let segmented = try #require(
+            toolbar.items.first { $0.itemIdentifier == .init("modeToggle") }?.view as? NSSegmentedControl
+        )
+        #expect(!button.isSelected(forSegment: 0))
+        #expect(item.toolTip == ViewerCommandTitles.diff(isShown: false))
+        // フィクスチャは git 管理外に解決されるため、差分を選べる未解決の状態へ戻す
+        // (`diffButtonFollowsGitFacts` と同じ手順)。
+        await controller.sidebar.awaitSettled()
+        controller.fileListModel.baseDirectory = nil
+        controller.gitContextDidChange()
+
+        controller.toggleDiff(nil)
+        #expect(controller.displayMode == .diff)
+        #expect(button.isSelected(forSegment: 0))
+        #expect(item.toolTip == ViewerCommandTitles.diff(isShown: true))
+        // 状態はボタンのラベルと » メニューの題名に載る(全窓で共有する画像の説明には載せない)。
+        #expect(button.accessibilityLabel() == ViewerCommandTitles.diff(isShown: true))
+        #expect(item.menuFormRepresentation?.title == ViewerCommandTitles.diff(isShown: true))
+        #expect(segmented.selectedSegment == ModeSegments.index(for: .source))
+    }
+
+    // MARK: - git の事実に応じた差分ボタン(TASK-438.2)
 
     /// ADR(libgit2 移行)の Fallback: git が使えないときは差分表示モードを選択不可にする。
-    /// セグメントの有効判定は `ViewerCapabilities` 経由なので、メニュー側と条件が割れない。
+    /// ボタンの有効判定は `ViewerCapabilities` 経由なので、メニュー側と条件が割れない。
     ///
     /// `gitContextDidChange()` が再同期まで行うことも同時に固定する。ここを呼ばないと、
-    /// git 状態が届いてもセグメントは古い有効判定のまま残る。
-    @Test("git の事実で差分セグメントの有効判定が決まる")
-    func diffSegmentFollowsGitFacts() async throws {
+    /// git 状態が届いてもボタンは古い有効判定のまま残る。
+    @Test("git の事実で差分ボタンの有効判定が決まる")
+    func diffButtonFollowsGitFacts() async throws {
         let directory = URL(fileURLWithPath: "/mock")
         let file = directory.appendingPathComponent("a.swift")
         let controller = makeController(file: file, contents: "let x = 1")
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         await controller.store.loadTask?.value
-        let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("modeToggle") })
-        let segmented = try #require(item.view as? NSSegmentedControl)
-        let diffIndex = try #require(ModeSegments.all.firstIndex(of: .diff))
+        let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
+        let diffButton = try #require(item.view as? NSSegmentedControl)
         let model = controller.fileListModel
         // 一覧・git 取得の着地を先に済ませる。走行中の取得が後から着地すると、
         // 以降の applyGitStatus が発行順序ガードで保留され判定がぶれる。
@@ -245,21 +237,21 @@ struct ViewerWindowControllerToolbarTests {
         // 初期値をいったん未解決へ戻す。
         model.baseDirectory = nil
         controller.gitContextDidChange()
-        #expect(segmented.isEnabled(forSegment: diffIndex))
+        #expect(diffButton.isEnabled)
 
         // git 管理外・扱えないリポジトリと確定したら不可。
         model.baseDirectory = BaseDirectoryDescriptor(
             rootLookup: .notARepository, workspaceRoot: directory
         )
         controller.gitContextDidChange()
-        #expect(!segmented.isEnabled(forSegment: diffIndex))
+        #expect(!diffButton.isEnabled)
         #expect(!controller.capabilities.canSelect(.diff))
 
         model.baseDirectory = BaseDirectoryDescriptor(
             rootLookup: .undetermined, workspaceRoot: directory
         )
         controller.gitContextDidChange()
-        #expect(!segmented.isEnabled(forSegment: diffIndex))
+        #expect(!diffButton.isEnabled)
 
         // git リポジトリ + 変更ありなら選べる。
         model.baseDirectory = BaseDirectoryDescriptor(
@@ -273,7 +265,7 @@ struct ViewerWindowControllerToolbarTests {
             for: model.entriesDirectory, sequence: 1000
         )
         controller.gitContextDidChange()
-        #expect(segmented.isEnabled(forSegment: diffIndex))
+        #expect(diffButton.isEnabled)
 
         // 変更が無いと確定したら不可(押しても黙ってソース表示へ戻るだけだった経路)。
         model.applyGitStatus(
@@ -281,7 +273,7 @@ struct ViewerWindowControllerToolbarTests {
             for: model.entriesDirectory, sequence: 1001
         )
         controller.gitContextDidChange()
-        #expect(!segmented.isEnabled(forSegment: diffIndex))
+        #expect(!diffButton.isEnabled)
     }
 
     // MARK: - 外部からの状態変更に伴う再同期
@@ -296,14 +288,14 @@ struct ViewerWindowControllerToolbarTests {
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(liveItem.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        let button = try #require(liveItem.view as? NSSegmentedControl)
+        #expect(!button.isSelected(forSegment: 0))
 
         // CLI 転送など、ウィンドウのトグル操作を経ずストアだけが変わる経路を模す。
         bookmarkStore.toggle(file)
         controller.toolbarController?.refreshToolbarState()
 
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.isSelected(forSegment: 0))
     }
 
     // MARK: - ファイル切替に伴うライブ更新
@@ -317,13 +309,13 @@ struct ViewerWindowControllerToolbarTests {
         let toolbar = try #require(controller.window?.toolbar)
 
         let bookmarkItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let bookmarkButton = try #require(bookmarkItem.view as? NSButton)
+        let bookmarkButton = try #require(bookmarkItem.view as? NSSegmentedControl)
         let historyItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("historyBack") })
         let historyButton = try #require(historyItem.view as? HistoryButtonView)
         #expect(historyButton.isEnabled == false)
 
         controller.toggleBookmark(nil)
-        #expect(bookmarkButton.contentTintColor == .controlAccentColor)
+        #expect(bookmarkButton.isSelected(forSegment: 0))
 
         controller.switchFile(to: fileB)
 
@@ -339,8 +331,8 @@ struct ViewerWindowControllerToolbarTests {
         #expect((recreatedHistoryItem.view as? HistoryButtonView)?.isEnabled == true)
         // onContentReloaded はファイル読み込み完了後に非同期で発火するため、ブックマークの
         // 反映のみポーリングで待つ。
-        await waitUntilOnMainActor { bookmarkButton.contentTintColor == nil }
-        #expect(bookmarkButton.contentTintColor == nil)
+        await waitUntilOnMainActor { !bookmarkButton.isSelected(forSegment: 0) }
+        #expect(!bookmarkButton.isSelected(forSegment: 0))
 
         controller.navigateHistory(by: -1)
         #expect(historyButton.isEnabled == false)

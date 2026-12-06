@@ -126,11 +126,11 @@ export const FEATURES: Feature[] = [
   {
     ja: [
       'Git 差分表示',
-      'ブランチで加えた変更を、コミット済みの分までまとめてソースの差分で読める。レンダリング / ソース / 差分の切替は ⌘1 / ⌘2 / ⌘3、差分の上下・左右レイアウトは ⌘\\ で。表示モードはファイルごとに記憶される',
+      'ブランチで加えた変更を、コミット済みの分までまとめてソースの差分で読める。Markdown と CSV/TSV はレンダリングしたまま変更箇所を色分けして見ることもできる。レンダリング / ソースの切替は ⌘1 / ⌘2、差分のオン・オフは ⌘3（どちらの表示のままでも差分を重ねられる）、差分の上下・左右レイアウトは ⌘\\ で。表示モードはファイルごとに記憶される',
     ],
     en: [
       'Git Diff View',
-      'Read what your branch changes — committed work included — as a source diff. Switch rendered / source / diff with ⌘1 / ⌘2 / ⌘3, flip the diff layout between stacked and side by side with ⌘\\. The view mode is remembered per file',
+      'Read what your branch changes — committed work included — as a source diff, or see Markdown and CSV/TSV changes highlighted right in the rendered view. Switch rendered / source with ⌘1 / ⌘2 and turn the diff on or off with ⌘3 — it stays on as you switch, flip the diff layout between stacked and side by side with ⌘\\. The view mode is remembered per file',
     ],
   },
   {

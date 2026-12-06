@@ -42,33 +42,40 @@ extension ViewerToolbarController {
     /// - Parameter label: アイテムのラベル。ボタンのアクセシビリティ記述に使う。
     private func makeView(for kind: ToolbarItemSpec.ViewKind, label: String) -> NSView {
         switch kind {
-        case let .button(symbol, action):
-            let button = NSButton(
-                image: NSImage(systemSymbolName: symbol, accessibilityDescription: label)!,
-                target: self,
-                action: action
-            )
-            button.bezelStyle = .texturedRounded
-            return button
+        case let .toggleButton(symbol, action):
+            makeToggleSegment(symbol: symbol, label: label, action: action)
         case let .historyButton(symbol, offset):
-            return HistoryButtonView(
+            HistoryButtonView(
                 systemImage: symbol,
                 accessibilityLabel: label,
                 primaryOffset: offset,
                 onNavigate: { [weak self] offset in self?.host?.navigateHistory(by: offset) }
             )
         case .modeSegments:
-            return makeModeSegmentedControl()
+            makeModeSegmentedControl()
         }
     }
 
-    /// レンダリング/ソース(/差分)のモード切替セグメントコントロールを生成する。
+    /// オン・オフを持つボタン。1 区画のセグメントにして、オンの見た目をモード切替セグメントの選択
+    /// (グレーの地)と揃える。NSButton のオンや `.selectAny` の選択はアクセント色の塗りになり揃わないため、
+    /// `.selectOne` にして選択は状態の反映(`setToggleSegment`)だけで決める(macOS 27 で実測)。
+    private func makeToggleSegment(symbol: String, label: String, action: Selector) -> NSSegmentedControl {
+        let control = NSSegmentedControl(
+            images: [Self.symbolImage(symbol, label: label)],
+            trackingMode: .selectOne,
+            target: self,
+            action: action
+        )
+        control.setWidth(Self.segmentWidth, forSegment: 0)
+        return control
+    }
+
+    /// レンダリング/ソースのモード切替セグメントコントロールを生成する。
     /// セグメントの並びと個数は ModeSegments.all だけが決める。
     private func makeModeSegmentedControl() -> NSSegmentedControl {
-        let isSideBySide = host?.isDiffLayoutSideBySide ?? false
-        let labels = ModeSegments.all.map { Self.segmentLabel(for: $0, isSideBySide: isSideBySide) }
-        let images = zip(ModeSegments.all, labels).map { mode, label in
-            Self.segmentImage(for: mode, isSideBySide: isSideBySide, label: label)
+        let labels = ModeSegments.all.map { String(localized: ModeSegments.labelKey(for: $0), bundle: .l10n) }
+        let images = zip(ModeSegments.all, labels).map { side, label in
+            Self.symbolImage(ModeSegments.symbol(for: side), label: label)
         }
         let segmentedControl = NSSegmentedControl(
             images: images,
@@ -76,8 +83,7 @@ extension ViewerToolbarController {
             target: self,
             action: #selector(modeSegmentChanged(_:))
         )
-        // 差分セグメントはレイアウトでアイコンが入れ替わる。シンボルごとの
-        // 固有幅に引きずられてセグメント幅が動かないよう、幅を明示的に固定する。
+        // シンボルごとの固有幅に引きずられて 2 つのセグメント幅が揃わないよう、幅を明示的に固定する。
         for (index, label) in labels.enumerated() {
             segmentedControl.setWidth(Self.segmentWidth, forSegment: index)
             segmentedControl.setToolTip(label, forSegment: index)
