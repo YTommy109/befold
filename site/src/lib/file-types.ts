@@ -30,6 +30,8 @@ export type FileTypeGroup = {
  * - chunkable: 行/ブロック単位で分割読み込みできる形式（NormalizedTextCache.maxFileSizeBytes）
  * - nonChunkableText: 全量を一括で DOM 化する形式（ContentLoader.maxTextFileSizeBytes）
  * - binary: 画像・PDF（ContentLoader.maxFileSizeBytes）
+ * - xmlTransform: XSLT で変換して表示する XML（ContentLoader.maxXMLTransformSizeBytes）。
+ *   変換は全量を要するため、これを超える XML は変換せず分割読み込みのソース表示になる
  *
  * 値がずれたら test/file-types.test.ts が落ちる。
  */
@@ -37,6 +39,7 @@ export const SIZE_LIMITS_MB = {
   chunkable: 100,
   nonChunkableText: 10,
   binary: 50,
+  xmlTransform: 20,
 } as const
 
 /**
@@ -115,8 +118,8 @@ export const FILE_TYPE_GROUPS: FileTypeGroup[] = [
     chunkable: true,
     maxSizeMB: SIZE_LIMITS_MB.chunkable,
     note: {
-      ja: 'コードブロック内の Mermaid も図として描画します。GitHub と同じ見た目のスタイルです。',
-      en: 'Mermaid inside code blocks is rendered as a diagram too, in GitHub-like styling.',
+      ja: 'コードブロック内の Mermaid も図として描画します。GitHub と同じ見た目のスタイルです。先頭の YAML フロントマターは折りたたんで表示します。差分はレンダリング表示のままブロック単位で見られます。',
+      en: 'Mermaid inside code blocks is rendered as a diagram too, in GitHub-like styling. Leading YAML front matter is shown collapsed, and diffs can be read block by block in the rendered view.',
     },
   },
   {
@@ -148,8 +151,8 @@ export const FILE_TYPE_GROUPS: FileTypeGroup[] = [
     chunkable: true,
     maxSizeMB: SIZE_LIMITS_MB.chunkable,
     note: {
-      ja: '表として整形して表示します。大きなファイルは分割して読み込みます。',
-      en: 'Formatted as a table. Large files load in chunks.',
+      ja: '表として整形して表示します。列幅は内容に合わせて決まり、ドラッグで変えられます。大きなファイルは分割して読み込みます。差分はテーブル表示のままレコード単位で見られます。',
+      en: 'Formatted as a table, with column widths fitted to the content and resizable by dragging. Large files load in chunks, and diffs can be read record by record in the table view.',
     },
   },
   {
@@ -170,19 +173,19 @@ export const FILE_TYPE_GROUPS: FileTypeGroup[] = [
     chunkable: false,
     maxSizeMB: SIZE_LIMITS_MB.binary,
     note: {
-      ja: 'ページを連続してスクロール表示します。',
-      en: 'Pages are shown in a continuous scroll.',
+      ja: 'ページを連続してスクロール表示します。文書内の検索と、番号を入力してのページ移動ができます。',
+      en: 'Pages are shown in a continuous scroll, with find and a page indicator you can type a page number into.',
     },
   },
   {
     label: 'XML',
     extensions: ['xml'],
     renderMode: 'both',
-    chunkable: false,
-    maxSizeMB: SIZE_LIMITS_MB.nonChunkableText,
+    chunkable: true,
+    maxSizeMB: SIZE_LIMITS_MB.chunkable,
     note: {
-      ja: 'スタイルシート指定があれば XSLT 変換した結果を表示し、ソース表示に切り替えると XML を読めます。',
-      en: 'If a stylesheet is specified, the XSLT result is shown; switch to source view to read the XML.',
+      ja: `スタイルシート指定があれば XSLT 変換した結果を表示し、ソース表示に切り替えると XML を読めます。変換して表示するのは ${SIZE_LIMITS_MB.xmlTransform}MB までで、それを超えるものはソースを分割して読み込みます。`,
+      en: `If a stylesheet is specified, the XSLT result is shown; switch to source view to read the XML. Transformation covers files up to ${SIZE_LIMITS_MB.xmlTransform}MB; larger ones open as source, loaded in chunks.`,
     },
   },
   {

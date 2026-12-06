@@ -2,8 +2,9 @@ import type { FC } from 'hono/jsx'
 
 import { FILE_TYPE_GROUPS, SIZE_LIMITS_MB, type RenderMode } from '../lib/file-types'
 import { type PageLang, type SitePage } from '../lib/pages'
+import { FEATURE_SECTIONS } from './feature-sections'
 import { T, t, type Localized } from './i18n'
-import { downloadHref, FEATURES, MORE_FEATURES, REQUIRED_OS } from './shared'
+import { downloadHref, REQUIRED_OS } from './shared'
 import { PageShell } from './shell'
 
 const PAGE_TITLE: Localized = {
@@ -75,7 +76,11 @@ export const SHORTCUTS: { keys: string; ja: string; en: string }[] = [
   { keys: '⌃⌘G', ja: '変更されたファイルのみ表示', en: 'Show changed files only' },
   { keys: '⌃⌘T', ja: 'サイドバーのツリー表示切替', en: 'Toggle the sidebar tree view' },
   { keys: '⌃⌘F', ja: 'フルスクリーン', en: 'Enter full screen' },
-  { keys: '⌘W', ja: 'ウィンドウを閉じる', en: 'Close the window' },
+  {
+    keys: '⌘W',
+    ja: 'タブ（最後の 1 つならウィンドウ）を閉じる',
+    en: 'Close the tab (or the window, if it is the last tab)',
+  },
   { keys: '⇧⌘P', ja: '印刷 / PDF として保存', en: 'Print or save as PDF' },
   {
     keys: '⌘← / ⌘→',
@@ -117,8 +122,8 @@ export const FAQ: FaqItem[] = [
       en: 'Does befold send the files I open anywhere?',
     },
     answer: {
-      ja: 'ありません。描画はすべて手元で行い、文書の中身・ファイル名・パスを送信する経路はありません。アプリが出す通信はアップデート確認だけです。逆方向も塞いでいて、開いた文書に埋め込まれたリモート画像・トラッキング用の画像・外部スクリプトはネットワーク層で遮断されるため読み込まれません。開いた HTML 内のスクリプトも実行しません。',
-      en: 'No. Everything is rendered locally, and there is no path that sends document contents, file names or paths anywhere; the only request befold makes is the update check. The reverse direction is blocked too: remote images, tracking pixels and external scripts embedded in a file are stopped at the network layer, and scripts inside an opened HTML file do not run.',
+      ja: 'ありません。描画はすべて手元で行い、文書の中身・ファイル名・パスを送信する経路はありません。befold が通信するのは、アップデートの確認とダウンロードのときだけです。サーバーは利用状況の集計のためにこれらの通信を記録します（アプリのバージョン、おおよその地域など。IP アドレスそのものは保存しません）が、ファイルの情報は含みません。逆方向も塞いでいて、開いた文書に埋め込まれたリモート画像・トラッキング用の画像・Web フォント・外部スクリプトはネットワーク層で遮断されるため読み込まれません。開いた HTML 内のスクリプトも実行しません。',
+      en: 'No. Everything is rendered locally, and there is no path that sends document contents, file names or paths anywhere. befold goes online only to check for and download updates; the server logs those requests for usage counts (app version, approximate location, no raw IP address), but they carry no information about your files. The reverse direction is blocked too: remote images, tracking pixels, web fonts and external scripts embedded in a file are stopped at the network layer, and scripts inside an opened HTML file do not run.',
     },
   },
   {
@@ -134,8 +139,8 @@ export const FAQ: FaqItem[] = [
       en: 'How large a file can befold open?',
     },
     answer: {
-      ja: `Markdown・CSV/TSV・ソースコードは分割して読み込むため最大 ${SIZE_LIMITS_MB.chunkable}MB まで開けます。全体を一度に組み立てる Mermaid・SVG・HTML は ${SIZE_LIMITS_MB.nonChunkableText}MB、画像と PDF は ${SIZE_LIMITS_MB.binary}MB が上限です。`,
-      en: `Markdown, CSV/TSV and source code load in chunks, so they open up to ${SIZE_LIMITS_MB.chunkable}MB. Mermaid, SVG and HTML are built in one pass and are limited to ${SIZE_LIMITS_MB.nonChunkableText}MB; images and PDFs to ${SIZE_LIMITS_MB.binary}MB.`,
+      ja: `Markdown・CSV/TSV・XML・ソースコードは分割して読み込むため最大 ${SIZE_LIMITS_MB.chunkable}MB まで開けます（XML を XSLT で変換して表示するのは ${SIZE_LIMITS_MB.xmlTransform}MB まで）。全体を一度に組み立てる Mermaid・SVG・HTML は ${SIZE_LIMITS_MB.nonChunkableText}MB、画像と PDF は ${SIZE_LIMITS_MB.binary}MB が上限です。`,
+      en: `Markdown, CSV/TSV, XML and source code load in chunks, so they open up to ${SIZE_LIMITS_MB.chunkable}MB (XML is transformed through XSLT up to ${SIZE_LIMITS_MB.xmlTransform}MB). Mermaid, SVG and HTML are built in one pass and are limited to ${SIZE_LIMITS_MB.nonChunkableText}MB; images and PDFs to ${SIZE_LIMITS_MB.binary}MB.`,
     },
   },
   {
@@ -161,8 +166,8 @@ export const FAQ: FaqItem[] = [
   {
     question: { ja: 'ターミナルから開けますか？', en: 'Can I open files from the terminal?' },
     answer: {
-      ja: 'できます。同梱の befold コマンドに複数のパスを渡すとまとめて開きます。--sidebar / --source / --diff / --line-numbers で開いた直後の表示、--new-window で新しいウィンドウでの表示も指定できます。',
-      en: 'Yes. Pass one or more paths to the bundled befold command to open them all at once, and use --sidebar, --source, --diff or --line-numbers to choose how they open, and --new-window to open in a new window.',
+      ja: 'できます。アプリのメニューの「コマンドラインツールをインストール」で befold コマンドが使えるようになり、渡したパスをそれぞれのウィンドウで開きます。--sidebar / --source / --diff / --line-numbers などで開いた直後の表示を、--new-window で新しいウィンドウでの表示を指定できます。',
+      en: 'Yes. "Install Command Line Tool" in the app menu adds the befold command, which opens each path you pass in its own window. Use --sidebar, --source, --diff, --line-numbers and the like to choose how they open, and --new-window to open in a new window.',
     },
   },
 ]
@@ -186,6 +191,54 @@ function faqStructuredData(lang: PageLang): string {
     })),
   })
 }
+
+/** 機能の説明。分類ごとに見出しを立て、トップより具体的な説明を並べる（`FEATURE_SECTIONS`）。 */
+const FeatureSectionList: FC<{ lang: PageLang }> = ({ lang }) => (
+  <section class="features">
+    <h3>
+      <T lang={lang} ja="機能" en="Features" />
+    </h3>
+    {FEATURE_SECTIONS.map((section) => (
+      <>
+        <h4 class="feature-defs-heading">{t(lang, section.heading)}</h4>
+        <dl class="feature-defs">
+          {section.items.map((feature) => (
+            <>
+              <dt>
+                <T lang={lang} ja={feature.ja[0]} en={feature.en[0]} />
+              </dt>
+              <dd>
+                <T lang={lang} ja={feature.ja[1]} en={feature.en[1]} />
+              </dd>
+            </>
+          ))}
+        </dl>
+      </>
+    ))}
+  </section>
+)
+
+/** インストール手順。トップ（landing.tsx の Install）が簡潔になっても手順はここで読める。 */
+const InstallSteps: FC<{ lang: PageLang }> = ({ lang }) =>
+  lang === 'ja' ? (
+    <ol class="install">
+      <li>下のボタンから最新版の DMG をダウンロードする</li>
+      <li>
+        DMG を開き、<code>befold.app</code> を <code>/Applications</code> にコピーして起動する
+      </li>
+      <li>
+        ターミナルから使うなら、アプリのメニューの「コマンドラインツールをインストール」を実行する
+      </li>
+    </ol>
+  ) : (
+    <ol class="install">
+      <li>Download the latest DMG with the button below</li>
+      <li>
+        Open the DMG, copy <code>befold.app</code> to <code>/Applications</code> and launch it
+      </li>
+      <li>To use it from the terminal, run “Install Command Line Tool” from the app menu</li>
+    </ol>
+  )
 
 /**
  * 機能と対応ファイルタイプの詳細ページ。
@@ -212,9 +265,9 @@ export const Features: FC<{ origin: string; entry: SitePage }> = ({ origin, entr
             <>
               <h2>機能と対応ファイルタイプ</h2>
               <p>
-                befold は Mermaid・Markdown・SVG・HTML・CSV/TSV・画像・PDF・ソースコードを
-                プレビューする macOS 専用のビューアです。このページでは全機能、対応する
-                拡張子の一覧、キーボードショートカット、よくある質問をまとめています。
+                {
+                  'befold は Mermaid・Markdown・SVG・HTML・CSV/TSV・画像・PDF・ソースコードをプレビューする macOS 専用のビューアです。このページでは全機能を操作と挙動まで具体的に説明し、対応する拡張子の一覧、キーボードショートカット、よくある質問、インストール手順をまとめています。'
+                }
               </p>
             </>
           ) : (
@@ -222,30 +275,15 @@ export const Features: FC<{ origin: string; entry: SitePage }> = ({ origin, entr
               <h2>Features &amp; Supported File Types</h2>
               <p>
                 befold is a macOS-only viewer for Mermaid, Markdown, SVG, HTML, CSV/TSV, images, PDF
-                and source code. This page lists every feature, the full table of supported
-                extensions, the keyboard shortcuts and answers to common questions.
+                and source code. This page describes every feature down to the keys and behavior,
+                with the full table of supported extensions, the keyboard shortcuts, answers to
+                common questions and how to install.
               </p>
             </>
           )}
         </section>
 
-        <section class="features">
-          <h3>
-            <T lang={lang} ja="機能" en="Features" />
-          </h3>
-          <dl class="feature-defs">
-            {[...FEATURES, ...MORE_FEATURES].map((feature) => (
-              <>
-                <dt>
-                  <T lang={lang} ja={feature.ja[0]} en={feature.en[0]} />
-                </dt>
-                <dd>
-                  <T lang={lang} ja={feature.ja[1]} en={feature.en[1]} />
-                </dd>
-              </>
-            ))}
-          </dl>
-        </section>
+        <FeatureSectionList lang={lang} />
 
         <section class="file-types">
           <h3>
@@ -332,6 +370,7 @@ export const Features: FC<{ origin: string; entry: SitePage }> = ({ origin, entr
             <T lang={lang} ja="動作要件" en="Requirements" />
           </h3>
           <p>{t(lang, REQUIRED_OS)}</p>
+          <InstallSteps lang={lang} />
           <a href={downloadHref('/features')} class="btn-primary">
             <T lang={lang} ja="Mac 版をダウンロード" en="Download for Mac" />
           </a>

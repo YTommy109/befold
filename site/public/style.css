@@ -577,6 +577,20 @@ footer a:hover {
   line-height: 1.8;
 }
 
+/* 詳細ページの機能説明の分類見出し。dl と同じ幅に揃える。 */
+.feature-defs-heading {
+  max-width: 900px;
+  margin: 2.5rem auto 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* 詳細ページの動作要件に置くインストール手順。トップの .install と同じ見え方にする。 */
+ol.install {
+  padding-left: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
 .file-types,
 .shortcuts,
 .faq {
