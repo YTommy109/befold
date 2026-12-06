@@ -4,6 +4,11 @@ stable リリースのユーザー影響のある変更を記録する。
 dev リリースの全変更履歴は [GitHub Releases](https://github.com/YTommy109/befold/releases) を参照。
 v1.5.0 より前の履歴は GitHub Releases の各タグページを参照。
 
+## v1.27.3
+
+### 変更
+- CLI の `--hidden-files` / `--no-hidden-files` を、他の表示オプションと同じくパス必須にしました。これまでは前面の文書窓にしか効かず、`--check` と併用すると黙って無視されていました。今後は指定したパスを開く窓に適用されます。(#805)
+
 ## v1.27.2
 
 ### 修正
