@@ -4,6 +4,11 @@ stable リリースのユーザー影響のある変更を記録する。
 dev リリースの全変更履歴は [GitHub Releases](https://github.com/YTommy109/befold/releases) を参照。
 v1.5.0 より前の履歴は GitHub Releases の各タグページを参照。
 
+## v1.27.1
+
+### 修正
+- Markdown 先頭の YAML フロントマターが本文として描画される不具合を修正しました。折りたたみのブロックとして表示します。(#803)
+
 ## v1.27.0
 
 ### 新機能
