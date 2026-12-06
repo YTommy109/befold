@@ -107,6 +107,9 @@ jobs:
       - name: 同梱 Mach-O の @rpath framework が揃っているか検査する
         run: ../scripts/check-app-rpath-frameworks.sh build/Build/Products/Release/befold.app
 
+      - name: 同梱 Mach-O が x86_64 と arm64 の両方を含むか検査する
+        run: ../scripts/check-app-universal.sh build/Build/Products/Release/befold.app
+
       - name: Sparkle.framework の内蔵バイナリを再署名する
         # xcodebuild は SPM 依存フレームワーク内部のヘルパーバイナリに
         # Developer ID 署名を適用しないことがある。公証前に明示的に再署名する。
