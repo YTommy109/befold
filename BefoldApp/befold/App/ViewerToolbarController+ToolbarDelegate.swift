@@ -42,14 +42,15 @@ extension ViewerToolbarController {
     /// - Parameter label: アイテムのラベル。ボタンのアクセシビリティ記述に使う。
     private func makeView(for kind: ToolbarItemSpec.ViewKind, label: String) -> NSView {
         switch kind {
-        case let .button(symbol, action), let .toggleButton(symbol, action):
+        case let .toggleButton(symbol, action):
+            return makeToggleSegment(symbol: symbol, label: label, action: action)
+        case let .button(symbol, action):
             let button = NSButton(
                 image: NSImage(systemSymbolName: symbol, accessibilityDescription: label)!,
                 target: self,
                 action: action
             )
             button.bezelStyle = .texturedRounded
-            if case .toggleButton = kind { button.setButtonType(.pushOnPushOff) }
             return button
         case let .historyButton(symbol, offset):
             return HistoryButtonView(
@@ -61,6 +62,20 @@ extension ViewerToolbarController {
         case .modeSegments:
             return makeModeSegmentedControl()
         }
+    }
+
+    /// オン・オフを持つボタン。1 区画のセグメントにして、オンの見た目をモード切替セグメントの選択
+    /// (グレーの地)と揃える。NSButton のオンや `.selectAny` の選択はアクセント色の塗りになり揃わないため、
+    /// `.selectOne` にして選択は状態の反映(`setToggleSegment`)だけで決める(macOS 27 で実測)。
+    private func makeToggleSegment(symbol: String, label: String, action: Selector) -> NSSegmentedControl {
+        let control = NSSegmentedControl(
+            images: [Self.symbolImage(symbol, label: label)],
+            trackingMode: .selectOne,
+            target: self,
+            action: action
+        )
+        control.setWidth(Self.segmentWidth, forSegment: 0)
+        return control
     }
 
     /// レンダリング/ソースのモード切替セグメントコントロールを生成する。

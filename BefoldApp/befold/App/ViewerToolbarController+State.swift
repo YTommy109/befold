@@ -45,22 +45,41 @@ extension ViewerToolbarController {
 
     /// 差分ボタンの有効/無効・オンオフ表示・ツールチップを反映する。
     func applyDiffState(to item: NSToolbarItem) {
-        guard let host, let button = item.view as? NSButton else { return }
+        guard let host, let control = item.view as? NSSegmentedControl else { return }
         let isShown = host.effectiveDisplayMode.showsDiff
         let label = ViewerCommandTitles.diff(isShown: isShown)
-        button.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
-        button.setAccessibilityLabel(label)
-        button.state = isShown ? .on : .off
+        control.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
+        control.setAccessibilityLabel(label)
+        Self.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
         item.toolTip = label
         item.menuFormRepresentation?.title = label
     }
 
-    /// 差分レイアウトボタン。左右分割のときにオンにする(行番号ボタンと同じ表し方)。
+    /// 差分レイアウトボタン。左右分割のときにオン(選択)にする。
     /// 設定はアプリ全体共有なので、⌘\\ やメニューからの変更は全窓の再同期で届く。
     func applyDiffLayoutState(to item: NSToolbarItem) {
-        guard let host, let button = item.view as? NSButton else { return }
-        button.isEnabled = host.capabilities.canToggleDiffLayout
-        button.state = host.isDiffLayoutSideBySide ? .on : .off
+        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        control.isEnabled = host.capabilities.canToggleDiffLayout
+        Self.setToggleSegment(control, symbol: Self.diffLayoutSymbol, isOn: host.isDiffLayoutSideBySide)
+    }
+
+    /// オン・オフのセグメントへ状態を反映する。1 区画のセグメントは選択中のアイコンを白で描き、
+    /// 地のグレーに埋もれる(macOS 27 で実測。モード切替の選択は黒のまま)。選択中だけ文字色で塗った
+    /// 画像に差し替えて、モード切替の選択と見た目を揃える。
+    static func setToggleSegment(_ control: NSSegmentedControl, symbol: String, isOn: Bool) {
+        control.setSelected(isOn, forSegment: 0)
+        let label = control.accessibilityLabel() ?? ""
+        control.setImage(isOn ? selectedSymbolImage(symbol) : symbolImage(symbol, label: label), forSegment: 0)
+    }
+
+    /// 選択中のオン・オフセグメントのアイコン。文字色(外観に追従する動的色)で塗る。
+    private static func selectedSymbolImage(_ symbol: String) -> NSImage {
+        let key = symbol + "#selected"
+        if let cached = symbolImages[key] { return cached }
+        let image = symbolImage(symbol, label: "")
+            .withSymbolConfiguration(.init(paletteColors: [.labelColor]))!
+        symbolImages[key] = image
+        return image
     }
 
     /// セグメントのアイコン。`refreshToolbarState` は再読込のたびに走るため、

@@ -12,7 +12,7 @@ struct ToolbarItemSpec {
     enum ViewKind {
         /// 単一シンボルのボタン(行番号・ブックマーク)。
         case button(symbol: String, action: Selector)
-        /// オン・オフを持つボタン(差分・差分レイアウト)。オンは `state` で塗りの見た目になる
+        /// オン・オフを持つボタン(差分・差分レイアウト)。1 区画のセグメントで作り、オンは選択の見た目にする
         /// (macOS 27 のツールバーでは `contentTintColor` が描かれないことを実測で確認した。色では示せない)。
         case toggleButton(symbol: String, action: Selector)
         /// 履歴ナビゲーション用ボタン。primaryOffset の符号で戻る/進むを決める。

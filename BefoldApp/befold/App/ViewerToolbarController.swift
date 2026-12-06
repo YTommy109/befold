@@ -11,6 +11,8 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
     static let lineNumbersItemIdentifier = NSToolbarItem.Identifier("lineNumbers")
     static let diffItemIdentifier = NSToolbarItem.Identifier("diff")
     static let diffLayoutItemIdentifier = NSToolbarItem.Identifier("diffLayout")
+    static let diffSymbol = "plus.forwardslash.minus"
+    static let diffLayoutSymbol = "rectangle.split.2x1"
     static let bookmarkItemIdentifier = NSToolbarItem.Identifier("bookmark")
 
     /// ツールバー構成。この並びが既定の表示順になり、生成・再同期・許可アイテム一覧は
@@ -60,14 +62,14 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
         .item(ToolbarItemSpec(
             identifier: diffItemIdentifier,
             labelKey: "menu.view.showDiff",
-            view: .toggleButton(symbol: "plus.forwardslash.minus", action: #selector(diffItemClicked(_:))),
+            view: .toggleButton(symbol: diffSymbol, action: #selector(diffItemClicked(_:))),
             menuAction: #selector(diffItemClicked(_:)),
             applyState: { $0.applyDiffState(to: $1) }
         )),
         .item(ToolbarItemSpec(
             identifier: diffLayoutItemIdentifier,
             labelKey: "menu.view.diffSideBySide",
-            view: .toggleButton(symbol: "rectangle.split.2x1", action: #selector(diffLayoutItemClicked(_:))),
+            view: .toggleButton(symbol: diffLayoutSymbol, action: #selector(diffLayoutItemClicked(_:))),
             menuAction: #selector(diffLayoutItemClicked(_:)),
             applyState: { $0.applyDiffLayoutState(to: $1) }
         )),

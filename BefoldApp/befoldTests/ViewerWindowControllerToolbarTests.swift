@@ -159,7 +159,7 @@ struct ViewerWindowControllerToolbarTests {
 
     /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのオン・オフが追従する。
     /// view ベースのアイテムは validate を通らないため、再同期でしか更新されない(ADR 0002)。
-    @Test("差分レイアウトの変更がレイアウトボタンの state へ反映される")
+    @Test("差分レイアウトの変更がレイアウトボタンの選択表示へ反映される")
     func diffLayoutChangeUpdatesLayoutButton() async throws {
         let file = URL(fileURLWithPath: "/mock/a.swift")
         let preference = DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "ToolbarDiffLayoutIcon"))
@@ -168,31 +168,31 @@ struct ViewerWindowControllerToolbarTests {
         let toolbar = try #require(controller.window?.toolbar)
         await controller.store.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diffLayout") })
-        let button = try #require(item.view as? NSButton)
+        let button = try #require(item.view as? NSSegmentedControl)
 
         preference.layout = .inline
         controller.toolbarController?.refreshToolbarState()
-        #expect(button.state == .off)
+        #expect(!button.isSelected(forSegment: 0))
 
         preference.layout = .sideBySide
         controller.toolbarController?.refreshToolbarState()
-        #expect(button.state == .on)
+        #expect(button.isSelected(forSegment: 0))
     }
 
-    /// 差分のオン・オフは行番号ボタンと同じくボタンの state(塗り)とツールチップで示す。
+    /// 差分のオン・オフは行番号ボタンと同じくボタンの選択表示とツールチップで示す。
     /// 差分を出している間も、側のセグメントはいまの側(ソース)を指したまま。
-    @Test("差分ボタンはオンで state が on になり、セグメントは側を指したまま")
+    @Test("差分ボタンはオンで 選択表示 になり、セグメントは側を指したまま")
     func diffButtonReflectsDiffState() async throws {
         let controller = makeController(file: URL(fileURLWithPath: "/mock/a.swift"), contents: "let x = 1")
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         await controller.store.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
-        let button = try #require(item.view as? NSButton)
+        let button = try #require(item.view as? NSSegmentedControl)
         let segmented = try #require(
             toolbar.items.first { $0.itemIdentifier == .init("modeToggle") }?.view as? NSSegmentedControl
         )
-        #expect(button.state == .off)
+        #expect(!button.isSelected(forSegment: 0))
         #expect(item.toolTip == ViewerCommandTitles.diff(isShown: false))
         // フィクスチャは git 管理外に解決されるため、差分を選べる未解決の状態へ戻す
         // (`diffButtonFollowsGitFacts` と同じ手順)。
@@ -202,7 +202,7 @@ struct ViewerWindowControllerToolbarTests {
 
         controller.toggleDiff(nil)
         #expect(controller.displayMode == .diff)
-        #expect(button.state == .on)
+        #expect(button.isSelected(forSegment: 0))
         #expect(item.toolTip == ViewerCommandTitles.diff(isShown: true))
         // 状態はボタンのラベルと » メニューの題名に載る(全窓で共有する画像の説明には載せない)。
         #expect(button.accessibilityLabel() == ViewerCommandTitles.diff(isShown: true))
@@ -226,7 +226,7 @@ struct ViewerWindowControllerToolbarTests {
         let toolbar = try #require(controller.window?.toolbar)
         await controller.store.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
-        let diffButton = try #require(item.view as? NSButton)
+        let diffButton = try #require(item.view as? NSSegmentedControl)
         let model = controller.fileListModel
         // 一覧・git 取得の着地を先に済ませる。走行中の取得が後から着地すると、
         // 以降の applyGitStatus が発行順序ガードで保留され判定がぶれる。
