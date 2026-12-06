@@ -48,7 +48,7 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
         .item(ToolbarItemSpec(
             identifier: lineNumbersItemIdentifier,
             labelKey: "menu.view.showLineNumbers",
-            view: .button(symbol: "list.number", action: #selector(lineNumbersItemClicked(_:))),
+            view: .toggleButton(symbol: "list.number", action: #selector(lineNumbersItemClicked(_:))),
             menuAction: #selector(lineNumbersItemClicked(_:)),
             applyState: { $0.applyLineNumbersState(to: $1) }
         )),
@@ -77,7 +77,7 @@ final class ViewerToolbarController: NSObject, NSToolbarDelegate {
         .item(ToolbarItemSpec(
             identifier: bookmarkItemIdentifier,
             labelKey: "menu.bookmarks.add",
-            view: .button(symbol: "bookmark", action: #selector(bookmarkItemClicked(_:))),
+            view: .toggleButton(symbol: "bookmark", action: #selector(bookmarkItemClicked(_:))),
             menuAction: #selector(bookmarkItemClicked(_:)),
             applyState: { $0.applyBookmarkState(to: $1) }
         )),

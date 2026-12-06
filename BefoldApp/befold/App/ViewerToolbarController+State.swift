@@ -99,26 +99,25 @@ extension ViewerToolbarController {
 
     /// 行番号アイテムの有効/無効・オンオフ表示・ツールチップを現在の表示状態に合わせて反映する。
     func applyLineNumbersState(to item: NSToolbarItem) {
-        guard let host, let button = item.view as? NSButton else { return }
-        button.isEnabled = host.capabilities.canToggleLineNumbers
-        // オン状態はボタンの塗り潰し(.pushOnPushOff)ではなくシンボルの
-        // アクセント色で示し、隣のモード切替セグメントと色味を揃える
-        button.contentTintColor = host.store.showLineNumbers ? .controlAccentColor : nil
+        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        let canToggle = host.capabilities.canToggleLineNumbers
+        control.isEnabled = canToggle
+        // 設定はレンダリング表示中も残るが、行番号を出せない間はオンに見せない(押せないのに選択中に見える)。
+        Self.setToggleSegment(control, symbol: "list.number", isOn: canToggle && host.store.showLineNumbers)
         item.toolTip = ViewerCommandTitles.lineNumbers(isShown: host.store.showLineNumbers)
+        control.setAccessibilityLabel(item.toolTip)
         item.menuFormRepresentation?.title = item.toolTip ?? item.label
     }
 
-    /// ブックマークアイテムのアイコン(bookmark/bookmark.fill)・色・ツールチップを
+    /// ブックマークアイテムのアイコン(bookmark/bookmark.fill)・選択表示・ツールチップを
     /// 現在ファイルのブックマーク状態に合わせて反映する。
     func applyBookmarkState(to item: NSToolbarItem) {
-        guard let host, let button = item.view as? NSButton else { return }
-        button.isEnabled = host.capabilities.canBookmark
+        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        control.isEnabled = host.capabilities.canBookmark
         let isBookmarked = host.isBookmarked
         let label = ViewerCommandTitles.bookmark(isBookmarked: isBookmarked)
-        button.image = NSImage(
-            systemSymbolName: isBookmarked ? "bookmark.fill" : "bookmark", accessibilityDescription: label
-        )
-        button.contentTintColor = isBookmarked ? .controlAccentColor : nil
+        control.setAccessibilityLabel(label)
+        Self.setToggleSegment(control, symbol: isBookmarked ? "bookmark.fill" : "bookmark", isOn: isBookmarked)
         item.toolTip = label
     }
 }

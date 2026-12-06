@@ -21,13 +21,13 @@ struct ViewerWindowManagerBookmarkTests {
         let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(liveItem.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        let button = try #require(liveItem.view as? NSSegmentedControl)
+        #expect(!button.isSelected(forSegment: 0))
 
         fixture.manager.display.addBookmarks(for: [file])
 
         #expect(fixture.bookmarkStore.isBookmarked(file))
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.isSelected(forSegment: 0))
     }
 
     /// 開けなくなったブックマークを外す唯一の個別経路(issue #485)。
@@ -68,11 +68,11 @@ struct ViewerWindowManagerBookmarkTests {
         let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(liveItem.view as? NSButton)
+        let button = try #require(liveItem.view as? NSSegmentedControl)
 
         fixture.manager.display.addBookmarks(for: [otherFile])
 
         #expect(fixture.bookmarkStore.isBookmarked(otherFile))
-        #expect(button.contentTintColor == nil)
+        #expect(!button.isSelected(forSegment: 0))
     }
 }

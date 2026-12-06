@@ -80,23 +80,23 @@ struct ViewerWindowControllerToolbarTests {
         #expect(button.isEnabled == false, "先頭へ戻ったら戻るアイテムは無効に戻るはず")
     }
 
-    @Test("ブックマークボタンをクリックすると状態がトグルされアイコン・色に反映される")
+    @Test("ブックマークボタンをクリックすると状態がトグルされ選択表示に反映される")
     func bookmarkItemTogglesOnClick() throws {
         let controller = makeController(file: URL(fileURLWithPath: "/mock/a.mmd"))
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
 
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(item.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        let button = try #require(item.view as? NSSegmentedControl)
+        #expect(!button.isSelected(forSegment: 0))
 
         controller.toggleBookmark(nil)
 
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.isSelected(forSegment: 0))
 
         controller.toggleBookmark(nil)
 
-        #expect(button.contentTintColor == nil)
+        #expect(!button.isSelected(forSegment: 0))
     }
 
     @Test("行番号アイテムはコード表示中のみ有効")
@@ -117,7 +117,7 @@ struct ViewerWindowControllerToolbarTests {
         let codeToolbarController = try #require(codeController.toolbarController)
         let codeButton = try #require(codeToolbarController.toolbar(
             codeToolbar, itemForItemIdentifier: .init("lineNumbers"), willBeInsertedIntoToolbar: false
-        )?.view as? NSButton)
+        )?.view as? NSSegmentedControl)
         #expect(codeButton.isEnabled == true)
 
         let previewController = makeController(file: URL(fileURLWithPath: "/mock/b.mmd"))
@@ -127,7 +127,7 @@ struct ViewerWindowControllerToolbarTests {
         let previewItem = try #require(previewToolbarController.toolbar(
             previewToolbar, itemForItemIdentifier: .init("lineNumbers"), willBeInsertedIntoToolbar: false
         ))
-        let previewButton = try #require(previewItem.view as? NSButton)
+        let previewButton = try #require(previewItem.view as? NSSegmentedControl)
         #expect(previewButton.isEnabled == false)
     }
 
@@ -288,14 +288,14 @@ struct ViewerWindowControllerToolbarTests {
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let button = try #require(liveItem.view as? NSButton)
-        #expect(button.contentTintColor == nil)
+        let button = try #require(liveItem.view as? NSSegmentedControl)
+        #expect(!button.isSelected(forSegment: 0))
 
         // CLI 転送など、ウィンドウのトグル操作を経ずストアだけが変わる経路を模す。
         bookmarkStore.toggle(file)
         controller.toolbarController?.refreshToolbarState()
 
-        #expect(button.contentTintColor == .controlAccentColor)
+        #expect(button.isSelected(forSegment: 0))
     }
 
     // MARK: - ファイル切替に伴うライブ更新
@@ -309,13 +309,13 @@ struct ViewerWindowControllerToolbarTests {
         let toolbar = try #require(controller.window?.toolbar)
 
         let bookmarkItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
-        let bookmarkButton = try #require(bookmarkItem.view as? NSButton)
+        let bookmarkButton = try #require(bookmarkItem.view as? NSSegmentedControl)
         let historyItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("historyBack") })
         let historyButton = try #require(historyItem.view as? HistoryButtonView)
         #expect(historyButton.isEnabled == false)
 
         controller.toggleBookmark(nil)
-        #expect(bookmarkButton.contentTintColor == .controlAccentColor)
+        #expect(bookmarkButton.isSelected(forSegment: 0))
 
         controller.switchFile(to: fileB)
 
@@ -331,8 +331,8 @@ struct ViewerWindowControllerToolbarTests {
         #expect((recreatedHistoryItem.view as? HistoryButtonView)?.isEnabled == true)
         // onContentReloaded はファイル読み込み完了後に非同期で発火するため、ブックマークの
         // 反映のみポーリングで待つ。
-        await waitUntilOnMainActor { bookmarkButton.contentTintColor == nil }
-        #expect(bookmarkButton.contentTintColor == nil)
+        await waitUntilOnMainActor { !bookmarkButton.isSelected(forSegment: 0) }
+        #expect(!bookmarkButton.isSelected(forSegment: 0))
 
         controller.navigateHistory(by: -1)
         #expect(historyButton.isEnabled == false)

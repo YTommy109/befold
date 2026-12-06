@@ -43,24 +43,16 @@ extension ViewerToolbarController {
     private func makeView(for kind: ToolbarItemSpec.ViewKind, label: String) -> NSView {
         switch kind {
         case let .toggleButton(symbol, action):
-            return makeToggleSegment(symbol: symbol, label: label, action: action)
-        case let .button(symbol, action):
-            let button = NSButton(
-                image: NSImage(systemSymbolName: symbol, accessibilityDescription: label)!,
-                target: self,
-                action: action
-            )
-            button.bezelStyle = .texturedRounded
-            return button
+            makeToggleSegment(symbol: symbol, label: label, action: action)
         case let .historyButton(symbol, offset):
-            return HistoryButtonView(
+            HistoryButtonView(
                 systemImage: symbol,
                 accessibilityLabel: label,
                 primaryOffset: offset,
                 onNavigate: { [weak self] offset in self?.host?.navigateHistory(by: offset) }
             )
         case .modeSegments:
-            return makeModeSegmentedControl()
+            makeModeSegmentedControl()
         }
     }
 
