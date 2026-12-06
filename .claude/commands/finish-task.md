@@ -109,6 +109,9 @@ rg -n '<型名>' docs/dev/native-app-design.md docs/dev/file-type-display.md doc
 不可逆な設計判断（他の選択肢を潰す判断）を下したなら、あわせて
 `backlog decision create` で ADR に残す。
 
+文書を更新したら、書いた文と変えた文を `yomiyasu:yomiyasu` スキルで推敲する
+（範囲と結果の扱いは `.claude/rules/docs.md`）。
+
 ### 6. コミット
 
 `backlog/tasks/*.md` は git 管理対象なので、実装と同じコミットに含める。
