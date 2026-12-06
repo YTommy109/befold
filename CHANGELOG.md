@@ -4,6 +4,11 @@ stable リリースのユーザー影響のある変更を記録する。
 dev リリースの全変更履歴は [GitHub Releases](https://github.com/YTommy109/befold/releases) を参照。
 v1.5.0 より前の履歴は GitHub Releases の各タグページを参照。
 
+## v1.27.2
+
+### 修正
+- v1.27.0〜v1.27.1 が Apple シリコン専用でビルドされ、Intel Mac で起動しない不具合を修正しました。Universal バイナリに戻しました。(#804)
+
 ## v1.27.1
 
 ### 修正
