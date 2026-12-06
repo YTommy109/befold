@@ -87,6 +87,7 @@ QuickLook 拡張を同梱しているので、Mermaid・Markdown・CSV・HTML・
 | <img src="site/public/images/screenshot-2.png" alt="befold で表示した SVG の図" width="380"><br>**SVG・画像** — PNG / JPEG / GIF / WebP / BMP / ICO / PDF も | <img src="site/public/images/screenshot-4.png" alt="befold で表示した CSV の表" width="380"><br>**CSV / TSV** — 表として描画、大きなファイルは段階描画 |
 | <img src="site/public/images/screenshot-5.png" alt="befold のソースコード表示" width="380"><br>**ソースコード** — 30 言語・50 拡張子、`⌘2` で切替 | <img src="site/public/images/screenshot-7.png" alt="befold のソース表示に並べた git の差分" width="380"><br>**git 差分** — 一列または左右に並べて表示、`⌘3` で切替 |
 | <img src="site/public/images/screenshot-6.png" alt="befold の Quick Open パネル" width="380"><br>**Quick Open** — `⌘P` であいまい検索、キーボードだけで開く | <img src="site/public/images/screenshot-8.png" alt="befold のサイドバーに出る変更ファイルの git ステータス" width="380"><br>**git ステータス** — 変更されたファイルをサイドバーに表示 |
+| <img src="site/public/images/screenshot-12.png" alt="befold で Markdown をレンダリングしたまま表示した差分。削除したブロックが赤、追加したブロックが緑" width="380"><br>**Markdown の差分** — 見出し・表・図を描画したまま変更を読める | <img src="site/public/images/screenshot-13.png" alt="befold で CSV を表のまま表示した差分。削除したレコードが赤、追加したレコードが緑" width="380"><br>**CSV / TSV の差分** — 削除・追加したレコードを表の中で色分け |
 
 ## 動作要件
 

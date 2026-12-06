@@ -532,6 +532,18 @@ describe('GET /features', () => {
     expect(body).not.toMatch(/lang="en"[^>]*hidden/u)
   })
 
+  it('機能の説明にスクリーンショットが言語ごとの alt つきで並ぶ', async () => {
+    const ja = bodyOf(await (await call('/features')).text())
+    const en = bodyOf(await (await call('/en/features')).text())
+
+    for (const image of ['screenshot-12', 'screenshot-13', 'screenshot-14', 'screenshot-15']) {
+      expect(ja, `${image} が日本語版に無い`).toContain(`src="/images/${image}.png"`)
+      expect(en, `${image} が英語版に無い`).toContain(`src="/images/${image}.png"`)
+    }
+    expect(ja).toContain('alt="フォルダーを開いたウィンドウ。')
+    expect(en).toContain('alt="A folder opened in its own window,')
+  })
+
   it('対応ファイルタイプ表に主要な拡張子が並ぶ', async () => {
     const body = await (await call('/features')).text()
 

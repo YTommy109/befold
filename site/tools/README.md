@@ -9,6 +9,10 @@ OGP 画像 `public/images/ogp.png` の元テンプレート。
 このディレクトリにある。LP のカルーセル用スクリーンショットとは
 用途が違う（あちらは形式ごとの紹介、こちらは Markdown に Mermaid を
 埋め込んだ「よくある読み物」の絵）ので流用せず別に持つ。
+撮り直すときはリポジトリルートで次を実行する（被写体は
+`scripts/make-ogp-demo-docs.sh` が作る）。
+
+    osascript scripts/capture-screenshots.applescript ogp-screenshot
 
 中身を変えたら、以下を実行して PNG を作り直しコミットする。
 

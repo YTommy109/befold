@@ -209,6 +209,17 @@ const FeatureSectionList: FC<{ lang: PageLang }> = ({ lang }) => (
               </dt>
               <dd>
                 <T lang={lang} ja={feature.ja[1]} en={feature.en[1]} />
+                {feature.images?.map((image) => (
+                  <figure class="article-shots">
+                    <img
+                      src={image.src}
+                      alt={t(lang, image.alt)}
+                      loading="lazy"
+                      width="1280"
+                      height="800"
+                    />
+                  </figure>
+                ))}
               </dd>
             </>
           ))}
