@@ -14,9 +14,8 @@ public enum AppLinks {
     /// 向き先を差し替えられるが、`*.workers.dev` は Cloudflare アカウントに固定された
     /// ホスト名で、将来 Cloudflare 以外へ移す選択肢を塞ぐ（ADR 0007 の決定 3）。
     ///
-    /// **旧ホスト（befold.tommy109.workers.dev）が止まる前提の実装をしてはならない。**
-    /// 切り替えが効くのはこの変更を含むバージョンを入れたユーザーだけで、出荷済み
-    /// アプリは旧ホストを見続ける。旧ホストは恒久的に維持する（同決定 1）。
+    /// 旧ホスト（befold.tommy109.workers.dev）は 2026-12-04 に停止した（ADR 0011 の
+    /// 決定 4）。旧ホストを見ていた v1.10.1〜v1.12.x は自動更新できなくなる。
     public static let siteOrigin = "https://befold.degino.com"
 
     /// befold の公開サイト（配布サイト Worker）。

@@ -61,6 +61,10 @@ on:
       - 'BefoldApp/befold/App/BookmarkShortcut.swift'
       # 表示の側の ⌘1 / ⌘2 の解決に使う参照先（vitest.config.ts が読む）。
       - 'BefoldApp/befold/App/ModeSegments.swift'
+  # push イベントを取りこぼしたときに手で本番へ反映する入口。GitHub Actions の
+  # 障害で main へのマージ後に起動せず、デプロイされないまま残った実績がある
+  # （2026-12-04、PR #800）。main で起動したときだけ deploy まで進む。
+  workflow_dispatch:
 
 # 連続 push / force-push で古い実行を打ち切る
 concurrency:
@@ -107,7 +111,7 @@ jobs:
   # CI に固定する。マイグレーションを先に当てないと新コードの INSERT が
   # カラム不足で失敗し、insertEvent は例外を飲む設計なので計測が無言で欠落する。
   deploy:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     # 同時実行を 1 本に絞る。並行デプロイでマイグレーションと Worker の

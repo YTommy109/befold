@@ -313,10 +313,9 @@ jobs:
           # 更新経路は切れない）。
           #
           # ホストは独自ドメイン befold.degino.com（ADR 0007 決定 3）。切り替えの
-          # 効果は切り替え後に生成した appcast にのみ及ぶ。既に配信済みの appcast の
-          # enclosure は旧ホスト befold.tommy109.workers.dev/dl/ を指したままなので、
-          # 旧ホストの /dl/ は無期限に応答し続ける必要がある（ADR 0007 決定 1）。
-          # 参照: docs/adr/0007-distribution-site-custom-domain.md
+          # 旧ホスト befold.tommy109.workers.dev は 2026-12-04 に停止した
+          # （ADR 0011 決定 4）。enclosure を旧ホストへ戻してはならない。
+          # 参照: docs/adr/0011-legacy-distribution-shutdown-conditions.md
           download_url_prefix="https://befold.degino.com/dl/${tag_name}/"
 
           # EdDSA 秘密鍵をファイルに書き出す

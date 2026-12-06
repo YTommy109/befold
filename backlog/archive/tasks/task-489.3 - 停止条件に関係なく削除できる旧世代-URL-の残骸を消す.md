@@ -1,10 +1,11 @@
 ---
 id: TASK-489.3
 title: 停止条件に関係なく削除できる旧世代 URL の残骸を消す
-status: To Do
-assignee: []
-created_date: '2026-08-16 02:01'
-updated_date: '2026-10-14 07:39'
+status: Done
+assignee:
+  - '@claude'
+created_date: 2026-08-16 02:01
+updated_date: '2026-11-11T00:13:00Z'
 labels:
   - distribution
   - site
@@ -44,13 +45,22 @@ Sparkle も配布バイナリもここは経由しないため、**Pages を無�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GitHub Pages を無効化するか残すかが決定され、理由が記録されている
-- [ ] #2 無効化を選んだ場合、docs/index.html が削除され Pages 設定も無効になっている
-- [ ] #3 site/tools/ogp-preview.html の旧ホスト表示が現行ドメインに更新されている
-- [ ] #4 履歴として残す文書（ADR・設計スナップショット）の旧 URL 記述が書き換えられていない
-- [ ] #5 生きた設定（hosts.ts の LEGACY_HOST、wrangler.toml の workers_dev）に手を入れていない
-- [ ] #6 GitHub Pages 経由の流入数（参照元 gh-pages）を実データで確認したうえで、無効化するかどうかを判断している
+- [x] #1 GitHub Pages を無効化するか残すかが決定され、理由が記録されている
+- [x] #2 無効化を選んだ場合、docs/index.html が削除され Pages 設定も無効になっている
+- [x] #3 site/tools/ogp-preview.html の旧ホスト表示が現行ドメインに更新されている
+- [x] #4 履歴として残す文書（ADR・設計スナップショット）の旧 URL 記述が書き換えられていない
+- [x] #5 生きた設定（hosts.ts の LEGACY_HOST、wrangler.toml の workers_dev）に手を入れていない
+- [x] #6 GitHub Pages 経由の流入数（参照元 gh-pages）を実データで確認したうえで、無効化するかどうかを判断している
 <!-- AC:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+1. GitHub Pages は残す（2026-11-11 ユーザー判断）。決定と根拠（gh-pages 流入の月別実測）を Notes に記録する。docs/index.html と Pages 設定には触らない
+2. site/tools/ogp-preview.html のモックカードのドメインを befold.degino.com にする
+3. site/README.md のうち現在の状態を説明する箇所（公開 URL の行、ホスト記録の節の導入）を、停止条件を定めた ADR 0011 に合わせる。ADR・superpowers の文書は書き換えない
+4. 生きた設定（hosts.ts / wrangler.toml / テスト / AppLinks.swift / ワークフロー）は触らないことを rg で確認する
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -68,4 +78,21 @@ Sparkle も配布バイナリもここは経由しないため、**Pages を無�
 【参考】update_check は human 132 / bot 2、download は human 35 / bot 1。ただし現時点ではリクエスト先ホストの列が無いため、この 132 件のうち旧ホスト（workers.dev）経由が何件かは分離できない（TASK-488.3 の対象）。
 
 【付随して見つかったもの】参照元に http://befold.degino.com:2052 / :2086 / :8080 / :8880 が各 1 件ある（2026-08-15〜16）。これらは Cloudflare の HTTP 代替ポートで、ポートスキャン等の自動アクセスが human 判定で計上されている可能性がある。ボット判定の精度に関わるため、必要なら別途起票する。
+
+【GitHub Pages は残す（2026-11-11、ユーザー判断）】
+実測（本番 D1、scripts/analytics-query.sh、kind='visit' AND referrer='gh-pages' の人間分）: 2026-07 12 件 / 08 4 件 / 09 1 件 / 10 3 件 / 11 3 件（最終 2026-11-02）。月数件だが途切れていない。
+残す理由: docs/index.html は degino へ飛ばすだけの shim で、配布経路（Sparkle・DMG）を経由しないため ADR 0011 の停止条件の対象外。保守の手間がほぼ無く、止めて得るものが無い一方、ブックマーク・被リンクからの流入を切り捨てることになる。docs/index.html と Pages 設定には触れていない。
+
+【直した文書】
+- site/tools/ogp-preview.html: モックカードのドメインを befold.degino.com に
+- site/README.md: 公開 URL の行の「恒久的に併存する」を、残す理由（ADR 0007）と止める条件（ADR 0011）の両方を指す形に。ホスト記録の節の導入を ADR 0011 の条件に合わせ、Pages を対象外として残すことを追記
+- site/README.md: fallback の値の列挙に archive-dmg が抜けていた（schema.ts の fallbackRouteSchema は 5 値）。追加し、archive-dmg は旧版の正常な配信で 0 にならないことを 1 項目足した
+
+【触らなかったもの（rg で確認）】hosts.ts・wrangler.toml・site のテスト・AppLinks.swift・release.yml / site-staging.yml の旧ホスト記述は生きた設定またはその説明。ADR 0007 / 0011 と docs/superpowers 配下は履歴として残す。
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+GitHub Pages は残すと決めた。gh-pages からの流入は月に数件だが続いており（2026-07〜11 の人間分 23 件、最終 11-02）、shim は配布経路を経由しないので停止条件の対象外で、止めて得るものが無い。表示だけの古い文字列として site/tools/ogp-preview.html のドメインを更新し、site/README.md の現状説明を停止条件の ADR 0011 に合わせた。あわせて README の fallback の列挙に抜けていた archive-dmg を足した。生きた設定と履歴の文書には触れていない。
+<!-- SECTION:FINAL_SUMMARY:END -->
