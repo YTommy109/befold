@@ -170,11 +170,11 @@ export const MORE_FEATURES: Feature[] = [
   {
     ja: [
       '安全に読める（ローカル完結）',
-      '文書の中身が外へ出ることはない。アプリが出す通信はアップデート確認だけで、開いた文書に埋め込まれたリモート画像やスクリプトもネットワーク層で遮断する',
+      '文書の中身が外へ出ることはない。通信はアップデートの確認とダウンロードのときだけで、サーバーはその記録を利用状況の集計に使うが、ファイルの情報は含まない。開いた文書に埋め込まれたリモート画像やスクリプトもネットワーク層で遮断する',
     ],
     en: [
       'Safe to Open (Local Only)',
-      'Nothing about the document leaves your Mac. The only request befold makes is the update check, and remote images or scripts embedded in a file are blocked at the network layer',
+      'Nothing about the document leaves your Mac. befold goes online only to check for and download updates, and the server logs those requests for usage counts without any information about your files. Remote images or scripts embedded in a file are blocked at the network layer',
     ],
   },
   {
@@ -220,11 +220,11 @@ export const MORE_FEATURES: Feature[] = [
   {
     ja: [
       'スライド窓',
-      'サイドバーで HTML ファイルを右クリックして「スライドモードで開く」と、サイドバーもツールバーも無い 16:9 の窓で映せる。Space や ↓ で次、Shift+Space や ↑ で前のスライドへ。LT に befold 自身を使える',
+      'サイドバーでファイルを右クリックして「スライドモードで開く」と、サイドバーもツールバーも無い 16:9 の窓で映せる。1 ファイルを 1 枚として、Space や ↓ で次、Shift+Space・Backspace・↑ で前のファイルへ送る。LT に befold 自身を使える',
     ],
     en: [
       'Slide Windows',
-      'Right-click an HTML file in the sidebar and choose “Open in Slide Mode” to show it in a 16:9 window with no sidebar or toolbar. Space or ↓ moves to the next slide, Shift+Space or ↑ to the previous one — handy for giving a talk with befold itself',
+      'Right-click a file in the sidebar and choose “Open in Slide Mode” to show it in a 16:9 window with no sidebar or toolbar. Each file is a slide: Space or ↓ moves to the next file, Shift+Space, Backspace or ↑ to the previous one — handy for giving a talk with befold itself',
     ],
   },
   {

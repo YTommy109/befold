@@ -4,6 +4,7 @@ title: 紹介サイトのトップページを、刺さる点だけを画像・�
 status: To Do
 assignee: []
 created_date: '2026-12-06T06:02:19Z'
+updated_date: '2026-12-06T06:41:16Z'
 labels:
   - site
 milestone: m-12
@@ -29,4 +30,5 @@ ordinal: 866000
 - [ ] #2 各訴求点が画像または動画で示され、本文の文字量が作り直し前より減っている
 - [ ] #3 外した説明は詳細ページから辿れ、トップからの導線がある
 - [ ] #4 動画を置く場合、自動再生の可否・ファイルサイズ・prefers-reduced-motion での扱いが決まっている
+- [ ] #5 landing.tsx の『The only request befold makes is the update check.』を README と同じ事実（アップデートの確認とダウンロードの通信があり、サーバーが記録するが、ファイルの情報は含まない）へ直している（TASK-937 からの申し送り）
 <!-- AC:END -->

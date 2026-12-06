@@ -21,7 +21,7 @@ Switch the sidebar to show only changed files and what is left is what you have 
 
 ### 2. Read it as a diff
 
-You do not need to re-read the whole file. In diff view, removed and added lines sit side by side. The comparison starts from where the branch diverged from the default branch, so committed work is included — you see everything the branch changed.
+You do not need to re-read the whole file. Turn on the diff with ⌘3: in the source view, removed and added lines sit side by side, and Markdown and CSV/TSV can also be read in the rendered view with changed blocks or records highlighted. By default the comparison starts from where the branch diverged from its parent branch (usually the default branch), so committed work is included — you see everything the branch changed. The comparison base can be switched per window from the View menu.
 
 <figure class="article-shots"><img src="../public/images/usecase-review-diff.png" alt="A Markdown diff, with removed lines in red and added lines in green" loading="lazy" width="1512" height="949"/></figure>
 

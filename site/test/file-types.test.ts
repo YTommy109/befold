@@ -9,6 +9,7 @@ import {
   parseSwiftFileTypes,
   parseSwiftSizeLimitsMB,
 } from '../src/lib/file-types'
+import { FEATURE_SECTIONS } from '../src/views/feature-sections'
 import { FEATURES, MORE_FEATURES } from '../src/views/shared'
 
 /**
@@ -101,6 +102,36 @@ describe('対応ファイルタイプ表', () => {
     expect(normalizedTextCache.get('maxFileSizeBytes')).toBe(SIZE_LIMITS_MB.chunkable)
     expect(contentLoader.get('maxTextFileSizeBytes')).toBe(SIZE_LIMITS_MB.nonChunkableText)
     expect(contentLoader.get('maxFileSizeBytes')).toBe(SIZE_LIMITS_MB.binary)
+    expect(contentLoader.get('maxXMLTransformSizeBytes')).toBe(SIZE_LIMITS_MB.xmlTransform)
+  })
+
+  it('表の分割読み込みの可否が FileType.isChunkable と一致する', () => {
+    // 表の種別と FileType の case の対応。種別を足したらここも足す（未対応は下で落ちる）。
+    const caseOf: Record<string, string> = {
+      Mermaid: 'mmd',
+      Markdown: 'markdown',
+      SVG: 'svg',
+      HTML: 'html',
+      'CSV / TSV': 'csv',
+      Image: 'image',
+      PDF: 'pdf',
+      XML: 'xml',
+      'Source code': 'code',
+    }
+    const body = /var isChunkable: Bool \{([\s\S]*?)\n {4}\}/u.exec(env.TEST_FILE_TYPE_SWIFT)?.[1]
+    const casesFor = (value: string): string[] =>
+      captureAll(body ?? '', new RegExp(`case ([^:]+): ${value}`, 'gu')).flatMap((list) =>
+        list.split(',').map((name) => name.trim().replace(/^\./u, '')),
+      )
+    const chunkable = new Set(casesFor('true'))
+
+    expect(chunkable.size).toBeGreaterThan(0)
+    expect(casesFor('false').length).toBeGreaterThan(0)
+    for (const group of FILE_TYPE_GROUPS) {
+      const name = caseOf[group.label]
+      expect(name, `${group.label} の case が未対応`).toBeDefined()
+      expect(group.chunkable, group.label).toBe(chunkable.has(name ?? ''))
+    }
   })
 
   it('チャンク対応の種別には分割読み込みの上限を割り当てる', () => {
@@ -110,9 +141,9 @@ describe('対応ファイルタイプ表', () => {
     }
   })
 
-  it('LP の機能説明に書いた拡張子も表に載っている', () => {
+  it('LP と詳細ページの機能説明に書いた拡張子も表に載っている', () => {
     // 訴求文なので生成はしないが、表と食い違ったまま片方だけ直る状態は作らない。
-    const prose = [...FEATURES, ...MORE_FEATURES]
+    const prose = [...FEATURES, ...MORE_FEATURES, ...FEATURE_SECTIONS.flatMap((s) => s.items)]
       .flatMap((feature) => feature.ja.concat(feature.en))
       .join(' ')
     const mentioned = captureAll(prose, /\.([a-z0-9]{1,8})\b/gu)
