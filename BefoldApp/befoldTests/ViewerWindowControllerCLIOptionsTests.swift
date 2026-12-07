@@ -30,6 +30,46 @@ struct ViewerWindowControllerCLIOptionsTests {
         #expect(controller.documentPresenter.presentationMemory.displayMode(for: file) == .rendered)
     }
 
+    /// TASK-941: `--diff` はその窓の差分オンとして扱う。`--diff` で開いてからファイルを
+    /// 次々に切り替えるのは、窓単位の差分が想定するレビューの使い方そのもの。
+    /// 差分を描けない種別を `--diff` で開いても、窓の差分オンは残る(降格は表示だけ)。
+    @Test("CLI の --diff は窓の差分オンとして、切り替えた先のファイルにも効く")
+    func diffOverrideTurnsWindowDiffOn() {
+        let image = URL(fileURLWithPath: "/mock/photo.png")
+        let code = URL(fileURLWithPath: "/mock/sample.swift")
+        let controller = ViewerWindowControllerFixture(
+            file: image, extraFiles: [code], contents: "let a = 1",
+            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests.diff"),
+            displayModeOverride: .diff
+        ).controller
+        defer { controller.close() }
+        #expect(controller.store.displayMode == .rendered)
+
+        controller.switchFile(to: code)
+
+        #expect(controller.store.displayMode == .diff)
+    }
+
+    /// `--source` / `--preview` は差分なしの表示の明示なので、窓の差分をオフにする。
+    /// 表示の側(レンダリング / ソース)は従来どおり記憶へ書かない(この起動限りの上書き)。
+    @Test("CLI の --source は窓の差分をオフにし、表示の側は記憶へ書かない")
+    func sourceOverrideTurnsWindowDiffOff() {
+        let other = URL(fileURLWithPath: "/mock/other.md")
+        let controller = ViewerWindowControllerFixture(
+            file: file, extraFiles: [other], contents: "# hi",
+            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests.source")
+        ).controller
+        defer { controller.close() }
+        controller.documentPresenter.toggleDiff()
+        #expect(controller.store.displayMode.showsDiff)
+
+        controller.applyCLIDisplay(CLIDisplayOverrides(mode: .source))
+        controller.switchFile(to: other)
+
+        #expect(controller.store.displayMode == .rendered)
+        #expect(controller.documentPresenter.presentationMemory.displayMode(for: file) == .rendered)
+    }
+
     @Test("CLI のオプション未指定時は記憶したソース表示モードがそのまま復元される")
     func noSourceModeOverridePreservesRememberedValue() {
         let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")

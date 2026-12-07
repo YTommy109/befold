@@ -142,6 +142,10 @@ Codable 適合がワイヤ表現の唯一の情報源。
   `CLIAppLauncher` が標準エラーへ警告して窓は開く（アプリの stderr は端末につながらないため CLI 側で出す）。比較基準は窓ごとのライブ値で、
   `--diff` だけなら窓の現在値を保つ。適用は `ViewerDocumentPresenter.applyCLIDisplay` の
   1 箇所（新規窓の init も既存窓への適用もここを通る）。
+- 表示モードの指定のうち差分の有無は窓の値（`WindowPresentationMemory.showsDiff`）として書く。
+  `--diff` は窓の差分オン、`--source` / `--preview` は窓の差分オフになり、その窓で別の
+  ファイルへ切り替えても保たれる（TASK-941）。表示の側（レンダリング / ソース）はこの起動限りの上書きとして
+  記憶へ書かない。
 
 シリアライズ層 `CLIRequestWire`（`BefoldKit/CLIRequestWire.swift`）:
 

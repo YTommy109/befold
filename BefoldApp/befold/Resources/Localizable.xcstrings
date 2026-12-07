@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch the same file between rendered preview, raw source, and git diff. The choice is remembered per file."
+            "value": "Switch the same file between rendered preview, raw source, and git diff. Rendered or source is remembered per file, and diff on or off per window."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "同じファイルをレンダリング表示・ソース表示・差分表示で切り替えられます。選んだモードはファイルごとに記憶されます。"
+            "value": "同じファイルをレンダリング表示・ソース表示・差分表示で切り替えられます。レンダリングとソースの選択はファイルごとに、差分のオン・オフはウィンドウごとに記憶されます。"
           }
         }
       }

@@ -50,9 +50,9 @@ final class ViewerWindowController: NSWindowController {
         diffPresenter.isLayoutSideBySide
     }
 
-    /// 表示中ファイルの差分を取り直す。契機は表示モード遷移(`ViewerDocumentPresenter` へ
-    /// 注入するクロージャ)と git 状態の反映(`+SidebarHost` の `gitContextDidChange`)の 2 つ。
-    /// どちらもここを通す(`diffPresenter.refresh()` を直接呼ぶと、TASK-330 の
+    /// 表示中ファイルの差分を取り直す。契機は表示モード遷移と提示開始(どちらも `ViewerDocumentPresenter`
+    /// へ注入するクロージャ。提示開始は TASK-942)、git 状態の反映(`+SidebarHost` の `gitContextDidChange`)。
+    /// どれもここを通す(`diffPresenter.refresh()` を直接呼ぶと、TASK-330 の
     /// 「バッジと差分の更新契機を 1 つにする」をこの doc から追う人が生きた契機を見落とす)。
     func refreshDiff() {
         diffPresenter.refresh()
@@ -146,7 +146,7 @@ final class ViewerWindowController: NSWindowController {
         documentPresenter.applyCLIDisplay(overrides)
     }
 
-    /// 提示開始。保存値を読んでよい 3 契機のうちの 2 つ(オープン・ファイル切替)から呼ぶ。
+    /// 提示開始(保存値の読み込みと差分の取得開始)。保存値を読んでよい 3 契機のうちの 2 つ(オープン・切替)から呼ぶ。
     func beginPresentingDocument(at url: URL) {
         documentPresenter.beginPresentingDocument(at: url)
     }

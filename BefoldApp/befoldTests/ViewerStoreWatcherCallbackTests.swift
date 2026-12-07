@@ -73,6 +73,53 @@ struct ViewerStoreWatcherCallbackTests {
         store.close()
     }
 
+    /// 種別も内容も同じ別ファイルへの切替は「変化なし」ではない。通知が出ないと、
+    /// 切替先の差分の取り直し(git 状態の再取得)が走らない(TASK-943)。
+    @Test
+    func switchingToFileWithSameContentFiresOnContentReloaded() async {
+        let first = URL(fileURLWithPath: "/files/a.swift")
+        let second = URL(fileURLWithPath: "/files/b.swift")
+        let reader = InMemoryFileReader()
+        reader.setFile("let value = 1", at: first)
+        reader.setFile("let value = 1", at: second)
+
+        let store = makeStore(reader: reader)
+        nonisolated(unsafe) var firedCount = 0
+        store.onContentReloaded = { firedCount += 1 }
+        await openAndLoad(store, first)
+        await openAndLoad(store, second)
+
+        #expect(firedCount == 2)
+        #expect(store.contentState.filePath == second)
+
+        store.close()
+    }
+
+    /// 切替先が一度見つからず、後から同じ内容で現れても通知が出る。「直前のパスと比べる」形に
+    /// すると、見つからなかった読み込みでパスだけが先に進むため、ここで「変化なし」になる。
+    @Test
+    func sameContentFileAppearingAfterMissingSwitchFiresOnContentReloaded() async {
+        let first = URL(fileURLWithPath: "/files/a.swift")
+        let second = URL(fileURLWithPath: "/files/b.swift")
+        let reader = InMemoryFileReader()
+        reader.setFile("let value = 1", at: first)
+
+        let store = makeStore(reader: reader)
+        nonisolated(unsafe) var firedCount = 0
+        store.onContentReloaded = { firedCount += 1 }
+        await openAndLoad(store, first)
+        await openAndLoad(store, second)
+        #expect(firedCount == 1)
+
+        reader.setFile("let value = 1", at: second)
+        store.loadContent()
+        await awaitLoad(store)
+
+        #expect(firedCount == 2)
+
+        store.close()
+    }
+
     @Test
     func watcherCallbackFiresOnContentReloaded() async {
         let file = URL(fileURLWithPath: "/files/test.mmd")

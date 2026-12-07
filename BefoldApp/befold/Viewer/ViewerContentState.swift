@@ -55,6 +55,7 @@ final class ViewerContentState {
     private(set) var chunkSession: (any ChunkedTextReading)?
 
     /// 前回適用したキャッシュの dataHash。同一内容スキップの比較に使う。
+    /// 別ファイルへ移った時点で nil に戻す(`finishLoading(url:)`)。
     @ObservationIgnored private var contentHash: Int?
 
     /// 蓄積済み content に含まれる改行の数(displayedLineCount の増分計算用)。
@@ -88,8 +89,14 @@ final class ViewerContentState {
     }
 
     /// 読み込みの着地を反映する(apply から)。
+    ///
+    /// 別のファイルへ移ったら、比較用の hash を捨てる。hash は「そのファイルを同じ中身で
+    /// 読み直したか」を見るためのもので、内容の同じ別ファイルへの切替を「変化なし」と
+    /// 判定すると、本文着地の通知(差分の取り直し・ツールバーの再同期)が出ない(TASK-943)。
+    /// filePath はここで先に新しいパスへ進むので、`isUnchanged` でパスを比べても効かない。
     func finishLoading(url: URL) {
         isLoading = false
+        if filePath != url { contentHash = nil }
         filePath = url
     }
 
@@ -145,15 +152,17 @@ final class ViewerContentState {
         let hasDeclaredHTMLCharset: Bool?
     }
 
-    /// 同一内容の再読込かどうか。dataHash・fileType が一致し、直前のチャンク読込も
-    /// 失敗していない場合だけ true(キャッシュが無い読み込みは常に false)。
+    /// 同じファイルを同じ内容で読み直したかどうか。dataHash・fileType が一致し、直前の
+    /// チャンク読込も失敗していない場合だけ true(キャッシュが無い読み込みは常に false)。
+    /// 同じファイルであることは、パスが変わると contentHash が消えることで担保する
+    /// (`finishLoading(url:)`)。
     private func isUnchanged(_ state: DisplayState) -> Bool {
         guard let newHash = state.contentHash else { return false }
         return newHash == contentHash && state.fileType == fileType && !loadFailed
     }
 
-    /// 表示状態を一括更新する。同一内容(dataHash・fileType が一致し、直前のチャンク読込も
-    /// 失敗していない)の再読込では何も書き換えず false を返す。明示的な再読み込みは
+    /// 表示状態を一括更新する。同じファイルの同一内容(dataHash・fileType が一致し、直前の
+    /// チャンク読込も失敗していない)の再読込では何も書き換えず false を返す。明示的な再読み込みは
     /// forceRefresh でこの省略を解除し、相対リソースも再描画する。
     /// 表示状態のタプルを書き換えるのはこのメソッドだけにする。
     /// 呼んでよいのは `ViewerStore+Loading` の apply。
