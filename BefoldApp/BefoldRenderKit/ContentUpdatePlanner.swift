@@ -59,15 +59,20 @@ enum ContentUpdatePlanner {
             truncation: input.truncation, diffState: input.diffState
         )
 
-        // 差分が未確定(pending)の間、モード切替だけの入力なら再描画を見送って前の表示を
-        // 残す(差分なしのプレーンなソース表示が中間状態として一瞬見えるのを防ぐ = TASK-407)。
-        // コンテンツ自体が変わる入力(初回描画・ファイル切替・保存や追記読み込み)は従来どおり
-        // 描画へ進める(見送ると空白画面や旧ファイルの残留になる)。direct HTML 分岐より前に
-        // 置くのは、HTML の .rendered(直接ロード)からの切替が exitDirectThenRender を通って
-        // 同じ中間描画を起こすため。pending はレンダリング差分(TASK-483)でも
-        // isSourceMode=false のまま生成されるが、レンダリング差分を持つ種別(CSV/TSV・Markdown)は
-        // 直接ロードの対象(HTML)ではないため、この見送りが直接ロードを奪うことはない。
-        if input.diffState.isPending, holdsPreviousFrame(incoming: incoming, rendered: rendered) {
+        // 差分が未確定(pending)の間は、描画済みの表示があれば再描画を見送って前の表示を残す。
+        // 描くと、差分なしのプレーンなソース表示が中間状態として一瞬見える。モード切替
+        // (TASK-407)だけでなく、差分表示のままのファイル切替や保存も同じ(TASK-942。切替先の
+        // 分割前のソースが出てから左右分割へ切り替わるちらつきになる)。見送りが固まらないのは、
+        // 未確定を立てる契機が取得の開始(`ViewerDiffPresenter.refresh`)か、取り直しを伴う
+        // 比較基準の変更(git 状態の取り直し → gitContextDidChange → refresh)で、取得の着地か
+        // 別の書き手が確定させるため。本文の着地待ちの未確定(`DocumentSurfaceStack.rendererDiffState`)は
+        // 読み込みの完了で解ける。未描画(空のミラー)では見送らない
+        // (見送ると空白になる)。direct HTML 分岐より前に置くのは、HTML の .rendered
+        // (直接ロード)からの切替が exitDirectThenRender を通って同じ中間描画を起こすため。
+        // pending はレンダリング差分(TASK-483)でも isSourceMode=false のまま生成されるが、
+        // レンダリング差分を持つ種別(CSV/TSV・Markdown)は直接ロードの対象(HTML)ではないため、
+        // この見送りが直接ロードを奪うことはない。
+        if input.diffState.isPending, rendered != RenderedStateMirror() {
             return .skip
         }
 
@@ -118,20 +123,6 @@ enum ContentUpdatePlanner {
             showLineNumbers: input.showLineNumbers, truncation: input.truncation,
             generation: input.generation
         )
-    }
-
-    /// 差分が未確定(pending)の間、前の表示を残してよいか。
-    /// isSourceMode / diffState 以外のフィールドが描画済みと一致するときだけ true。
-    /// フィールドを列挙して比較せず、その 2 つを描画済み側の値へ揃えた上で丸ごと
-    /// 比較する(ミラーへフィールドを足したときにここだけ漏れる穴を防ぐ。canConsume と同型)。
-    /// 未描画(空のミラー)は contentRevision の不一致で自然に false になり、描画へ進む。
-    private nonisolated static func holdsPreviousFrame(
-        incoming: RenderedStateMirror, rendered: RenderedStateMirror
-    ) -> Bool {
-        var comparable = incoming
-        comparable.isSourceMode = rendered.isSourceMode
-        comparable.diffState = rendered.diffState
-        return comparable == rendered
     }
 
     private nonisolated static func isSwitch(

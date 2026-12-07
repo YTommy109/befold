@@ -5,8 +5,9 @@ import Foundation
 import Testing
 
 /// ContentUpdatePlanner の純粋判定のうち、差分未確定(pending)中の見送り規則を固定する
-/// (TASK-407)。未確定の間、モード切替だけの入力は .skip で前の表示を残し、
-/// コンテンツ自体が変わる入力(初回描画・ファイル切替・内容更新)は従来どおり描画へ進む。
+/// (TASK-407 / TASK-942)。未確定の間は、描画済みの表示があれば入力の種類を問わず .skip で
+/// 前の表示を残す(モード切替だけでなく、ファイル切替・内容更新も)。未描画(空のミラー)の
+/// ときだけ描画へ進む(見送ると空白になる)。
 @Suite(testTimeLimit())
 struct ContentUpdatePlannerTests {
     private static let truncation = TruncationState(isTruncated: false, lineCount: 0, failed: false)
@@ -64,22 +65,26 @@ struct ContentUpdatePlannerTests {
         #expect(plan == .skip)
     }
 
-    @Test("未確定でも内容が変わった入力は描画へ進む")
-    func pendingRendersWhenContentChanged() {
+    /// 差分表示のまま保存された内容が、最初の取得の着地前に届いた場合。描くと差分なしの
+    /// ソースが一瞬出る。着地後の全文描画が最新の内容を描く。
+    @Test("未確定の間は内容が変わった入力も見送る")
+    func pendingSkipsWhenContentChanged() {
         let plan = Self.plan(
             Self.makeInput(contentRevision: 2, diffState: .pending),
             rendered: Self.renderedMirror()
         )
-        #expect(plan.isRender)
+        #expect(plan == .skip)
     }
 
-    @Test("未確定でもファイルが変わった入力は描画へ進む")
-    func pendingRendersWhenFileChanged() {
+    /// TASK-942: 差分表示のままファイルを切り替えると、切替先の差分が着地するまで未確定になる。
+    /// ここで描くと、切替先の分割前のソースが一瞬出てから左右分割へ切り替わる(ちらつき)。
+    @Test("未確定の間はファイルを切り替えた入力も見送る")
+    func pendingSkipsWhenFileChanged() {
         let plan = Self.plan(
             Self.makeInput(filePath: URL(fileURLWithPath: "/tmp/task407/other.md"), diffState: .pending),
-            rendered: Self.renderedMirror()
+            rendered: Self.renderedMirror(isSourceMode: true, diffState: DiffState(text: "@@", layout: .sideBySide))
         )
-        #expect(plan.isRender)
+        #expect(plan == .skip)
     }
 
     @Test("未確定でも未描画(空のミラー)なら描画へ進む")

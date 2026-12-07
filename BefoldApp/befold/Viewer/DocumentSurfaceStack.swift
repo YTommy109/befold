@@ -56,8 +56,17 @@ struct DocumentSurfaceStack: View {
     /// レンダラへ渡す差分の状態。差分表示モードでなければ本文があっても差分を出さない
     /// (取得側が止まっていても、表示側でも同じ答えになるようにする)。
     private var diffState: ViewerRenderer.DiffState {
-        Self.rendererDiffState(
-            mode: store.displayMode, content: store.diffContent, layout: diffDisplayPreference.layout
+        Self.rendererDiffState(store: store, layout: diffDisplayPreference.layout)
+    }
+
+    /// store の状態からレンダラへ渡す差分の状態を導く。ビューとテストが同じ入力の取り方を
+    /// 共有するための口(着地の判定を呼び出し側ごとに書かせない)。
+    static func rendererDiffState(
+        store: ViewerStore, layout: ViewerDiffBridge.Layout
+    ) -> ViewerRenderer.DiffState {
+        rendererDiffState(
+            mode: store.displayMode, content: store.diffContent, layout: layout,
+            isContentLanded: store.contentState.filePath == store.currentURL
         )
     }
 
@@ -65,10 +74,18 @@ struct DocumentSurfaceStack: View {
     /// として描く(TASK-483)ため、差分を渡すのは差分モード(`.diff` / `.renderedDiff`)の
     /// ときだけでなければならない。`.rendered` に差分が漏れると通常のプレビューが差分表示に
     /// 化ける。この約束をテストで押さえるため、ビューから切り離した純関数にしてある。
+    ///
+    /// `isContentLanded` は、本文(`contentState.filePath`)が現在のファイルに着地しているか。
+    /// 着地前の差分モードは中身を問わず未確定にする(TASK-942)。差分の取得はファイル切替の
+    /// 時点で始まるため、切替先の差分が本文より先に着地しうる。また切替直後の「差分なし」は
+    /// 旧ファイルの本文と組になる。どちらを渡しても、旧ファイルの本文が差分なし・別ファイルの
+    /// 差分つきで描かれる。既定値を持たせないのは、呼び出し側が判定を渡し忘れないようにするため。
     static func rendererDiffState(
-        mode: ViewerDisplayMode, content: ViewerDiffContent, layout: ViewerDiffBridge.Layout
+        mode: ViewerDisplayMode, content: ViewerDiffContent, layout: ViewerDiffBridge.Layout,
+        isContentLanded: Bool
     ) -> ViewerRenderer.DiffState {
         guard mode.showsDiff else { return .none }
+        guard isContentLanded else { return .pending }
         // レンダリング差分はレイアウトを使わない(常に 1 カラム)。設定値をそのまま載せると、
         // 全窓共有の設定を別の窓で ⌘\\ したときに DiffState が変わり、この窓まで全体を
         // 描き直す(Markdown の再 parse と mermaid の再描画)。

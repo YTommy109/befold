@@ -90,10 +90,17 @@ final class ViewerDocumentPresenter {
     /// 他窓が保存した倍率・位置を拾って勝手に動く（TASK-388）。リネームでも呼ばない
     /// （引き継ぐのは保存値ではなくライブ値。表示モードが同じ理由で読まない = TASK-369）。
     /// スクロール位置のキーは(パス, モード)粒度なので、表示モード確定後に呼ぶこと。
+    /// 差分の取得もここで始める(本文の末尾のコメント / TASK-942)。
     func beginPresentingDocument(at url: URL) {
         store.zoom = zoomStore.zoom(for: url)
         store.scrollPositionToRestore = restoredScrollPosition(for: url, isSourceMode: store.isSourceMode)
         store.pdfRotation = presentationMemory.rotation(for: url)
+        // 差分表示のままなら、差分の取得を提示開始と同じ同期区間で始める(TASK-942)。
+        // 取得を始めた契機で差分は「未確定」になり、レンダラは着地まで前の表示を残す。
+        // 読み込み完了 → git 状態の反映(gitContextDidChange)を待ってから取ると、その間は
+        // openFile が捨てた「差分なし」のまま描かれ、分割前のソースが一瞬見える。
+        // 差分を出せない文書・差分オフでは refresh() のガードが何もせずに戻る。
+        refreshDiff()
     }
 
     /// 退場側で発行したスクロール位置の保存が完了したときに、その位置をキーごと記憶し、
