@@ -211,6 +211,9 @@ apply(outcome)
 
 **改善**: dataHash 比較による同一内容スキップで、
 ファイル再保存のたびの無駄な再描画を防止する (TASK-23 対応)。
+スキップするのは同じファイルを読み直したときだけで、別のファイルへ移った時点で
+contentHash を捨てる (`ViewerContentState.finishLoading(url:)`)。内容の同じ別ファイルへ
+切り替えても、本文着地の通知 (`onContentReloaded`) は出る (TASK-943)。
 
 ## 責務の比較
 

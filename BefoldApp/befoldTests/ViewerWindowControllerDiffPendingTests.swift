@@ -253,7 +253,7 @@ struct ViewerWindowControllerDiffPendingTests {
         gate.open()
         await settleDiffTestController(controller)
         #expect(controller.store.displayMode == .diff)
-        #expect(rendererState(controller).text == "DIFF-other.ts")
+        #expect(rendererState(controller).text == "DIFF-other.swift")
     }
 
     /// TASK-942: 切替先の差分が本文より先に着地しても、旧ファイルの本文に重ねない。
@@ -282,16 +282,16 @@ struct ViewerWindowControllerDiffPendingTests {
         #expect(stateAtLanding?.text == "EARLY")
     }
 
-    private static let switchTarget = URL(fileURLWithPath: "/mock/other.ts")
+    private static let switchTarget = URL(fileURLWithPath: "/mock/other.swift")
 
     private func rendererState(_ controller: ViewerWindowController) -> ViewerRenderer.DiffState {
         DocumentSurfaceStack.rendererDiffState(store: controller.store, layout: .sideBySide)
     }
 
     /// 変更のある main.swift を左右分割の差分で表示したコントローラ。切替先(`switchTarget`)の
-    /// 差分の取得は `gate` が開くまで止まる。切替先を別の種別にするのは、フィクスチャが全ファイルに
-    /// 同じ内容を入れるため(同じ種別・同じ内容だと読み込みが「変化なし」で終わり、本文着地の
-    /// 通知が出ない = TASK-943)。
+    /// 差分の取得は `gate` が開くまで止まる。切替先は種別も内容も main.swift と同じにしてある
+    /// (フィクスチャが全ファイルに同じ内容を入れる)。それでも別ファイルへの切替として本文着地の
+    /// 通知が出て、差分が取り直されることをここで併せて押さえる(TASK-943)。
     private func makeSideBySideDiffController(prefix: String, gate: BlockingGate) async -> ViewerWindowController {
         let main = URL(fileURLWithPath: "/mock/main.swift")
         let other = Self.switchTarget
