@@ -46,17 +46,19 @@ struct WindowPresentationMemoryTests {
         let memory = WindowPresentationMemory()
 
         memory.setScrollPosition(120, for: markdown, mode: .rendered)
-        memory.setDisplayMode(.source, for: markdown)
+        memory.setSourceSide(true, for: markdown)
 
         #expect(memory.scrollPosition(for: other, mode: .rendered) == 0)
         #expect(memory.displayMode(for: other) == .rendered)
     }
 
-    @Test("表示モードが往復する", arguments: [ViewerDisplayMode.rendered, .source, .diff])
+    /// 側(ファイルごと)と差分の有無(窓に 1 つ)の 4 通りの組が、4 値のモードとして読める。
+    @Test("側と差分の有無の組が表示モードとして往復する", arguments: ViewerDisplayMode.allCases)
     func roundTripsAllModes(mode: ViewerDisplayMode) {
         let memory = WindowPresentationMemory()
 
-        memory.setDisplayMode(mode, for: markdown)
+        memory.setSourceSide(mode.isSourceMode, for: markdown)
+        memory.showsDiff = mode.showsDiff
 
         #expect(memory.displayMode(for: markdown) == mode)
     }
@@ -66,10 +68,35 @@ struct WindowPresentationMemoryTests {
     func demotesOnRestoreWithoutRewriting() {
         let memory = WindowPresentationMemory()
 
-        memory.setDisplayMode(.source, for: image)
+        memory.setSourceSide(true, for: image)
 
         #expect(memory.restoredDisplayMode(for: image) == .rendered)
         #expect(memory.displayMode(for: image) == .source)
+    }
+
+    /// TASK-941: 差分の有無は窓に 1 つ、側(レンダリング / ソース)はファイルごと。
+    @Test("差分の有無は別ファイルへ持ち越し、側はファイルごとに保つ")
+    func keepsDiffPerWindowAndSidePerFile() {
+        let memory = WindowPresentationMemory()
+        memory.setSourceSide(true, for: other)
+
+        memory.showsDiff = true
+        #expect(memory.displayMode(for: other) == .diff)
+        #expect(memory.displayMode(for: markdown) == .renderedDiff)
+
+        memory.showsDiff = false
+        #expect(memory.displayMode(for: other) == .source)
+        #expect(memory.displayMode(for: markdown) == .rendered)
+    }
+
+    /// 差分を描けない種別へ移っても、降格は記憶を書き換えないので窓の差分オンは残る。
+    @Test("差分を描けない種別の降格を挟んでも、窓の差分オンは残る")
+    func keepsDiffAcrossFileTypeThatCannotShowIt() {
+        let memory = WindowPresentationMemory()
+        memory.showsDiff = true
+
+        #expect(memory.restoredDisplayMode(for: image) == .rendered)
+        #expect(memory.restoredDisplayMode(for: other) == .renderedDiff)
     }
 
     @Test("rename で記憶が新パスへ引き継がれる")
@@ -78,7 +105,7 @@ struct WindowPresentationMemoryTests {
         let renamed = URL(fileURLWithPath: "/mock/renamed.md")
         memory.setScrollPosition(120, for: markdown, mode: .rendered)
         memory.setScrollPosition(340, for: markdown, mode: .source)
-        memory.setDisplayMode(.source, for: markdown)
+        memory.setSourceSide(true, for: markdown)
 
         memory.migrate(from: markdown, to: renamed)
 
@@ -100,7 +127,7 @@ struct WindowPresentationMemoryTests {
         let (real, link) = try tmp.symlinkedFile()
 
         memory.setScrollPosition(120, for: link, mode: .rendered)
-        memory.setDisplayMode(.source, for: link)
+        memory.setSourceSide(true, for: link)
 
         #expect(memory.scrollPosition(for: real, mode: .rendered) == 120)
         #expect(memory.displayMode(for: real) == .source)
@@ -111,7 +138,9 @@ struct WindowPresentationMemoryTests {
     @Test("新しいインスタンスは何も覚えていない")
     func startsEmpty() {
         WindowPresentationMemory().setScrollPosition(120, for: markdown, mode: .rendered)
-        WindowPresentationMemory().setDisplayMode(.source, for: markdown)
+        let previous = WindowPresentationMemory()
+        previous.setSourceSide(true, for: markdown)
+        previous.showsDiff = true
 
         let fresh = WindowPresentationMemory()
         #expect(fresh.scrollPosition(for: markdown, mode: .rendered) == 0)

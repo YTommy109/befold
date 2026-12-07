@@ -173,15 +173,52 @@ struct ViewerWindowControllerDiffPendingTests {
     }
 
     /// 取得へ到達できる差分表示用のコントローラ。
-    private func makeDiffModeController(prefix: String, result: GitFileDiff) -> ViewerWindowController {
+    /// TASK-941: 差分オンの窓でファイルを切り替えると、切替先の差分本文が取り直される。
+    /// 切替は `openFile` が差分本文を捨てるため、取り直しが届かなければ差分モードのまま
+    /// 本文が空になる(取り直しは読み込み完了 → git 状態の反映 = gitContextDidChange が運ぶ)。
+    /// 切替先を別の種別にしているのは、フィクスチャが全ファイルに同じ内容を入れるため。
+    /// 種別も内容も同じだと読み込みが「変化なし」で終わり、完了通知が出ない。
+    @Test("差分オンのままファイルを切り替えると、切替先の差分が取得される")
+    func fetchesDiffForSwitchedFileWhileDiffIsOn() async {
+        let other = URL(fileURLWithPath: "/mock/other.swift")
+        // 差分を選べるのは「HEAD と比べられる変更がある」と git が答えたファイルだけなので、
+        // 切替先も変更ありとして返す(既定の git 無しでは切替先が「変更なし」に確定する)。
+        let modified = GitFileStatus(indexChange: nil, worktreeChange: .modified)
+        let root = file.deletingLastPathComponent()
+        let result = GitStatusResult(
+            snapshot: GitStatusSnapshot(statuses: [file.path: modified, other.path: modified], indexURL: nil),
+            repositoryRoot: root
+        )
+        let git = SidebarGitReadingStub(repositoryRoot: { _ in root }, statuses: { _, _ in result })
+        let controller = makeDiffModeController(
+            prefix: "DiffPendingTests.switch", result: .diff("DIFF"), extraFiles: [other], sidebarGit: git
+        )
+        defer { controller.close() }
+        await preparePresentedMarkdown(controller)
+        controller.documentPresenter.toggleDiff()
+        await controller.diffRefreshTask?.value
+
+        controller.switchFile(to: other)
+        #expect(controller.store.diffContent != .diff("DIFF"))
+        await settleDiffTestController(controller)
+
+        #expect(controller.store.displayMode == .diff)
+        #expect(controller.store.diffContent == .diff("DIFF"))
+    }
+
+    private func makeDiffModeController(
+        prefix: String, result: GitFileDiff, extraFiles: [URL] = [],
+        sidebarGit: (any SidebarGitReading)? = nil
+    ) -> ViewerWindowController {
         ViewerWindowControllerFixture(
-            file: file, contents: "# note",
+            file: file, extraFiles: extraFiles, contents: "# note",
             defaults: makeIsolatedDefaults(prefix: prefix),
             diffDisplayPreference: DiffDisplayPreference(
                 defaults: makeIsolatedDefaults(prefix: "\(prefix).pref")
             ),
             diffLoader: GitDiffLoader(reader: StubDiffReader(result: result)),
-            gitFileIndex: ImmediateRootGitFileIndex()
+            gitFileIndex: ImmediateRootGitFileIndex(),
+            sidebarGit: sidebarGit
         ).controller
     }
 

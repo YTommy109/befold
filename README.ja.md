@@ -115,7 +115,7 @@ befold --help                  # 利用可能なオプションを表示
 `--sidebar` / `--no-sidebar`、`--source` / `--preview` / `--diff`、
 `--sort folders-first|alphabetical`、`--hidden-files` / `--no-hidden-files`、`--new-window`（開いているウィンドウを再利用せず新しいウィンドウで開く）。
 `--line N` はソース表示で N 行目へスクロールした状態で開きます（パスは 1 つだけ。末尾を超える行は最終行になります）。
-`--diff` は git 差分表示で開き、`--compare parent-branch|default-branch|head` で比較基準を選べます
+`--diff` は git 差分表示で開き、そのウィンドウでファイルを切り替えても差分を出し続けます。`--compare parent-branch|default-branch|head` で比較基準を選べます
 （`--compare` は、パスがすべてフォルダーのとき以外は `--diff` とセットで指定します）。これらは開くファイルに
 対する指定なので、パスと一緒に渡してください（既に開いているファイルを指定した場合は、そのウィンドウへ反映されます）。
 フォルダーに対しては、文書向けの指定（`--source` / `--preview` / `--diff`、`--line-numbers`、`--line`）は警告を出して無視します。

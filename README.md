@@ -113,7 +113,7 @@ Display options can be passed alongside the paths: `--line-numbers` / `--no-line
 `--sidebar` / `--no-sidebar`, `--source` / `--preview` / `--diff`,
 `--sort folders-first|alphabetical`, `--hidden-files` / `--no-hidden-files`, and `--new-window` (don't reuse an already open window).
 `--line N` opens the file in source view scrolled to line N (one path only; lines past the end
-land on the last line). `--diff` opens the git diff view; add `--compare parent-branch|default-branch|head` to pick
+land on the last line). `--diff` opens the git diff view, and the diff stays on as you switch files in that window; add `--compare parent-branch|default-branch|head` to pick
 what it compares against (`--compare` requires `--diff` unless every path is a folder). They apply to the
 files being opened (if a file is already open, its window is updated). For a folder, the document-only
 options (`--source` / `--preview` / `--diff`, `--line-numbers`, `--line`) are ignored with a warning.

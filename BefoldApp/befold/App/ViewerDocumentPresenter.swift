@@ -181,9 +181,12 @@ final class ViewerDocumentPresenter {
 
     /// ⌘3 / ツールバーの差分ボタン。いまの側のまま差分をオン・オフする
     /// (行き先の規則は `ViewerDisplayMode.togglingDiff(canSelect:)` / TASK-934)。
+    /// 窓の差分の有無(`WindowPresentationMemory.showsDiff`)を書くのは、ここと CLI の表示指定
+    /// (`applyCLIDisplay`)だけ(TASK-941)。
     func toggleDiff() {
         guard let target = store.effectiveDisplayMode.togglingDiff(canSelect: canSelect) else { return }
         setDisplayMode(target)
+        presentationMemory.showsDiff = store.displayMode.showsDiff
     }
 
     /// 表示モードを変更し、store・この窓の記憶・ツールバーの表示更新までを一貫して行う。
@@ -210,7 +213,7 @@ final class ViewerDocumentPresenter {
         // 提示開始（モード切替）。切替先モードのキーから復元位置を読む。ここも保存値を読んで
         // よい 3 契機のひとつ（ADR 0002「文書の状態の規則」1）。
         store.scrollPositionToRestore = restoredScrollPosition(for: url, isSourceMode: store.isSourceMode)
-        presentationMemory.setDisplayMode(store.displayMode, for: url)
+        presentationMemory.setSourceSide(store.displayMode.isSourceMode, for: url)
         // 差分を取れるかどうかは表示モードに依存する。レンダリング表示中の refreshDiff は
         // 差分を捨てるため、モードが変わった契機で取り直さないとソース表示へ切り替えても
         // 差分が出ない（TASK-337）。applyDisplayMode ではなくここに置くのは、モードだけが
@@ -257,7 +260,8 @@ final class ViewerDocumentPresenter {
     /// CLI の `--source` / `--preview` / `--diff` / `--compare` を適用する。オープン時（init）と、
     /// 既に開いているウィンドウを指定して開き直したときの両方がここを通る唯一の入口。
     ///
-    /// 保存値は書き換えない（この起動限りの上書き。ADR 0002「保存値の書き込み規則」）。
+    /// 表示の側の保存値は書き換えない（この起動限りの上書き。ADR 0002「保存値の書き込み規則」）。
+    /// 差分の有無だけは窓の値として書く（TASK-941）。
     /// その種別で成立しないモードは降格規則へ通す。降格を挟まないと、ソース表示を持たない
     /// 画像・PDF に `--source` を渡したときだけ規則の外側に出る。
     /// 比較基準を先に決めるのは、`--diff` の差分取得が最初から指定の基準を読むようにするため。
@@ -266,7 +270,13 @@ final class ViewerDocumentPresenter {
     /// モードを降格した結果ソース表示にならない種別(画像・PDF)では JS が要求を捨てる。
     func applyCLIDisplay(_ overrides: CLIDisplayOverrides) {
         if let target = overrides.comparisonTarget { setComparisonTarget(target) }
-        if let mode = overrides.mode { applyDisplayMode(mode.supported(for: currentDocument.url)) }
+        if let mode = overrides.mode {
+            // 差分の有無は窓の値として書く(`--diff` で開いてファイルを渡り歩けるように /
+            // TASK-941)。降格前の指定で書くので、差分を描けない種別を `--diff` で開いても残る。
+            // 表示の側はこの起動限りの上書きなので、記憶へは書かない。
+            presentationMemory.showsDiff = mode.showsDiff
+            applyDisplayMode(mode.supported(for: currentDocument.url))
+        }
         if let line = overrides.line {
             store.revealLineRequest = LineRevealRequest(
                 serial: (store.revealLineRequest?.serial ?? 0) + 1,

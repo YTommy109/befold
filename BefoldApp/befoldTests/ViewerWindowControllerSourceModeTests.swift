@@ -77,36 +77,77 @@ struct ViewerWindowControllerSourceModeTests {
         #expect(controller.documentPresenter.restoredDisplayMode(for: file2) == .rendered)
     }
 
-    /// AC#6: 差分表示もソース表示と同じくファイル単位で記憶する。
-    /// 以前は差分だけアプリ全体の設定だったため、A で差分を選んで B へ移ると
-    /// B はレンダリング表示なのに差分フラグだけ立っている状態になっていた。
-    /// この粒度が壊れたらここが落ちる。
-    @Test("差分表示はファイル単位で記憶され、別ファイルへ移っても引き継がれない")
-    func diffModeIsRememberedPerFile() {
+    /// TASK-941: 差分のオン・オフは窓単位で保つ(レビューで差分を出したままファイルを渡り歩くため)。
+    /// レンダリング/ソースの側はファイル単位のまま。差分を描けない種別(画像)を挟んでも
+    /// 窓の差分オンは失われない(降格は記憶を書き換えない)。この粒度が壊れたらここが落ちる。
+    @Test("差分のオン・オフは窓単位で保たれ、差分を描けない種別を挟んでも失われない")
+    func diffOnOffIsKeptPerWindow() {
         let swift1 = URL(fileURLWithPath: "/mock/first.swift")
         let swift2 = URL(fileURLWithPath: "/mock/second.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.diff")
-        let controller = ViewerWindowControllerFixture(
-            file: swift1, extraFiles: [swift2], contents: "let a = 1", defaults: defaults
-        ).controller
+        let image = URL(fileURLWithPath: "/mock/photo.png")
+        let controller = makeCodeController(file: swift1, extraFiles: [swift2, image])
         defer { controller.close() }
-        controller.fileListModel.entries = [
-            FileListEntry(url: swift1, kind: .file), FileListEntry(url: swift2, kind: .file),
-        ]
-        controller.fileListModel.selection = swift1
 
-        controller.setDisplayMode(.diff)
-        #expect(controller.isDiffShown)
-
+        controller.documentPresenter.toggleDiff()
         controller.switchFile(to: swift2)
-        // swift2 は初めて開くファイルなので差分は引き継がれない。
-        #expect(!controller.isDiffShown)
-        #expect(controller.documentPresenter.restoredDisplayMode(for: swift2) == .rendered)
+        // 初めて開くファイルでも、窓の差分オンを引き継ぐ。
+        #expect(controller.store.displayMode == .diff)
+
+        controller.switchFile(to: image)
+        // 画像は差分を描けないので素の表示に降格する。
+        #expect(controller.store.displayMode == .rendered)
 
         controller.switchFile(to: swift1)
-        // swift1 へ戻ると差分表示が復元される。
-        #expect(controller.isDiffShown)
-        #expect(controller.documentPresenter.restoredDisplayMode(for: swift1) == .diff)
+        #expect(controller.store.displayMode == .diff)
+
+        // ⌘3 で差分を外すと、それも窓単位で引き継ぐ。
+        controller.documentPresenter.toggleDiff()
+        controller.switchFile(to: swift2)
+        #expect(!controller.store.displayMode.showsDiff)
+    }
+
+    /// TASK-941: 窓の差分を外すのは ⌘3 だけ。側の選択(⌘1 / ⌘2 / ⌘U)で差分が外れるのは
+    /// その側で差分を描けないからで、窓の差分オンまでは消さない
+    /// (Mermaid はソース側でしか差分を描けない)。
+    @Test("差分を描けない側を選んで差分が外れても、窓の差分オンは残る")
+    func choosingSideWithoutDiffKeepsWindowDiff() {
+        let swift1 = URL(fileURLWithPath: "/mock/first.swift")
+        let mermaid = URL(fileURLWithPath: "/mock/chart.mmd")
+        let controller = makeCodeController(file: swift1, extraFiles: [mermaid])
+        defer { controller.close() }
+        controller.documentPresenter.toggleDiff()
+        controller.switchFile(to: mermaid)
+        #expect(controller.store.displayMode == .diff)
+
+        controller.selectSide(toSource: false)
+        #expect(controller.store.displayMode == .rendered)
+
+        controller.switchFile(to: swift1)
+        #expect(controller.store.displayMode == .diff)
+    }
+
+    /// TASK-941: 窓が覚えるのは差分の有無だけで、側(レンダリング / ソース)はファイルごと。
+    @Test("差分オンの窓でも、表示の側はファイルごとの記憶に従う")
+    func sideIsStillRememberedPerFileUnderDiff() {
+        let controller = makeController(file: file1, extraFiles: [file2])
+        defer { controller.close() }
+        controller.setDisplayMode(.source)
+        controller.switchFile(to: file2)
+        controller.documentPresenter.toggleDiff()
+        #expect(controller.store.displayMode == .renderedDiff)
+
+        controller.switchFile(to: file1)
+        #expect(controller.store.displayMode == .diff)
+
+        controller.switchFile(to: file2)
+        #expect(controller.store.displayMode == .renderedDiff)
+    }
+
+    private func makeCodeController(file: URL, extraFiles: [URL]) -> ViewerWindowController {
+        ViewerWindowControllerFixture(
+            file: file, extraFiles: extraFiles, contents: "let a = 1",
+            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.diff")
+        ).controller
     }
 
     /// TASK-368: プレビューを持たない種別(.code)は保存値が `.rendered` のままソースを出している。
@@ -147,7 +188,8 @@ struct ViewerWindowControllerSourceModeTests {
         ).controller
         defer { controller.close() }
 
-        controller.setDisplayMode(.diff)
+        // 差分を出す入口は ⌘3(toggleDiff)。窓の差分の有無を書くのもここだけ(TASK-941)。
+        controller.documentPresenter.toggleDiff()
 
         #expect(controller.displayMode == .diff)
         #expect(controller.documentPresenter.restoredDisplayMode(for: code) == .diff)
@@ -165,7 +207,7 @@ struct ViewerWindowControllerSourceModeTests {
         ).controller
         defer { controller.close() }
 
-        controller.setDisplayMode(.diff)
+        controller.documentPresenter.toggleDiff()
         #expect(controller.displayMode == .diff)
 
         controller.toggleSourceView(nil)
