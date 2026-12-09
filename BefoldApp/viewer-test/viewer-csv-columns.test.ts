@@ -23,6 +23,7 @@ import {
   groupCsvNumber,
   parseCsv,
 } from '../viewer-src/main.js';
+import { cascadedValue } from './support/cssCascade.js';
 import { loadViewerMain, type LoadedViewer } from './support/viewerMainHarness.js';
 
 describe('classifyCsvColumn の第 1 段（右寄せ）', () => {
@@ -420,49 +421,6 @@ describe('数値表示の設定', () => {
   });
 });
 
-// jsdom の getComputedStyle は詳細度を見ず記述順だけで勝者を決め、jsdom の CSS
-// パーサは style.css 全体を読めない（どちらも実測）。そこでトップレベルの規則を
-// ここで切り出し、要素への一致だけを jsdom の matches に任せて、詳細度 → 記述順の
-// カスケードを評価する。@ 規則（@media など）の中身は見ない。詳細度は ID・
-// クラス/擬似クラス/属性・型の個数で近似する（該当規則の単純なセレクタには十分）。
-function topLevelRules(styleText: string): { selector: string; body: string }[] {
-  const text = styleText.replaceAll(/\/\*[\s\S]*?\*\//gu, '');
-  const rules: { selector: string; body: string }[] = [];
-  let depth = 0;
-  let head = '';
-  let body = '';
-  for (const ch of text) {
-    if (ch === '{') {
-      depth += 1;
-      if (depth === 1) {
-        continue;
-      }
-    } else if (ch === '}') {
-      depth -= 1;
-      if (depth === 0) {
-        rules.push({ selector: head.trim(), body });
-        head = '';
-        body = '';
-        continue;
-      }
-    }
-    if (depth === 0) {
-      head += ch;
-    } else {
-      body += ch;
-    }
-  }
-  return rules.filter((rule) => !rule.selector.startsWith('@'));
-}
-
-function specificity(sel: string): number {
-  const ids = (sel.match(/#[\w-]+/gu) ?? []).length;
-  const classes = (sel.match(/\.[\w-]+|:[\w-]+|\[/gu) ?? []).length;
-  const types = (sel.replaceAll(/[#.:][\w-]+|\[[^\]]*\]/gu, '').match(/[a-z][\w-]*/giu) ?? [])
-    .length;
-  return ids * 10_000 + classes * 100 + types;
-}
-
 function cascadedMaxWidth(styleText: string, className: string): string | undefined {
   const { window } = new JSDOM(
     `<div class="viewer"><div id="diagram-wrap" class="${className}"></div></div>`,
@@ -471,23 +429,7 @@ function cascadedMaxWidth(styleText: string, className: string): string | undefi
   if (el === null) {
     throw new Error('DOM の準備に失敗した');
   }
-  let best: { spec: number; value: string } | undefined = undefined;
-  for (const rule of topLevelRules(styleText)) {
-    const value = /(?:^|[;\s])max-width:\s*([^;]+);/u.exec(rule.body)?.[1]?.trim();
-    if (value === undefined) {
-      continue;
-    }
-    for (const sel of rule.selector.split(',').map((part) => part.trim())) {
-      if (!el.matches(sel)) {
-        continue;
-      }
-      const spec = specificity(sel);
-      if (best === undefined || spec >= best.spec) {
-        best = { spec, value };
-      }
-    }
-  }
-  return best?.value;
+  return cascadedValue(styleText, el, 'max-width');
 }
 
 describe('CSV 表示の表示幅（TASK-633）', () => {

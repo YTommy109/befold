@@ -926,14 +926,14 @@ body {
    見出しの大きな文字が塗りつぶされて目立ちすぎた。
    さらに前は outline の枠線だったが、見出しの周りに枠が出てうるさかった。
 
-   背景色を使うため、地色を持つ差分表示だけは下で打ち消す。
-   .diff-add / .diff-del は tr に background-color を持ち、同じ詳細度(0,1,0)の
-   ここが後勝ちすると差分の色分けを潰してしまう。 */
-.mmd-jump-target {
+   背景色を使うため、地色を持つ差分表示には当てない。差分表の中で後から
+   transparent で打ち消すと、左右分割では目印の付く左ペインの td が
+   .diff-del / .diff-empty の地色も持つので、その地色まで消してしまう。 */
+.mmd-jump-target:not(.diff-table *) {
   background: var(--jump-target-bg);
 }
 
-.mmd-jump-current {
+.mmd-jump-current:not(.diff-table *) {
   background: var(--jump-current-bg);
   box-shadow: inset 3px 0 0 var(--accent);
 }
@@ -965,14 +965,6 @@ body {
 .diff-table .mmd-jump-current {
   box-shadow: inset 3px 0 0 var(--accent);
   outline: none;
-  /* 上の .mmd-jump-current の地色を打ち消し、行の地色(.diff-add / .diff-del)を残す。 */
-  background: transparent;
-}
-
-/* 候補の印は差分表示では出さない。変更ブロックは地色で既に全部が見えており、
-   そのうえに別の地色を重ねると差分の色分けが読めなくなる。 */
-.diff-table .mmd-jump-target {
-  background: transparent;
 }
 
 /* ── CSV テーブル表示 ──
