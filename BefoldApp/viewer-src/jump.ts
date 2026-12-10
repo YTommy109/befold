@@ -29,12 +29,15 @@ interface JumpController {
   next(): void;
   prev(): void;
   // 描画・チャンク追記のあとに列を作り直す。位置は可能な限り維持する。
-  // resetToFirst が真なら先頭へ戻す（表示モード切替時）。
+  // resetToFirst が真なら先頭へ戻す（表示モード切替時・別ファイルへの切り替え時）。
+  // reveal が真なら現在位置までスクロールする（別ファイルへの切り替え時）。
+  // render() は復元位置を当てたあとにこれを呼ぶ。前に呼ぶと scrollTop の代入で上書きされる。
   //
   // 描画の着地。バーの開閉に関わらず必ずここへ来るため（render.ts の
-  // _mmdFindRefreshAfterRender は無条件に呼ぶ）、描画中フラグを下ろすのは
+  // render() と appendChunk() は無条件に呼ぶ）、描画中フラグを下ろすのは
   // ここ 1 箇所でよい。立てるのは invalidate の 1 箇所。
-  refresh(resetToFirst?: boolean): void;
+  // 閉じたまま描画したときに呼ばないとフラグが残り、以後 rebuild が抑止され続ける。
+  refresh(resetToFirst?: boolean, reveal?: boolean): void;
   // 列挙の条件が変わったときに列を作り直す（見出しレベルのトグルなど）。
   // 列の同一性が変わるため現在位置は先頭へ戻す。
   //
@@ -152,7 +155,7 @@ function _createJumpController(): JumpController {
     moveTo(prevMatchIndex(currentIndex, targets.length), true);
   }
 
-  function refresh(resetToFirst?: boolean): void {
+  function refresh(resetToFirst?: boolean, reveal?: boolean): void {
     isRendering = false;
     // 閉じている間は列を作らない。作ると候補の印（下線）が付いてしまう。
     if (!isJumpBarOpen()) {
@@ -164,7 +167,7 @@ function _createJumpController(): JumpController {
     markTargets(targets);
     currentIndex = -1;
     if (targets.length > 0) {
-      moveTo(keptMatchIndex(previousIndex, targets.length), false);
+      moveTo(keptMatchIndex(previousIndex, targets.length), reveal === true);
     } else {
       updateCount();
     }

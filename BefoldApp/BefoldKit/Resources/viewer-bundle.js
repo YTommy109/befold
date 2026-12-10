@@ -15163,7 +15163,7 @@
       if (targets.length === 0) return;
       moveTo(prevMatchIndex(currentIndex, targets.length), true);
     }
-    function refresh(resetToFirst) {
+    function refresh(resetToFirst, reveal) {
       isRendering = false;
       if (!isJumpBarOpen()) {
         return;
@@ -15174,7 +15174,7 @@
       markTargets(targets);
       currentIndex = -1;
       if (targets.length > 0) {
-        moveTo(keptMatchIndex(previousIndex, targets.length), false);
+        moveTo(keptMatchIndex(previousIndex, targets.length), reveal === true);
       } else {
         updateCount();
       }
@@ -15394,6 +15394,7 @@
   function _createDocPathTracker() {
     var docPath = null;
     var pendingDocPath;
+    var landedDocPath = null;
     return {
       // 次の render() が表示する文書パスの予告。採用は adoptPending()(= render 開始時)。
       // ここで即時に切り替えると、render script の実行前に通知が発火したとき
@@ -15415,6 +15416,15 @@
       },
       current: function() {
         return docPath;
+      },
+      // render() の着地で呼ぶ。いまの文書で着地したことを記録し、前に着地した文書と
+      // 違えば（別ファイルへ切り替えた描画なら）true を返す。予告を採用した時点の前後で
+      // 比べないのは、切り替えの描画が着地前に同じパスの次の描画に追い越されても、
+      // 着地した側が切り替えとして扱えるようにするため。
+      land: function() {
+        var switched = docPath !== landedDocPath;
+        landedDocPath = docPath;
+        return switched;
       },
       adoptPending: function() {
         if (pendingDocPath === void 0) {
@@ -25579,7 +25589,7 @@
     if (_mmdFind.isOpen()) {
       _mmdFind.refresh(modeJustSwitched);
     }
-    _mmdJump.refresh(modeJustSwitched);
+    return modeJustSwitched;
   }
   var _mmdLatestRender = 0;
   async function render(content, type, lang) {
@@ -25637,9 +25647,11 @@
       var csvTable = diagramWrap.querySelector("table");
       if (csvTable) installCsvResize(csvTable);
     }
-    _mmdFindRefreshAfterRender();
+    var modeJustSwitched = _mmdFindRefreshAfterRender();
+    var docSwitched = _mmdDocPath.land();
     _mmdApplyZoom();
     _mmdRestoreScrollPosition(fallbackScrollTop);
+    _mmdJump.refresh(modeJustSwitched || docSwitched, docSwitched);
     _mmdLineReveal.afterRender();
   }
   function _mmdRerenderCurrent() {
@@ -25762,7 +25774,7 @@
     }
     _mmdChunkTail.record(text3);
     _mmdResolveReferences();
-    _mmdFindRefreshAfterRender();
+    _mmdJump.refresh(_mmdFindRefreshAfterRender());
     _mmdLineReveal.afterAppend();
   }
 

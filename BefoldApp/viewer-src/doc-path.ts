@@ -9,6 +9,8 @@ function _createDocPathTracker() {
   // undefined = 予告なし(Swift を経由しない内部再描画)。null は「文書パス無し」の予告。
   // 区別しないと、カラースキーム変更などの内部 render() が採用済みのパスを破棄してしまう。
   var pendingDocPath: string | null | undefined;
+  // 最後に着地した render が表示した文書のパス。
+  var landedDocPath: string | null = null;
 
   return {
     // 次の render() が表示する文書パスの予告。採用は adoptPending()(= render 開始時)。
@@ -31,6 +33,15 @@ function _createDocPathTracker() {
     },
     current: function (): string | null {
       return docPath;
+    },
+    // render() の着地で呼ぶ。いまの文書で着地したことを記録し、前に着地した文書と
+    // 違えば（別ファイルへ切り替えた描画なら）true を返す。予告を採用した時点の前後で
+    // 比べないのは、切り替えの描画が着地前に同じパスの次の描画に追い越されても、
+    // 着地した側が切り替えとして扱えるようにするため。
+    land: function (): boolean {
+      var switched = docPath !== landedDocPath;
+      landedDocPath = docPath;
+      return switched;
     },
     adoptPending: function (): void {
       if (pendingDocPath === undefined) {
