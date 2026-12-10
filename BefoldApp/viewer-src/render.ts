@@ -77,22 +77,19 @@ function renderShape(type: string, mode: 'rendered' | 'source'): string {
 // ようにするための固定サイズの先読み(詳細は codeChunkInnerHtml 参照)。
 var CODE_CHUNK_CONTEXT_LINES = 200;
 
-// render() / appendChunk() の末尾で、検索と文書内ジャンプの状態を再描画後の
-// 内容に合わせて更新する。
+// render() / appendChunk() の末尾で検索を再描画後の内容に合わせ、モード切替の持ち越しフラグを返す。
 // 持ち越しフラグはバーの開閉に関わらずここで必ず消費する(閉じている間に
 // 溜めておくと、次にバーを開いたときに無関係な先頭リセットが起きるため)。
 // consume() は破壊的読み出しなので、呼ぶのはこの 1 箇所だけにして、
-// 得た値を検索とジャンプの両方へ渡す(2 回呼ぶと後の 1 回が必ず false を受け取り、
-// 片方だけモード切替を観測しない)。
-function _mmdFindRefreshAfterRender(): void {
+// 得た値を検索とジャンプ(呼び出し側が _mmdJump.refresh へ渡す)の両方で使う(2 回呼ぶと
+// 後の 1 回が必ず false を受け取り、片方だけモード切替を観測しない)。
+// _mmdJump.refresh は開閉を見ずに必ず呼ぶ(描画中フラグを下ろす唯一の場所。jump.ts 参照)。
+function _mmdFindRefreshAfterRender(): boolean {
   var modeJustSwitched = _mmdModeSwitch.consume();
   if (_mmdFind.isOpen()) {
     _mmdFind.refresh(modeJustSwitched);
   }
-  // ジャンプ側は開閉を見ずに必ず呼ぶ。refresh が描画中フラグを下ろす唯一の場所で、
-  // 閉じたまま描画したときに呼ばないとフラグが残り、以後 rebuild が抑止され続ける。
-  // 閉じている間は refresh が列を作らずに戻る。
-  _mmdJump.refresh(modeJustSwitched);
+  return modeJustSwitched;
 }
 
 // 最後に始めた render の番号。図の描画を待つ間に次の render が DOM を置き換えると、
@@ -186,10 +183,13 @@ async function render(content: string, type: string, lang?: string): Promise<voi
     var csvTable = diagramWrap.querySelector('table');
     if (csvTable) installCsvResize(csvTable);
   }
-  _mmdFindRefreshAfterRender();
+  var modeJustSwitched = _mmdFindRefreshAfterRender();
+  var docSwitched = _mmdDocPath.land();
   _mmdApplyZoom();
   _mmdRestoreScrollPosition(fallbackScrollTop);
-  // 復元位置より後に行う: 行の指定は復元位置より優先される。
+  // 復元位置より後: 別ファイルへ切り替えたら、ジャンプの先頭の目印を復元位置より優先して見せる。
+  _mmdJump.refresh(modeJustSwitched || docSwitched, docSwitched);
+  // 復元位置とジャンプより後に行う: 行の指定はどちらよりも優先される。
   _mmdLineReveal.afterRender();
 }
 
@@ -393,7 +393,7 @@ function appendChunk(text: string, type: string, lang?: string): void {
   // 追加分のパス参照も解決する。上の各分岐(_annotatePathRefs / _walkTextNodes)が
   // 生成した未分類の参照だけが対象になるため、ここ 1 箇所で全分岐をまかなえる。
   _mmdResolveReferences();
-  _mmdFindRefreshAfterRender();
+  _mmdJump.refresh(_mmdFindRefreshAfterRender());
   _mmdLineReveal.afterAppend();
 }
 
