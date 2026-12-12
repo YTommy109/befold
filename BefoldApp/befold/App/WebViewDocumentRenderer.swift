@@ -38,15 +38,15 @@ final class WebViewDocumentRenderer: DocumentRendering {
         evaluate(ViewerBridge.applyZoomScript(zoom))
     }
 
+    /// 窓のライブ値を更新してから JS へ送る（読み直し時の注入値もこれで追従する = #813）。
+    /// WebView 生成前は renderer 未接続で no-op（生成時に保存値が入る）。
     func applyCodeFont(family: String?, points: Double?) {
-        evaluate(ViewerBridge.applyCodeFontScript(family: family, points: points))
+        webViewProxy.renderer?.surfaceSettings.applyCodeFont(family: family, points: points)
     }
 
     func applyCsvNumberFormat(grouping: Bool, negativeStyle: CsvNegativeStyle) {
-        evaluate(
-            ViewerCsvBridge.applyCsvNumberFormatScript(
-                grouping: grouping, negativeStyle: negativeStyle
-            )
+        webViewProxy.renderer?.surfaceSettings.applyCsvNumberFormat(
+            grouping: grouping, negativeStyle: negativeStyle
         )
     }
 

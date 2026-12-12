@@ -28,6 +28,10 @@ public protocol RenderSurface: AnyObject {
     ///   （無限ループ等）は呼ばれないので、それは別の手段で見る。
     func evaluateScript(_ script: String, completion: ((Error?) -> Void)?)
 
+    /// 次の読み込みから注入する user script（atDocumentStart）をまるごと差し替える。
+    /// viewer.html を読み直す直前に、その時点の設定値で作り直すために使う（#813）。
+    func replaceUserScripts(_ sources: [String])
+
     /// 描画コマンドを送り、**完了を待って**返り値を受け取る。
     ///
     /// `evaluateScript` と分けてあるのは、待つ必要があるのが 1 回描画ホスト

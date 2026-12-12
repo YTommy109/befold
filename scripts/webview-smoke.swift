@@ -37,7 +37,8 @@ final class SmokeRunner: NSObject, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         // 実アプリと同じく初期倍率を注入する
         let zoom = WKUserScript(
-            source: "window._mmdInitialZoom = 1.0;",
+            // ZoomLimits.standard と同じ値（viewer.js は読み込み時に必ず読む）。
+            source: "window._mmdInitialZoom = 1.0; window._mmdZoomLimits = {min: 0.5, max: 2, step: 0.25, default: 1};",
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )

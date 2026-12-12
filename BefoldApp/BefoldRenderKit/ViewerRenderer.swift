@@ -92,6 +92,8 @@ public final class ViewerRenderer {
     var imageEmbedder: MarkdownImageEmbedder = .shared
     /// 初期倍率の投影(望む倍率と適用済みの記録)。詳細は PageZoomProjector.swift を参照。
     private(set) lazy var pageZoom = PageZoomProjector(renderer: self)
+    /// 窓の描画面設定のライブ値と、その viewer.js への投影（#813）。
+    public private(set) lazy var surfaceSettings = SurfaceSettingsProjector(renderer: self)
 
     /// 呼び出し側から渡される、ファイル毎の初期倍率。HTML 直接ロード時の pageZoom 適用にも使う。
     /// 実体は `pageZoom.desired`(ホスト向けの公開名だけをここに残す転送プロパティ)。
@@ -143,9 +145,9 @@ public final class ViewerRenderer {
 
     public init() {}
 
-    /// 描画面へ焼き込む値を組み立てる。`WebKitRenderSurface.make(for:…)` が使う。
+    /// 描画面へ注入する値を組み立てる。`WebKitRenderSurface.make(for:…)` が使う。
     /// **組み立ての規則をここ 1 箇所に置く**ため切り出してあり、ホストごとに違う値が
-    /// 焼かれる経路を作らない。
+    /// 注入される経路を作らない。
     func surfaceOptions(
         initialZoom: Double, findOptionsPreference: FindOptionsPreference?,
         codeFontFamily: String? = nil, codeFontSizePoints: Double? = nil,
@@ -153,10 +155,17 @@ public final class ViewerRenderer {
         headingJumpLevels: HeadingJumpLevels = .default
     ) -> ViewerWebViewFactory.Options {
         ViewerWebViewFactory.Options(
-            initialZoom: initialZoom, findOptions: findOptionsPreference,
-            headingJumpLevels: headingJumpLevels,
-            codeFontFamily: codeFontFamily, codeFontSizePoints: codeFontSizePoints,
-            csvGrouping: csvGrouping, csvNegativeStyle: csvNegativeStyle,
+            initialZoom: initialZoom,
+            settings: SurfaceSettings(
+                findOptions: ViewerFindBridge.FindOptions(
+                    caseSensitive: findOptionsPreference?.caseSensitive ?? false,
+                    wholeWord: findOptionsPreference?.wholeWord ?? false,
+                    useRegex: findOptionsPreference?.useRegex ?? false
+                ),
+                headingJumpLevels: headingJumpLevels,
+                codeFontFamily: codeFontFamily, codeFontSizePoints: codeFontSizePoints,
+                csvGrouping: csvGrouping, csvNegativeStyle: csvNegativeStyle
+            ),
             features: rendererFeatures
         )
     }

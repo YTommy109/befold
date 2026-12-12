@@ -24036,10 +24036,10 @@
   }
 
   // viewer-src/zoom.ts
-  var ZOOM_MIN = 0.5;
-  var ZOOM_MAX = 2;
-  var ZOOM_STEP = 0.25;
-  var ZOOM_DEFAULT = 1;
+  var ZOOM_MIN = window._mmdZoomLimits.min;
+  var ZOOM_MAX = window._mmdZoomLimits.max;
+  var ZOOM_STEP = window._mmdZoomLimits.step;
+  var ZOOM_DEFAULT = window._mmdZoomLimits.default;
   var BASE_SCALE = 0.75;
   var DIAGRAM_ZOOM_MAX = 3;
   function setZoomStyle(el, value) {

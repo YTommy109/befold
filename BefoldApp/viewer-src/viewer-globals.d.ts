@@ -83,6 +83,8 @@ interface WebKitMessageHandlers {
 interface Window {
   webkit?: { messageHandlers?: WebKitMessageHandlers };
 
+  // ZoomLimits.script（全体ズームの範囲と刻みの唯一の情報源）
+  _mmdZoomLimits?: { min: number; max: number; step: number; default: number };
   // ViewerBridge.initialZoomScript(_:)
   _mmdInitialZoom?: number | null;
   // ViewerBridge.systemFontSizeScript(_:)

@@ -289,26 +289,4 @@ struct ViewerBridgeContractTests {
         #expect(!scriptSrcDirective.contains("unsafe-inline"))
         #expect(!html.contains("<script>\n"))
     }
-
-    @Test("viewer-bundle.js の ZOOM_MIN / ZOOM_MAX が ZoomStore の範囲と一致する")
-    func zoomRangeMatchesZoomStore() throws {
-        let source = try ViewerBridgeContractSupport.viewerBundleSource()
-
-        #expect(try ViewerBridgeContractSupport.jsNumber(named: "ZOOM_MIN", in: source) == ZoomStore.minZoom)
-        #expect(try ViewerBridgeContractSupport.jsNumber(named: "ZOOM_MAX", in: source) == ZoomStore.maxZoom)
-    }
-
-    @Test("viewer-bundle.js の ZOOM_STEP が ZoomStore.zoomStep と一致する")
-    func zoomStepMatchesZoomStore() throws {
-        let source = try ViewerBridgeContractSupport.viewerBundleSource()
-
-        #expect(try ViewerBridgeContractSupport.jsNumber(named: "ZOOM_STEP", in: source) == ZoomStore.zoomStep)
-    }
-
-    @Test("viewer-bundle.js の ZOOM_DEFAULT が ZoomStore.defaultZoom と一致する")
-    func zoomDefaultMatchesZoomStore() throws {
-        let source = try ViewerBridgeContractSupport.viewerBundleSource()
-
-        #expect(try ViewerBridgeContractSupport.jsNumber(named: "ZOOM_DEFAULT", in: source) == ZoomStore.defaultZoom)
-    }
 }

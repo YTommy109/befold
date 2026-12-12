@@ -22,6 +22,7 @@ import * as esbuild from 'esbuild';
 import { JSDOM, type DOMWindow } from 'jsdom';
 
 import type * as ViewerMain from '../../viewer-src/main.js';
+import { ZOOM_LIMITS } from './browserGlobals.js';
 
 const RESOURCES_DIR = path.join(__dirname, '..', '..', 'BefoldKit', 'Resources');
 // viewer のモジュールソース。コミット済み成果物ではなくソースからバンドルするため、
@@ -162,6 +163,7 @@ export function loadViewerMain(options: LoadViewerMainOptions = {}): LoadedViewe
   const window = dom.window;
 
   installBrowserStubs(window);
+  window._mmdZoomLimits = ZOOM_LIMITS;
   if (options.initialZoom !== undefined) {
     window._mmdInitialZoom = options.initialZoom;
   }

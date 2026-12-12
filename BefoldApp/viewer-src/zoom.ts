@@ -4,10 +4,12 @@
 import { _MSG_ZOOM_CHANGED, _mmdPostMessage } from './bridge.js';
 import { _mmdDocPath } from './doc-path.js';
 
-var ZOOM_MIN = 0.5;
-var ZOOM_MAX = 2.0;
-var ZOOM_STEP = 0.25;
-var ZOOM_DEFAULT = 1;
+// 全体ズームの範囲と刻みは Swift の ZoomLimits が唯一の情報源で、読み込み前に
+// window._mmdZoomLimits として注入される(ZoomLimits.script)。ここに数値を持たない。
+var ZOOM_MIN = window._mmdZoomLimits!.min;
+var ZOOM_MAX = window._mmdZoomLimits!.max;
+var ZOOM_STEP = window._mmdZoomLimits!.step;
+var ZOOM_DEFAULT = window._mmdZoomLimits!.default;
 var BASE_SCALE = 0.75;
 // ダイアグラム個別ズームの上限。全体ズーム(ZOOM_MAX)より広く取り、細部の確認に使う。
 var DIAGRAM_ZOOM_MAX = 3.0;
