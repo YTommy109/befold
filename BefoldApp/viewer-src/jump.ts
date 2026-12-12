@@ -75,62 +75,111 @@ function isJumpBarOpen(): boolean {
   return isBarOpen('jump');
 }
 
-function _createJumpController(): JumpController {
-  var providers: Record<string, JumpProvider> = {};
-  var activeKind = '';
-  var targets: JumpTarget[] = [];
-  var currentIndex = -1;
+// コントローラの内部状態。クロージャ群で共有していた値をここにまとめ、
+// 状態を読み書きする手続きはモジュール関数として外に出す。
+interface JumpState {
+  providers: Record<string, JumpProvider>;
+  activeKind: string;
+  targets: JumpTarget[];
+  currentIndex: number;
   // いま現在位置の印が付いている要素。付け替えのたびに列全体を走査しないよう、
   // 直前に印を付けた要素だけを覚えておく（差分の変更行は数万件になりうる）。
-  var currentHighlight: HTMLElement[] = [];
+  currentHighlight: HTMLElement[];
   // 段階読み込み中か。真のときは表示済み DOM の分しか数えられないことを件数表示で示す。
-  var truncated = false;
+  truncated: boolean;
   // 描画中（invalidate から着地の refresh まで）。rebuild の抑止用。立てる・下ろすは各 1 箇所。
-  var isRendering = false;
+  isRendering: boolean;
+}
+
+function updateJumpStateCount(state: JumpState): void {
+  updateJumpCount(
+    state.providers[state.activeKind],
+    state.currentIndex,
+    state.targets.length,
+    state.truncated,
+  );
+}
+
+function highlightJumpCurrent(state: JumpState, scroll: boolean): void {
+  state.currentHighlight = moveCurrent(
+    state.currentHighlight,
+    state.targets[state.currentIndex],
+    scroll,
+  );
+}
+
+// 目印の列から、候補と現在位置の印を両方取り除く。
+//
+// **列を捨てる経路はすべてこの関数を通す。** 列が入れ替わるのは open だけでなく
+// refresh（描画・チャンク追記・レベル変更）でも起きるため、片方の経路だけで
+// 外す形にすると古い候補の下線が残る。
+function clearJumpHighlight(state: JumpState): void {
+  state.currentHighlight = moveCurrent(state.currentHighlight, undefined, false);
+  unmarkTargets(state.targets);
+}
+
+function moveJumpTo(state: JumpState, index: number, scroll: boolean): void {
+  state.currentIndex = index;
+  highlightJumpCurrent(state, scroll);
+  updateJumpStateCount(state);
+}
+
+function runJump(state: JumpState, scroll: boolean): void {
+  clearJumpHighlight(state);
+  state.targets = collectJumpTargets(state.providers[state.activeKind]);
+  markTargets(state.targets);
+  state.currentIndex = state.targets.length > 0 ? 0 : -1;
+  highlightJumpCurrent(state, scroll);
+  updateJumpStateCount(state);
+}
+
+function closeJump(state: JumpState): void {
+  releaseBar('jump');
+  setPanelDisplay('none');
+  clearJumpHighlight(state);
+  state.targets = [];
+  state.currentIndex = -1;
+}
+
+function refreshJump(state: JumpState, resetToFirst?: boolean, reveal?: boolean): void {
+  state.isRendering = false;
+  // 閉じている間は列を作らない。作ると候補の印（下線）が付いてしまう。
+  if (!isJumpBarOpen()) {
+    return;
+  }
+  var previousIndex = resetToFirst ? 0 : state.currentIndex;
+  clearJumpHighlight(state);
+  state.targets = collectJumpTargets(state.providers[state.activeKind]);
+  markTargets(state.targets);
+  state.currentIndex = -1;
+  if (state.targets.length > 0) {
+    moveJumpTo(state, keptMatchIndex(previousIndex, state.targets.length), reveal === true);
+  } else {
+    updateJumpStateCount(state);
+  }
+}
+
+function _createJumpController(): JumpController {
+  var state: JumpState = {
+    providers: {},
+    activeKind: '',
+    targets: [],
+    currentIndex: -1,
+    currentHighlight: [],
+    truncated: false,
+    isRendering: false,
+  };
 
   function register(provider: JumpProvider): void {
-    providers[provider.id] = provider;
-  }
-
-  function updateCount(): void {
-    updateJumpCount(providers[activeKind], currentIndex, targets.length, truncated);
-  }
-
-  function highlightCurrent(scroll: boolean): void {
-    currentHighlight = moveCurrent(currentHighlight, targets[currentIndex], scroll);
-  }
-
-  // 目印の列から、候補と現在位置の印を両方取り除く。
-  //
-  // **列を捨てる経路はすべてこの関数を通す。** 列が入れ替わるのは open だけでなく
-  // refresh（描画・チャンク追記・レベル変更）でも起きるため、片方の経路だけで
-  // 外す形にすると古い候補の下線が残る。
-  function clearHighlight(): void {
-    currentHighlight = moveCurrent(currentHighlight, undefined, false);
-    unmarkTargets(targets);
-  }
-
-  function moveTo(index: number, scroll: boolean): void {
-    currentIndex = index;
-    highlightCurrent(scroll);
-    updateCount();
-  }
-
-  function run(scroll: boolean): void {
-    clearHighlight();
-    targets = collectJumpTargets(providers[activeKind]);
-    markTargets(targets);
-    currentIndex = targets.length > 0 ? 0 : -1;
-    highlightCurrent(scroll);
-    updateCount();
+    state.providers[provider.id] = provider;
   }
 
   function open(kind: string): void {
-    activeKind = kind;
+    state.activeKind = kind;
     claimBar('jump');
     setPanelDisplay('flex');
-    updateOptionsVisibility(providers, activeKind);
-    run(true);
+    updateOptionsVisibility(state.providers, state.activeKind);
+    runJump(state, true);
     // claimBar は「find/jump 間の切り替え」しか検知しない。jump 内で種類だけが
     // 変わる場合（見出し→変更箇所）は claimBar が早期リターンするため、
     // モード切替スイッチの選択表示を更新するにはここで明示的に伝える必要がある。
@@ -138,74 +187,56 @@ function _createJumpController(): JumpController {
   }
 
   function close(): void {
-    releaseBar('jump');
-    setPanelDisplay('none');
-    clearHighlight();
-    targets = [];
-    currentIndex = -1;
+    closeJump(state);
   }
 
   function next(): void {
-    if (targets.length === 0) return;
-    moveTo(nextMatchIndex(currentIndex, targets.length), true);
+    if (state.targets.length === 0) return;
+    moveJumpTo(state, nextMatchIndex(state.currentIndex, state.targets.length), true);
   }
 
   function prev(): void {
-    if (targets.length === 0) return;
-    moveTo(prevMatchIndex(currentIndex, targets.length), true);
+    if (state.targets.length === 0) return;
+    moveJumpTo(state, prevMatchIndex(state.currentIndex, state.targets.length), true);
   }
 
   function refresh(resetToFirst?: boolean, reveal?: boolean): void {
-    isRendering = false;
-    // 閉じている間は列を作らない。作ると候補の印（下線）が付いてしまう。
-    if (!isJumpBarOpen()) {
-      return;
-    }
-    var previousIndex = resetToFirst ? 0 : currentIndex;
-    clearHighlight();
-    targets = collectJumpTargets(providers[activeKind]);
-    markTargets(targets);
-    currentIndex = -1;
-    if (targets.length > 0) {
-      moveTo(keptMatchIndex(previousIndex, targets.length), reveal === true);
-    } else {
-      updateCount();
-    }
+    refreshJump(state, resetToFirst, reveal);
   }
 
   function rebuild(): void {
-    if (!isJumpBarOpen() || isRendering) {
+    if (!isJumpBarOpen() || state.isRendering) {
       return;
     }
-    refresh(true);
+    refreshJump(state, true);
   }
 
   function invalidate(): void {
-    isRendering = true;
-    targets = [];
+    state.isRendering = true;
+    state.targets = [];
     // 覚えていた現在位置の要素も捨てる（古い DOM を指したままにしない）。
-    currentHighlight = [];
+    state.currentHighlight = [];
     if (isJumpBarOpen()) {
-      updateCount();
+      updateJumpStateCount(state);
     }
   }
 
   function closeUnlessAvailable(kinds: string[]): void {
-    if (!isJumpBarOpen() || kinds.includes(activeKind)) {
+    if (!isJumpBarOpen() || kinds.includes(state.activeKind)) {
       return;
     }
-    close();
+    closeJump(state);
   }
 
   function setTruncated(value: boolean): void {
-    truncated = value;
+    state.truncated = value;
     if (isJumpBarOpen()) {
-      updateCount();
+      updateJumpStateCount(state);
     }
   }
 
   function activeMode(): string {
-    return isJumpBarOpen() ? activeKind : '';
+    return isJumpBarOpen() ? state.activeKind : '';
   }
 
   return {

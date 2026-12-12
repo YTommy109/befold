@@ -36,6 +36,24 @@ export interface DiffLinePair {
 // unified diff の 1 ハンクのヘッダー。`@@ -12,7 +12,9 @@ ...` の数値部だけを見る。
 var DIFF_HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u;
 
+// ファイルヘッダの 1 行（旧パス・新パス・バイナリ表示）を file へ反映する。
+// ヘッダとして消費したら true。
+function consumeDiffFileHeader(file: DiffFile, line: string): boolean {
+  if (line.indexOf('--- ') === 0) {
+    file.oldPath = diffPath(line.slice(4));
+    return true;
+  }
+  if (line.indexOf('+++ ') === 0) {
+    file.newPath = diffPath(line.slice(4));
+    return true;
+  }
+  if (line.indexOf('Binary files ') === 0 || line.indexOf('GIT binary patch') === 0) {
+    file.isBinary = true;
+    return true;
+  }
+  return false;
+}
+
 // unified diff をファイル → ハンク → 行の構造へ分解する。
 // 行の種別は 'context' / 'add' / 'del' の 3 つで、旧側・新側の行番号を各行に付ける
 // (描画側で 2 本のガターに出すため。片側にしか無い行はもう一方が null)。
@@ -60,19 +78,8 @@ export function parseUnifiedDiff(text: string | null | undefined): DiffFile[] {
     }
     // ヘッダ類はハンクが始まる前にしか現れない。ハンク内で同じ接頭辞を持つ行は
     // 本文（`-- ` で始まる SQL コメントの削除など）なので、ここで消費しない。
-    if (hunk === null) {
-      if (line.indexOf('--- ') === 0) {
-        file.oldPath = diffPath(line.slice(4));
-        continue;
-      }
-      if (line.indexOf('+++ ') === 0) {
-        file.newPath = diffPath(line.slice(4));
-        continue;
-      }
-      if (line.indexOf('Binary files ') === 0 || line.indexOf('GIT binary patch') === 0) {
-        file.isBinary = true;
-        continue;
-      }
+    if (hunk === null && consumeDiffFileHeader(file, line)) {
+      continue;
     }
     var header = line.match(DIFF_HUNK_HEADER);
     if (header) {

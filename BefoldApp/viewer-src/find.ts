@@ -43,94 +43,123 @@ function isFindInputFocused(): boolean {
   return document.hasFocus() && document.activeElement === findInputElement();
 }
 
-function _createFindController(): FindController {
-  var options: FindOptions = { caseSensitive: false, wholeWord: false, useRegex: false };
-  var query = '';
-  var matches: StaticRangeInit[] = [];
-  var currentIndex = -1;
+// コントローラの内部状態。クロージャ群で共有していた値をここにまとめ、
+// 状態を読み書きする手続きはモジュール関数として外に出す。
+interface FindState {
+  options: FindOptions;
+  query: string;
+  matches: StaticRangeInit[];
+  currentIndex: number;
   // 段階読み込み中(まだ全チャンクを読み終えていない)かどうか。setTruncated が更新する。
-  var truncated = false;
+  truncated: boolean;
+}
 
-  // 現在位置の表示（件数）。状態はここに閉じているので、描画は find-host.ts へ渡す。
-  function updateCount(): void {
-    renderFindCount(query, currentIndex, matches.length, truncated);
+// 現在位置の表示（件数）。描画は find-host.ts へ渡す。
+function updateFindCount(state: FindState): void {
+  renderFindCount(state.query, state.currentIndex, state.matches.length, state.truncated);
+}
+
+function highlightFindCurrent(state: FindState): void {
+  var current = state.matches[state.currentIndex];
+  if (current) moveFindHighlight(current);
+}
+
+// 現在位置を移し、ハイライトと件数表示を揃える(next/prev/refresh 共通)。
+function moveFindTo(state: FindState, index: number): void {
+  state.currentIndex = index;
+  highlightFindCurrent(state);
+  updateFindCount(state);
+}
+
+// 入力・トグル変更のたびに呼ばれる: 現在のハイライトをクリアして再検索する。
+// suppressAutoHighlight を true にすると、1件目への自動ハイライト・スクロールを行わない
+// (呼び出し元が位置確定後に自分でハイライトする場合に使う。refreshFind 参照)。
+function runFind(state: FindState, suppressAutoHighlight?: boolean): void {
+  state.query = findInputElement().value;
+  // クエリが空・不正で walk に入らない経路でも、前のハイライトは消す。
+  clearNativeHighlights();
+  state.matches = searchDocument(state.query, state.options);
+  state.currentIndex = state.matches.length > 0 ? 0 : -1;
+  if (state.currentIndex === 0 && !suppressAutoHighlight) {
+    highlightFindCurrent(state);
   }
+  updateFindCount(state);
+}
 
-  function highlightCurrent(): void {
-    var current = matches[currentIndex];
-    if (current) moveFindHighlight(current);
+// render() / _renderSource() の末尾から呼ばれる: バーが開いていれば
+// 同じクエリ・トグルのまま新しい DOM に対して再検索する。
+// resetToFirst が真の場合は1件目に位置をリセットする(モード切替時: レンダリング結果と
+// ソースコードとで DOM 構造に連続性がないため、位置維持に意味がない)。
+// 省略時は可能な限り現在位置を維持する(ライブリロード追従)。
+// runFind には suppressAutoHighlight=true を渡し、1件目への自動スクロールを抑止した上で、
+// 位置確定後にここで1回だけ highlightFindCurrent() を呼ぶ(二重スクロール防止)。
+function refreshFind(state: FindState, resetToFirst?: boolean): void {
+  clearFindCache();
+  var previousIndex = resetToFirst ? 0 : state.currentIndex;
+  runFind(state, true);
+  if (state.matches.length > 0) {
+    moveFindTo(state, keptMatchIndex(previousIndex, state.matches.length));
   }
+}
 
-  // 現在位置を移し、ハイライトと件数表示を揃える(next/prev/refresh 共通)。
-  function moveTo(index: number): void {
-    currentIndex = index;
-    highlightCurrent();
-    updateCount();
-  }
+// 描画で DOM を捨てる前に、古いハイライトと索引を破棄する。
+function invalidateFind(state: FindState): void {
+  clearNativeHighlights();
+  clearFindCache();
+  state.matches = [];
+  // Keep currentIndex so refresh can restore the user's place after rendering.
+}
 
-  // 入力・トグル変更のたびに呼ばれる: 現在のハイライトをクリアして再検索する。
-  // suppressAutoHighlight を true にすると、1件目への自動ハイライト・スクロールを行わない
-  // (呼び出し元が位置確定後に自分でハイライトする場合に使う。refresh 参照)。
+// トグルボタン共通のハンドラ: 状態を反転し、見た目を更新し、Swift へ永続化を依頼して再検索する。
+function toggleFindOption(state: FindState, optionName: keyof FindOptions, buttonId: string): void {
+  var options = state.options;
+  options[optionName] = !options[optionName];
+  document.getElementById(buttonId)!.classList.toggle('active', options[optionName]);
+  _mmdPostMessage(_MSG_FIND_OPTIONS_CHANGED, {
+    caseSensitive: options.caseSensitive,
+    wholeWord: options.wholeWord,
+    useRegex: options.useRegex,
+  });
+  runFind(state);
+}
+
+function _createFindController(): FindController {
+  var state: FindState = {
+    options: { caseSensitive: false, wholeWord: false, useRegex: false },
+    query: '',
+    matches: [],
+    currentIndex: -1,
+    truncated: false,
+  };
+
   function run(suppressAutoHighlight?: boolean): void {
-    query = findInputElement().value;
-    // クエリが空・不正で walk に入らない経路でも、前のハイライトは消す。
-    clearNativeHighlights();
-    matches = searchDocument(query, options);
-    currentIndex = matches.length > 0 ? 0 : -1;
-    if (currentIndex === 0 && !suppressAutoHighlight) {
-      highlightCurrent();
-    }
-    updateCount();
+    runFind(state, suppressAutoHighlight);
   }
 
-  // render() / _renderSource() の末尾から呼ばれる: バーが開いていれば
-  // 同じクエリ・トグルのまま新しい DOM に対して再検索する。
-  // resetToFirst が真の場合は1件目に位置をリセットする(モード切替時: レンダリング結果と
-  // ソースコードとで DOM 構造に連続性がないため、位置維持に意味がない)。
-  // 省略時は可能な限り現在位置を維持する(ライブリロード追従)。
-  // run には suppressAutoHighlight=true を渡し、1件目への自動スクロールを抑止した上で、
-  // 位置確定後にここで1回だけ highlightCurrent() を呼ぶ(二重スクロール防止)。
   function refresh(resetToFirst?: boolean): void {
-    clearFindCache();
-    var previousIndex = resetToFirst ? 0 : currentIndex;
-    run(true);
-    if (matches.length > 0) {
-      moveTo(keptMatchIndex(previousIndex, matches.length));
-    }
+    refreshFind(state, resetToFirst);
   }
 
-  // 描画で DOM を捨てる前に、古いハイライトと索引を破棄する。
   function invalidate(): void {
-    clearNativeHighlights();
-    clearFindCache();
-    matches = [];
-    // Keep currentIndex so refresh can restore the user's place after rendering.
+    invalidateFind(state);
   }
 
   function next(): void {
-    if (matches.length === 0) return;
-    moveTo(nextMatchIndex(currentIndex, matches.length));
+    if (state.matches.length === 0) return;
+    moveFindTo(state, nextMatchIndex(state.currentIndex, state.matches.length));
   }
 
   function prev(): void {
-    if (matches.length === 0) return;
-    moveTo(prevMatchIndex(currentIndex, matches.length));
+    if (state.matches.length === 0) return;
+    moveFindTo(state, prevMatchIndex(state.currentIndex, state.matches.length));
   }
 
-  // トグルボタン共通のハンドラ: 状態を反転し、見た目を更新し、Swift へ永続化を依頼して再検索する。
   function toggleOption(optionName: keyof FindOptions, buttonId: string): void {
-    options[optionName] = !options[optionName];
-    document.getElementById(buttonId)!.classList.toggle('active', options[optionName]);
-    _mmdPostMessage(_MSG_FIND_OPTIONS_CHANGED, {
-      caseSensitive: options.caseSensitive,
-      wholeWord: options.wholeWord,
-      useRegex: options.useRegex,
-    });
-    run();
+    toggleFindOption(state, optionName, buttonId);
   }
 
   function applyHostSettings(): void {
-    applyFindHostSettings(options);
+    applyFindHostSettings(state.options);
   }
 
   function initControls(): void {
@@ -147,30 +176,30 @@ function _createFindController(): FindController {
     claimBar('find');
     document.getElementById('mmd-find-panel')!.style.display = 'flex';
     var input = findInputElement();
-    input.value = query;
+    input.value = state.query;
     input.focus();
     input.select();
     // 段階読み込み中(truncated)でも未読み込み部分は検索対象にせず、
-    // 表示済み DOM のみを検索する(件数表示は updateCount が「表示範囲内」を付与する)。
+    // 表示済み DOM のみを検索する(件数表示は updateFindCount が「表示範囲内」を付与する)。
     run();
   }
 
   function close(): void {
     releaseBar('find');
     document.getElementById('mmd-find-panel')!.style.display = 'none';
-    invalidate();
-    currentIndex = -1;
+    invalidateFind(state);
+    state.currentIndex = -1;
   }
 
   // 段階読み込み状態の変化を件数表示(「表示範囲内」ラベル)へ反映する。
   // バナー自体の表示切替は _mmdSetTruncated が担う。
   function setTruncated(value: boolean): void {
-    truncated = value;
+    state.truncated = value;
     // 検索バーが開いていれば「表示範囲内」ラベルの表示/非表示を即座に反映する。
     // (通常は appendChunk 後の _mmdFindRefreshAfterRender が再検索するが、
     // それより先に評価されるため、ここでも件数表示だけ更新しておく)
     if (isFindBarOpen()) {
-      updateCount();
+      updateFindCount(state);
     }
   }
 

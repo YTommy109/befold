@@ -2,21 +2,25 @@ excluded:
   - .build
   - befold/Resources
 
+# 複雑度・関数長・型本体の上限は本番コードの実測 p99 付近に置く（TASK-952）。
+# warning は CI を落とさず、実際に効くのは error だけ。実測（2026-12-12、SwiftLint 0.65.0、
+# 本番コード）: 複雑度 p99 10・最大 15、関数長 p99 35・最大 72、型本体 p99 175・最大 232。
+# テストは befoldTests/.swiftlint.yml で従来の上限に戻している。
 cyclomatic_complexity:
-  warning: 10
-  error: 20
+  warning: 8
+  error: 10
 
 function_body_length:
-  warning: 50
-  error: 100
+  warning: 40
+  error: 60
 
 file_length:
   warning: 400
   error: 1000
 
 type_body_length:
-  warning: 250
-  error: 350
+  warning: 200
+  error: 250
 
 line_length:
   warning: 120

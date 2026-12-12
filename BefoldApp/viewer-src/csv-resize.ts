@@ -258,6 +258,70 @@ function pixels(value: string): number {
   return Number(value.replace('px', ''));
 }
 
+// 列幅のドラッグを始める。pointerdown 1 回ごとに呼ばれ、離す・取り消すまでの
+// リスナーとオーバーレイを自分で張って自分で外す。
+function startColumnDrag(
+  table: HTMLTableElement,
+  header: HTMLTableCellElement,
+  handle: HTMLElement,
+  index: number,
+  event: PointerEvent,
+): void {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  cancelDrag?.();
+  var startX = event.clientX;
+  var startWidth = header.offsetWidth;
+  var zoom = _mmdZoom.value();
+  // ライブか案内線かは開始時に 1 回だけ決める（ドラッグ中に行数が変わっても切り替えない）。
+  var guided = (table.tBodies[0]?.rows.length ?? 0) > LIVE_RESIZE_MAX_ROWS;
+  var width: number | undefined;
+  // カーソルと選択の抑止は、表へクラスやスタイルを触らず全面オーバーレイで行う。
+  // 継承プロパティ（cursor・user-select）を表で切り替えると、全セルのスタイル再計算が
+  // 走り、幅変更 1 回分（10,000 行で約 0.1 秒）かかる（TASK-669）。
+  var overlay = document.createElement('div');
+  overlay.className = 'csv-resize-overlay';
+  overlay.setAttribute('aria-hidden', 'true');
+  var guide: HTMLElement | undefined;
+  if (guided) {
+    guide = document.createElement('div');
+    guide.className = 'csv-resize-guide';
+    guide.style.left = startX + 'px';
+    overlay.append(guide);
+  }
+  document.body.append(overlay);
+  handle.setPointerCapture(event.pointerId);
+  function move(e: PointerEvent): void {
+    width = Math.max(MIN_WIDTH, startWidth + (e.clientX - startX) / zoom);
+    // 案内線の位置は確定幅と同じ式の逆変換。下限で止まる位置も一致させる。
+    if (guide) guide.style.left = startX + (width - startWidth) * zoom + 'px';
+    else setWidth(table, index, width);
+  }
+  // 確定は pointerup だけ。取り消し・再描画では、古い表へ幅を書かない。
+  function end(commit: boolean): void {
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', onUp);
+    handle.removeEventListener('lostpointercapture', onCancel);
+    handle.removeEventListener('pointercancel', onCancel);
+    overlay.remove();
+    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+    cancelDrag = undefined;
+    // 動かさずに離しただけの操作では、幅も表のレイアウトも変えない。
+    if (commit && guided && width !== undefined) setWidth(table, index, width);
+  }
+  function onUp(): void {
+    end(true);
+  }
+  function onCancel(): void {
+    end(false);
+  }
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', onUp);
+  handle.addEventListener('lostpointercapture', onCancel);
+  handle.addEventListener('pointercancel', onCancel);
+  cancelDrag = onCancel;
+}
+
 function installCsvResize(table: HTMLTableElement): void {
   var headers = table.tHead?.rows[0]?.cells;
   if (!headers) return;
@@ -304,60 +368,7 @@ function installCsvResize(table: HTMLTableElement): void {
       } else setWidth(table, index, header.offsetWidth + (event.key === 'ArrowRight' ? 10 : -10));
     });
     handle.addEventListener('pointerdown', function (event) {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      cancelDrag?.();
-      var startX = event.clientX;
-      var startWidth = header.offsetWidth;
-      var zoom = _mmdZoom.value();
-      // ライブか案内線かは開始時に 1 回だけ決める（ドラッグ中に行数が変わっても切り替えない）。
-      var guided = (table.tBodies[0]?.rows.length ?? 0) > LIVE_RESIZE_MAX_ROWS;
-      var width: number | undefined;
-      // カーソルと選択の抑止は、表へクラスやスタイルを触らず全面オーバーレイで行う。
-      // 継承プロパティ（cursor・user-select）を表で切り替えると、全セルのスタイル再計算が
-      // 走り、幅変更 1 回分（10,000 行で約 0.1 秒）かかる（TASK-669）。
-      var overlay = document.createElement('div');
-      overlay.className = 'csv-resize-overlay';
-      overlay.setAttribute('aria-hidden', 'true');
-      var guide: HTMLElement | undefined;
-      if (guided) {
-        guide = document.createElement('div');
-        guide.className = 'csv-resize-guide';
-        guide.style.left = startX + 'px';
-        overlay.append(guide);
-      }
-      document.body.append(overlay);
-      handle.setPointerCapture(event.pointerId);
-      function move(e: PointerEvent): void {
-        width = Math.max(MIN_WIDTH, startWidth + (e.clientX - startX) / zoom);
-        // 案内線の位置は確定幅と同じ式の逆変換。下限で止まる位置も一致させる。
-        if (guide) guide.style.left = startX + (width - startWidth) * zoom + 'px';
-        else setWidth(table, index, width);
-      }
-      // 確定は pointerup だけ。取り消し・再描画では、古い表へ幅を書かない。
-      function end(commit: boolean): void {
-        handle.removeEventListener('pointermove', move);
-        handle.removeEventListener('pointerup', onUp);
-        handle.removeEventListener('lostpointercapture', onCancel);
-        handle.removeEventListener('pointercancel', onCancel);
-        overlay.remove();
-        if (handle.hasPointerCapture(event.pointerId))
-          handle.releasePointerCapture(event.pointerId);
-        cancelDrag = undefined;
-        // 動かさずに離しただけの操作では、幅も表のレイアウトも変えない。
-        if (commit && guided && width !== undefined) setWidth(table, index, width);
-      }
-      function onUp(): void {
-        end(true);
-      }
-      function onCancel(): void {
-        end(false);
-      }
-      handle.addEventListener('pointermove', move);
-      handle.addEventListener('pointerup', onUp);
-      handle.addEventListener('lostpointercapture', onCancel);
-      handle.addEventListener('pointercancel', onCancel);
-      cancelDrag = onCancel;
+      startColumnDrag(table, header, handle, index, event);
     });
     header.append(handle);
   });

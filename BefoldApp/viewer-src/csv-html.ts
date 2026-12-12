@@ -45,24 +45,23 @@ function tokenizeCsvRows(content: string, delimiter: string): CsvCell[][] {
     // 実行時の振る舞いを変えずに noUncheckedIndexedAccess を通すため。
     var ch = content[i]!;
     if (inQuotes) {
-      if (ch === '"') {
-        // 直後にもう1つ " があれば RFC 4180 のエスケープされたクオート("" → ")。
-        // value には 1 個の " だけを積み、raw には元の "" を丸ごと残す。
-        if (i + 1 < content.length && content[i + 1] === '"') {
-          value += '"';
-          raw += '""';
-          i += 2;
-        } else {
-          // エスケープでない単独の " はクオートフィールドの終端。
-          raw += ch;
-          inQuotes = false;
-          i++;
-        }
-      } else {
+      if (ch !== '"') {
         // クオート内ではデリミタ・改行もすべて通常文字として蓄積する
         // (行またぎのセルを1フィールドとして扱うための核心部分)。
         value += ch;
         raw += ch;
+        i++;
+      } else if (content[i + 1] === '"') {
+        // 直後にもう1つ " があれば RFC 4180 のエスケープされたクオート("" → ")。
+        // value には 1 個の " だけを積み、raw には元の "" を丸ごと残す。
+        // 末尾を越えた添字は undefined になり、一致しない。
+        value += '"';
+        raw += '""';
+        i += 2;
+      } else {
+        // エスケープでない単独の " はクオートフィールドの終端。
+        raw += ch;
+        inQuotes = false;
         i++;
       }
     } else if (ch === '"') {
@@ -76,7 +75,7 @@ function tokenizeCsvRows(content: string, delimiter: string): CsvCell[][] {
       // \r\n を1つの改行として扱うため、直後の \n を先読みして読み飛ばす。
       pushRow();
       i++;
-      if (i < content.length && content[i] === '\n') {
+      if (content[i] === '\n') {
         i++;
       }
     } else if (ch === '\n') {

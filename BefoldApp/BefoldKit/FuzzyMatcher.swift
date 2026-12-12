@@ -111,89 +111,110 @@ public enum FuzzyMatcher {
 
         // 単語境界(キャメルケース)判定は大小を見るため、畳み込み前の text を使う。
         let boundaries = (0 ..< text.count).map { isWordBoundary(text, at: $0) }
-        let queryCount = foldedQuery.count
-        let textCount = text.count
+        let table = alignmentTable(foldedQuery: foldedQuery, foldedText: folded, boundaries: boundaries)
 
+        // 最終 query 行の最良位置(最大値と、それを最初に与える位置)。前置最大の末尾がそれに当たる。
+        let lastRowMaximum = prefixMaxima(of: table.lastRow)
+        guard let score = lastRowMaximum.values.last ?? nil else { return nil }
+        let end = lastRowMaximum.arguments.last ?? -1
+        return Alignment(score: score, indices: backtrack(parent: table.parent, from: end))
+    }
+
+    /// `previous[0...j]` の最大値と、その値を最初に与える位置(argmax)。どちらも j ごとの配列。
+    private struct PrefixMaxima {
+        let values: [Int?]
+        let arguments: [Int]
+    }
+
+    /// query × text の DP を埋め、最終 query 行のスコアと、全行のバックポインタを返す。
+    ///
+    /// `lastRow[j]` = query 全体を text[j] で終える形に対応付けた最良スコア(不可なら nil)。
+    /// `parent[q][j]` = query[q] を text[j] に一致させたときの、直前の query 文字の一致位置。
+    /// 先頭 query 文字なら -1。バックトラックで採用アライメントを復元するために保持する。
+    private static func alignmentTable(
+        foldedQuery: [Character], foldedText: [Character], boundaries: [Bool]
+    ) -> (lastRow: [Int?], parent: [[Int]]) {
+        let textCount = foldedText.count
         // previous[j] = query の 1 つ前までを text[j] で終える形に対応付けた最良スコア。
         var previous = [Int?](repeating: nil, count: textCount)
         var current = [Int?](repeating: nil, count: textCount)
-        // parent[q][j] = query[q] を text[j] に一致させたときの、直前の query 文字の一致位置。
-        // 先頭 query 文字なら -1。バックトラックで採用アライメントを復元するために保持する。
-        var parent = [[Int]](repeating: [Int](repeating: -1, count: textCount), count: queryCount)
+        var parent = [[Int]](repeating: [Int](repeating: -1, count: textCount), count: foldedQuery.count)
 
-        for queryIndex in 0 ..< queryCount {
+        for queryIndex in foldedQuery.indices {
             let queryCharacter = foldedQuery[queryIndex]
-            // prefixMaximum[j] = previous[0...j] の最大値と、その値を与える位置(argmax)。
-            // 非連続の対応付けを O(1) で引きつつ、どの位置から来たかを復元する。
-            var prefixMaximumValue = [Int?](repeating: nil, count: textCount)
-            var prefixMaximumArgument = [Int](repeating: -1, count: textCount)
-            if queryIndex > 0 {
-                var running: Int?
-                var runningArgument = -1
-                for index in 0 ..< textCount {
-                    if let candidate = previous[index], running == nil || candidate > running! {
-                        running = candidate
-                        runningArgument = index
-                    }
-                    prefixMaximumValue[index] = running
-                    prefixMaximumArgument[index] = runningArgument
-                }
-            }
-
+            // 非連続の対応付けを O(1) で引くための前置最大。先頭 query 文字では直前が無いので不要。
+            let prefixMaximum = queryIndex > 0 ? prefixMaxima(of: previous) : nil
             for textIndex in 0 ..< textCount {
-                guard folded[textIndex] == queryCharacter else {
+                guard foldedText[textIndex] == queryCharacter else {
                     current[textIndex] = nil
                     continue
                 }
                 let characterScore = matchBase + (boundaries[textIndex] ? boundaryBonus : 0)
-
-                guard queryIndex > 0 else {
+                guard let prefixMaximum else {
                     current[textIndex] = characterScore
-                    parent[queryIndex][textIndex] = -1
                     continue
                 }
-                var best: Int?
-                var bestParent = -1
-                // 間を空けて続ける場合。直前の一致は textIndex - 2 以前で終わっている。
-                if textIndex >= 2, let gapped = prefixMaximumValue[textIndex - 2] {
-                    best = gapped + characterScore
-                    bestParent = prefixMaximumArgument[textIndex - 2]
-                }
-                // 直前の文字に続けて一致する場合。
-                if textIndex >= 1, let consecutive = previous[textIndex - 1] {
-                    let candidate = consecutive + characterScore + consecutiveBonus
-                    if best == nil || candidate > best! {
-                        best = candidate
-                        bestParent = textIndex - 1
-                    }
-                }
-                current[textIndex] = best
-                parent[queryIndex][textIndex] = bestParent
+                let step = bestStep(
+                    to: textIndex, characterScore: characterScore, previous: previous, prefixMaximum: prefixMaximum
+                )
+                current[textIndex] = step?.score
+                parent[queryIndex][textIndex] = step?.parent ?? -1
             }
             swap(&previous, &current)
         }
+        return (previous, parent)
+    }
 
-        // 最終 query 行の最良位置を求め、そこから parent を辿ってアライメントを復元する。
-        var bestScore: Int?
-        var bestEnd = -1
-        for index in 0 ..< textCount {
-            if let candidate = previous[index], bestScore == nil || candidate > bestScore! {
-                bestScore = candidate
-                bestEnd = index
+    /// `values` の前置最大と argmax。同値なら先に現れた位置を採る。
+    private static func prefixMaxima(of values: [Int?]) -> PrefixMaxima {
+        var maxima = [Int?](repeating: nil, count: values.count)
+        var arguments = [Int](repeating: -1, count: values.count)
+        var running: Int?
+        var runningArgument = -1
+        for index in values.indices {
+            if let candidate = values[index], running == nil || candidate > running! {
+                running = candidate
+                runningArgument = index
+            }
+            maxima[index] = running
+            arguments[index] = runningArgument
+        }
+        return PrefixMaxima(values: maxima, arguments: arguments)
+    }
+
+    /// query 文字を text[textIndex] に一致させるときの、直前の一致からの最良の繋ぎ方。
+    /// 間を空ける場合と直前の文字に続ける場合を比べ、同点なら間を空ける方を採る。繋げなければ nil。
+    private static func bestStep(
+        to textIndex: Int, characterScore: Int, previous: [Int?], prefixMaximum: PrefixMaxima
+    ) -> (score: Int, parent: Int)? {
+        var best: (score: Int, parent: Int)?
+        // 間を空けて続ける場合。直前の一致は textIndex - 2 以前で終わっている。
+        if textIndex >= 2, let gapped = prefixMaximum.values[textIndex - 2] {
+            best = (gapped + characterScore, prefixMaximum.arguments[textIndex - 2])
+        }
+        // 直前の文字に続けて一致する場合。
+        if textIndex >= 1, let consecutive = previous[textIndex - 1] {
+            let candidate = consecutive + characterScore + consecutiveBonus
+            if best == nil || candidate > best!.score {
+                best = (candidate, textIndex - 1)
             }
         }
-        guard let score = bestScore else { return nil }
+        return best
+    }
 
+    /// 最終 query 文字の一致位置 `end` から parent を辿り、採用アライメントの一致位置を昇順で返す。
+    private static func backtrack(parent: [[Int]], from end: Int) -> [Int] {
         var indices: [Int] = []
-        var queryIndex = queryCount - 1
-        var textIndex = bestEnd
+        indices.reserveCapacity(parent.count)
+        var queryIndex = parent.count - 1
+        var textIndex = end
         while queryIndex >= 0, textIndex >= 0 {
             indices.append(textIndex)
             textIndex = parent[queryIndex][textIndex]
             queryIndex -= 1
         }
         indices.reverse()
-        return Alignment(score: score, indices: indices)
+        return indices
     }
 
     /// `query` が `text` の部分列か。両者は `caseFolded` 済みで渡されるため、

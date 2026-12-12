@@ -83,42 +83,47 @@ export function recordEvent(c: Context<AppEnv>, attributes: EventAttributes): vo
   c.executionCtx.waitUntil(insertEvent(c, attributes))
 }
 
+/** リクエストと属性から、記録する 1 行を組み立てて検証する。 */
+async function buildEvent(c: Context<AppEnv>, attributes: EventAttributes) {
+  const ts = Date.now()
+  const host = new URL(c.req.url).host
+  const ua = c.req.header('User-Agent') ?? ''
+  const ip = c.req.header('CF-Connecting-IP') ?? ''
+
+  return eventSchema.parse({
+    timestamp: ts,
+    kind: attributes.kind,
+    version: attributes.version ?? null,
+    channel: attributes.channel ?? null,
+    country: c.req.header('CF-IPCountry') ?? null,
+    os: summarizeOS(ua),
+    uaSummary: summarizeUA(ua),
+    visitorToken: await visitorTokenHash(ip, ua, ts),
+    referrer: resolveReferrer(
+      c.req.query('ref') ?? null,
+      c.req.header('Referer') ?? null,
+      selfHostsFor(host),
+    ),
+    // request.cf は Cloudflare の実行環境でのみ付与される。ローカル/テストでは
+    // undefined になり得るため、欠落時は記録処理自体を止めず null にする。
+    asOrg: c.req.raw.cf?.asOrganization ?? null,
+    source: attributes.source ?? null,
+    page: attributes.page ?? null,
+    // 言語は kind を問わずリクエストから導出する。Accept-Language を送らない
+    // クライアント（Sparkle など）では null になる。
+    browserLang: summarizeLang(c.req.header('Accept-Language') ?? null),
+    displayLang: attributes.displayLang ?? null,
+    host: classifyHost(host),
+    fallback: attributes.fallback ?? null,
+    // 稼働中のアプリバージョンも kind を問わず UA から導出する。Sparkle 以外の
+    // クライアントや詐称された UA では null になり、記録処理は止めない。
+    appVersion: summarizeAppVersion(ua),
+  })
+}
+
 async function insertEvent(c: Context<AppEnv>, attributes: EventAttributes): Promise<void> {
   try {
-    const ts = Date.now()
-    const host = new URL(c.req.url).host
-    const ua = c.req.header('User-Agent') ?? ''
-    const ip = c.req.header('CF-Connecting-IP') ?? ''
-
-    const event = eventSchema.parse({
-      timestamp: ts,
-      kind: attributes.kind,
-      version: attributes.version ?? null,
-      channel: attributes.channel ?? null,
-      country: c.req.header('CF-IPCountry') ?? null,
-      os: summarizeOS(ua),
-      uaSummary: summarizeUA(ua),
-      visitorToken: await visitorTokenHash(ip, ua, ts),
-      referrer: resolveReferrer(
-        c.req.query('ref') ?? null,
-        c.req.header('Referer') ?? null,
-        selfHostsFor(host),
-      ),
-      // request.cf は Cloudflare の実行環境でのみ付与される。ローカル/テストでは
-      // undefined になり得るため、欠落時は記録処理自体を止めず null にする。
-      asOrg: c.req.raw.cf?.asOrganization ?? null,
-      source: attributes.source ?? null,
-      page: attributes.page ?? null,
-      // 言語は kind を問わずリクエストから導出する。Accept-Language を送らない
-      // クライアント（Sparkle など）では null になる。
-      browserLang: summarizeLang(c.req.header('Accept-Language') ?? null),
-      displayLang: attributes.displayLang ?? null,
-      host: classifyHost(host),
-      fallback: attributes.fallback ?? null,
-      // 稼働中のアプリバージョンも kind を問わず UA から導出する。Sparkle 以外の
-      // クライアントや詐称された UA では null になり、記録処理は止めない。
-      appVersion: summarizeAppVersion(ua),
-    })
+    const event = await buildEvent(c, attributes)
 
     await c.env.DB.prepare(INSERT_SQL)
       .bind(

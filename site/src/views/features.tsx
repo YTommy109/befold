@@ -251,6 +251,79 @@ const InstallSteps: FC<{ lang: PageLang }> = ({ lang }) =>
     </ol>
   )
 
+const PageIntro: FC<{ lang: PageLang }> = ({ lang }) => (
+  <section class="page-intro">
+    {lang === 'ja' ? (
+      <>
+        <h2>機能と対応ファイルタイプ</h2>
+        <p>
+          {
+            'befold は Mermaid・Markdown・SVG・HTML・CSV/TSV・画像・PDF・ソースコードをプレビューする macOS 専用のビューアです。このページでは全機能を操作と挙動まで具体的に説明し、対応する拡張子の一覧、キーボードショートカット、よくある質問、インストール手順をまとめています。'
+          }
+        </p>
+      </>
+    ) : (
+      <>
+        <h2>Features &amp; Supported File Types</h2>
+        <p>
+          befold is a macOS-only viewer for Mermaid, Markdown, SVG, HTML, CSV/TSV, images, PDF and
+          source code. This page describes every feature down to the keys and behavior, with the
+          full table of supported extensions, the keyboard shortcuts, answers to common questions
+          and how to install.
+        </p>
+      </>
+    )}
+  </section>
+)
+
+const FileTypesSection: FC<{ lang: PageLang }> = ({ lang }) => (
+  <section class="file-types">
+    <h3>
+      <T lang={lang} ja="対応ファイルタイプ" en="Supported File Types" />
+    </h3>
+    <div class="table-scroll">
+      <table class="file-type-table">
+        <thead>
+          <tr>
+            <th>
+              <T lang={lang} ja="種別" en="Type" />
+            </th>
+            <th>
+              <T lang={lang} ja="拡張子" en="Extensions" />
+            </th>
+            <th>
+              <T lang={lang} ja="表示" en="View" />
+            </th>
+            <th>
+              <T lang={lang} ja="上限" en="Max size" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {FILE_TYPE_GROUPS.map((group) => (
+            <tr>
+              <th scope="row">{group.label}</th>
+              <td class="extensions">
+                {group.extensions.map((extension) => `.${extension}`).join(' ')}
+                <p>{t(lang, group.note)}</p>
+              </td>
+              <td>{t(lang, RENDER_MODE_LABEL[group.renderMode])}</td>
+              <td>{group.maxSizeMB}MB</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p>
+      <T
+        lang={lang}
+        ja="この表にない拡張子のファイルは、プレーンテキストとして開きます。文字コードは UTF-8/16/32・Shift_JIS・EUC-JP を自動判別します。"
+        en="Any other extension opens as plain text. Character encodings UTF-8/16/32, Shift_JIS and EUC-JP are detected automatically."
+      />
+    </p>
+  </section>
+)
+
 /**
  * 機能と対応ファイルタイプの詳細ページ。
  *
@@ -271,76 +344,11 @@ export const Features: FC<{ origin: string; entry: SitePage }> = ({ origin, entr
       jsonLd={faqStructuredData(lang)}
     >
       <main>
-        <section class="page-intro">
-          {lang === 'ja' ? (
-            <>
-              <h2>機能と対応ファイルタイプ</h2>
-              <p>
-                {
-                  'befold は Mermaid・Markdown・SVG・HTML・CSV/TSV・画像・PDF・ソースコードをプレビューする macOS 専用のビューアです。このページでは全機能を操作と挙動まで具体的に説明し、対応する拡張子の一覧、キーボードショートカット、よくある質問、インストール手順をまとめています。'
-                }
-              </p>
-            </>
-          ) : (
-            <>
-              <h2>Features &amp; Supported File Types</h2>
-              <p>
-                befold is a macOS-only viewer for Mermaid, Markdown, SVG, HTML, CSV/TSV, images, PDF
-                and source code. This page describes every feature down to the keys and behavior,
-                with the full table of supported extensions, the keyboard shortcuts, answers to
-                common questions and how to install.
-              </p>
-            </>
-          )}
-        </section>
+        <PageIntro lang={lang} />
 
         <FeatureSectionList lang={lang} />
 
-        <section class="file-types">
-          <h3>
-            <T lang={lang} ja="対応ファイルタイプ" en="Supported File Types" />
-          </h3>
-          <div class="table-scroll">
-            <table class="file-type-table">
-              <thead>
-                <tr>
-                  <th>
-                    <T lang={lang} ja="種別" en="Type" />
-                  </th>
-                  <th>
-                    <T lang={lang} ja="拡張子" en="Extensions" />
-                  </th>
-                  <th>
-                    <T lang={lang} ja="表示" en="View" />
-                  </th>
-                  <th>
-                    <T lang={lang} ja="上限" en="Max size" />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {FILE_TYPE_GROUPS.map((group) => (
-                  <tr>
-                    <th scope="row">{group.label}</th>
-                    <td class="extensions">
-                      {group.extensions.map((extension) => `.${extension}`).join(' ')}
-                      <p>{t(lang, group.note)}</p>
-                    </td>
-                    <td>{t(lang, RENDER_MODE_LABEL[group.renderMode])}</td>
-                    <td>{group.maxSizeMB}MB</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>
-            <T
-              lang={lang}
-              ja="この表にない拡張子のファイルは、プレーンテキストとして開きます。文字コードは UTF-8/16/32・Shift_JIS・EUC-JP を自動判別します。"
-              en="Any other extension opens as plain text. Character encodings UTF-8/16/32, Shift_JIS and EUC-JP are detected automatically."
-            />
-          </p>
-        </section>
+        <FileTypesSection lang={lang} />
 
         <section class="shortcuts">
           <h3>

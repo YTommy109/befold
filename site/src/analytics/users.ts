@@ -215,7 +215,14 @@ export async function updateAdoption(
     perTag.set(row.version, entry)
   }
 
-  const adoption = [...perTag.entries()]
+  return { conversion, adoption: adoptionCurves(perTag) }
+}
+
+/** タグごとの「観測日 → アクセス元数」を、初観測日からの累積曲線へ畳む。新しいタグが先。 */
+function adoptionCurves(
+  perTag: Map<string, { channel: RunningVersionKey; byDay: Map<string, number> }>,
+): AdoptionCurve[] {
+  return [...perTag.entries()]
     .map(([version, { channel, byDay }]) => {
       const days = [...byDay.keys()].toSorted()
       const firstSeenDay = days[0] ?? ''
@@ -236,6 +243,4 @@ export async function updateAdoption(
       }
     })
     .toSorted((left, right) => right.firstSeenDay.localeCompare(left.firstSeenDay))
-
-  return { conversion, adoption }
 }
