@@ -120,6 +120,20 @@ export async function verifyAccessJwt(
   options: { teamDomain: string; aud: string; now?: number },
 ): Promise<AccessClaims | undefined> {
   const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000)
+  const payloadSegment = await signedPayloadSegment(token, options)
+  if (payloadSegment === undefined) return undefined
+
+  return acceptedClaims(payloadSegment, options, nowSeconds)
+}
+
+/**
+ * ヘッダ（`alg` / `kid`）と RS256 署名を検証し、通ればペイロードの区画を返す。
+ * 通らなければ undefined。クレームはまだ見ていないので、返り値をそのまま信用しない。
+ */
+async function signedPayloadSegment(
+  token: string,
+  options: { teamDomain: string; now?: number },
+): Promise<string | undefined> {
   const [headerSegment, payloadSegment, signatureSegment] = token.split('.')
   if (
     headerSegment === undefined ||
@@ -140,6 +154,15 @@ export async function verifyAccessJwt(
   const valid = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, signature, signed)
   if (!valid) return undefined
 
+  return payloadSegment
+}
+
+/** 署名を検証済みのペイロードについて `aud`・`iss`・`exp` / `nbf` を見る。 */
+function acceptedClaims(
+  payloadSegment: string,
+  options: { teamDomain: string; aud: string },
+  nowSeconds: number,
+): AccessClaims | undefined {
   const payload = decodeJsonSegment(payloadSegment) as Partial<AccessClaims> | undefined
   if (payload === undefined || typeof payload.exp !== 'number') return undefined
 

@@ -233,7 +233,10 @@ targets:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - befoldTests
+      - path: befoldTests
+        # テストの lint 上限を戻す入れ子の設定（TASK-952）。バンドルのリソースにしない。
+        excludes:
+          - .swiftlint.yml
     dependencies:
       - target: befold
       - target: BefoldKit
@@ -255,7 +258,10 @@ targets:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - befoldCLITests
+      - path: befoldCLITests
+        # テストの lint 上限を戻す入れ子の設定（TASK-952）。バンドルのリソースにしない。
+        excludes:
+          - .swiftlint.yml
     dependencies:
       - target: BefoldCLI
       - target: BefoldKit

@@ -1,0 +1,14 @@
+# テストの上限は従来の値のまま据え置く（TASK-952）。本番コードは親の
+# BefoldApp/.swiftlint.yml で実測 p99 付近まで下げたが、テストは 1 つの型に
+# ケースを並べる書き方なので、同じ値を当てると分割しようのない箇所が大半になる。
+cyclomatic_complexity:
+  warning: 10
+  error: 20
+
+function_body_length:
+  warning: 50
+  error: 100
+
+type_body_length:
+  warning: 250
+  error: 350

@@ -65,14 +65,13 @@
     // max-lines: 400（SwiftLint file_length に揃える）。テストは 1000
     // （各面の override。describe 単位で読むため、本体の 2.5 倍まで許す）。
     "eslint/max-lines": ["error", 400],
-    // max-lines-per-function: 150。50 だと本体だけで 35 件になり除外が本体になる。
-    // 150 超は 3 関数（site landing.tsx 249 / BefoldApp find.ts 389・jump.ts 248）。
-    // テストは describe が群全体を包むので各面の override で off。
-    "eslint/max-lines-per-function": ["error", 150],
-    // complexity: 既定の 20。超過は BefoldApp render.ts appendChunk の 1 件（30）。
-    "eslint/complexity": ["error", 20],
-    // max-depth: 既定の 4。超過は BefoldApp render.ts の 1 箇所（5）。
-    "eslint/max-depth": ["error", 4],
+    // max-lines-per-function / complexity / max-depth は本番コードの実測 p99 付近に置く
+    // （TASK-952）。実測（2026-12-12、本番コード）: 関数行数 p99 は viewer 93・site 116、
+    // 最大 148。complexity p99 は viewer 16・site 19、最大 20。max-depth の最大 4。
+    // テストは各面の override で従来の値（関数長 off・complexity 20・max-depth 4）に戻す。
+    "eslint/max-lines-per-function": ["error", 100],
+    "eslint/complexity": ["error", 15],
+    "eslint/max-depth": ["error", 3],
     // import/max-dependencies は採らない。実測 site routes/public.tsx 15 /
     // BefoldApp render.ts 16・init.ts 12 の 3 件で、いずれも各モジュールを束ねる
     // 結線側。依存本数は行数と complexity の分割の副産物で、独立した上限に

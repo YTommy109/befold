@@ -139,6 +139,81 @@ function ownsEnterKey(active: Element | null): boolean {
   return ENTER_OWNING_TAGS.includes(tagName);
 }
 
+// ジャンプバーの前後移動（Enter / Shift+Enter）。処理したら true。
+function handleJumpNavigationKey(e: KeyboardEvent): boolean {
+  var jumpDirection = resolveJumpNavigationKey(e, currentBar());
+  // フォーカス判定をここに置くのは、下のスクロール側の素通し判定と同じ理由
+  // （DOM を読む部分はハンドラに集め、キーの規則だけを純粋関数に残す）。
+  if (!jumpDirection || ownsEnterKey(document.activeElement)) {
+    return false;
+  }
+  e.preventDefault();
+  if (jumpDirection === 'next') {
+    _mmdJumpNextIfOpen();
+  } else {
+    _mmdJumpPrevIfOpen();
+  }
+  return true;
+}
+
+// ⌘ 押下中のキー。ズームだけを扱い、それ以外の ⌘ 付きキーはスクロールへ回さない。
+function handleZoomKey(e: KeyboardEvent): void {
+  if (e.key === '-') {
+    e.preventDefault();
+    _mmdZoomOut();
+  } else if (e.key === '=' || e.key === '+') {
+    e.preventDefault();
+    _mmdZoomIn();
+  }
+}
+
+function scrollStepFor(action: ScrollAction, scrollEl: Element): number {
+  if (action.amount === 'page') {
+    return pageScrollStep(scrollEl.clientHeight);
+  }
+  if (action.amount === 'half') {
+    return halfPageScrollStep(scrollEl.clientHeight);
+  }
+  return lineScrollStep(getComputedStyle(scrollEl).lineHeight, DEFAULT_LINE_SCROLL_STEP);
+}
+
+function handleScrollKey(e: KeyboardEvent): void {
+  var action = resolveScrollKey(e.key, e.shiftKey);
+  if (!action) {
+    return;
+  }
+  if (e.key === ' ' && !isHostFeatureEnabled(window._mmdHostFeatures, 'spaceScroll')) {
+    return;
+  }
+  // 検索入力欄など編集可能要素にフォーカスがある間は、Space/矢印/vim jk を
+  // 文字入力・カーソル移動としてそのまま素通りさせる(ビューアのスクロールに奪わない)。
+  // isContentEditable は HTMLElement にしかないため、instanceof で絞り込む。
+  // activeElement が null／HTMLElement 以外のときに素通りする点は元と同じ
+  // （SVG 要素などは tagName も isContentEditable も一致しなかった）。
+  var active = document.activeElement;
+  if (
+    active instanceof HTMLElement &&
+    (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+  ) {
+    return;
+  }
+  var scrollEl = _mmdScrollTarget();
+  if (!scrollEl) {
+    return;
+  }
+  e.preventDefault();
+  var step = scrollStepFor(action, scrollEl);
+  // 'auto'(既定)は瞬間移動で、1 回のキー操作で表示位置が飛び、読んでいた行を
+  // 見失う(TASK-486)。実測では 'auto' が最初のフレームで目標へ到達するのに対し、
+  // 'smooth' は 600px を約 16 フレームかけて踏む。キーリピート相当(30ms 間隔で
+  // 10 連打)でも到達位置は 400px に対し 385px で、取りこぼしはしない。
+  //
+  // ここだけを 'smooth' にして CSS の scroll-behavior は使わない。CSS で指定すると
+  // scrollTop への代入まで animate してしまい、ファイル切替・再描画時の位置復元
+  // (viewer-src/scroll.ts の _mmdRestoreScrollPosition)が滑って着地しなくなる。
+  scrollEl.scrollBy({ top: action.down ? step : -step, behavior: 'smooth' });
+}
+
 function _mmdInitKeyboard(): void {
   document.addEventListener('keydown', function (e) {
     if (resolveBarCloseKey(e.key, currentBar(), e.isComposing, e.keyCode)) {
@@ -146,70 +221,15 @@ function _mmdInitKeyboard(): void {
       closeCurrentBar();
       return;
     }
-    var jumpDirection = resolveJumpNavigationKey(e, currentBar());
-    // フォーカス判定をここに置くのは、下のスクロール側の素通し判定と同じ理由
-    // （DOM を読む部分はハンドラに集め、キーの規則だけを純粋関数に残す）。
-    if (jumpDirection && !ownsEnterKey(document.activeElement)) {
-      e.preventDefault();
-      if (jumpDirection === 'next') {
-        _mmdJumpNextIfOpen();
-      } else {
-        _mmdJumpPrevIfOpen();
-      }
+    if (handleJumpNavigationKey(e)) {
       return;
     }
     document.body.classList.toggle('cmd-held', e.metaKey);
     if (e.metaKey) {
-      if (e.key === '-') {
-        e.preventDefault();
-        _mmdZoomOut();
-      } else if (e.key === '=' || e.key === '+') {
-        e.preventDefault();
-        _mmdZoomIn();
-      }
+      handleZoomKey(e);
       return;
     }
-    var action = resolveScrollKey(e.key, e.shiftKey);
-    if (!action) {
-      return;
-    }
-    if (e.key === ' ' && !isHostFeatureEnabled(window._mmdHostFeatures, 'spaceScroll')) {
-      return;
-    }
-    // 検索入力欄など編集可能要素にフォーカスがある間は、Space/矢印/vim jk を
-    // 文字入力・カーソル移動としてそのまま素通りさせる(ビューアのスクロールに奪わない)。
-    // isContentEditable は HTMLElement にしかないため、instanceof で絞り込む。
-    // activeElement が null／HTMLElement 以外のときに素通りする点は元と同じ
-    // （SVG 要素などは tagName も isContentEditable も一致しなかった）。
-    var active = document.activeElement;
-    if (
-      active instanceof HTMLElement &&
-      (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
-    ) {
-      return;
-    }
-    var scrollEl = _mmdScrollTarget();
-    if (!scrollEl) {
-      return;
-    }
-    e.preventDefault();
-    var step: number;
-    if (action.amount === 'page') {
-      step = pageScrollStep(scrollEl.clientHeight);
-    } else if (action.amount === 'half') {
-      step = halfPageScrollStep(scrollEl.clientHeight);
-    } else {
-      step = lineScrollStep(getComputedStyle(scrollEl).lineHeight, DEFAULT_LINE_SCROLL_STEP);
-    }
-    // 'auto'(既定)は瞬間移動で、1 回のキー操作で表示位置が飛び、読んでいた行を
-    // 見失う(TASK-486)。実測では 'auto' が最初のフレームで目標へ到達するのに対し、
-    // 'smooth' は 600px を約 16 フレームかけて踏む。キーリピート相当(30ms 間隔で
-    // 10 連打)でも到達位置は 400px に対し 385px で、取りこぼしはしない。
-    //
-    // ここだけを 'smooth' にして CSS の scroll-behavior は使わない。CSS で指定すると
-    // scrollTop への代入まで animate してしまい、ファイル切替・再描画時の位置復元
-    // (viewer-src/scroll.ts の _mmdRestoreScrollPosition)が滑って着地しなくなる。
-    scrollEl.scrollBy({ top: action.down ? step : -step, behavior: 'smooth' });
+    handleScrollKey(e);
   });
 
   document.addEventListener('keyup', function (e) {

@@ -118,6 +118,45 @@ function csvLooksLikeRowNumbers(samples: string[]): boolean {
   return seen.size === samples.length && samples.length > 0;
 }
 
+// 第 2 段の判定材料を 1 回の走査で集める。先頭ゼロのセルがあれば null
+// (その時点で判定が確定するので、残りは見ない)。
+interface CsvNumericColumnStats {
+  hasLarge: boolean;
+  allSameWidth: boolean;
+  firstWidth: number;
+  allYears: boolean;
+}
+
+function csvNumericColumnStats(samples: string[]): CsvNumericColumnStats | null {
+  var stats: CsvNumericColumnStats = {
+    hasLarge: false,
+    allSameWidth: true,
+    firstWidth: csvIntegerDigits(samples[0]!),
+    allYears: true,
+  };
+  for (var j = 0; j < samples.length; j++) {
+    var s = samples[j]!;
+    if (CSV_LEADING_ZERO_RE.test(s)) {
+      return null;
+    }
+    var width = csvIntegerDigits(s);
+    if (width !== stats.firstWidth) {
+      stats.allSameWidth = false;
+    }
+    if (Math.abs(Number(s)) >= CSV_GROUPING_MIN_VALUE) {
+      stats.hasLarge = true;
+    }
+    if (stats.allYears) {
+      var n = Number(s);
+      var isYear = !s.includes('.') && width === 4 && n >= CSV_YEAR_MIN && n <= CSV_YEAR_MAX;
+      if (!isYear) {
+        stats.allYears = false;
+      }
+    }
+  }
+  return stats;
+}
+
 // 1 列分の判定。samples は非空セルのみ(トリム済み)を渡す。
 function classifyCsvColumn(header: string, samples: string[]): CsvColumnDecision {
   if (samples.length === 0) {
@@ -132,40 +171,24 @@ function classifyCsvColumn(header: string, samples: string[]): CsvColumnDecision
   // (ID や年でも右寄せは誤読を生まない)。
   var numericOnly: CsvColumnDecision = { format: 'numeric', reason: 'no-large-value' };
 
-  var hasLarge = false;
-  var allSameWidth = true;
-  var firstWidth = csvIntegerDigits(samples[0]!);
-  var allYears = true;
-  for (var j = 0; j < samples.length; j++) {
-    var s = samples[j]!;
-    if (CSV_LEADING_ZERO_RE.test(s)) {
-      return { format: 'numeric', reason: 'leading-zero' };
-    }
-    var width = csvIntegerDigits(s);
-    if (width !== firstWidth) {
-      allSameWidth = false;
-    }
-    if (Math.abs(Number(s)) >= CSV_GROUPING_MIN_VALUE) {
-      hasLarge = true;
-    }
-    if (allYears) {
-      var n = Number(s);
-      var isYear = !s.includes('.') && width === 4 && n >= CSV_YEAR_MIN && n <= CSV_YEAR_MAX;
-      if (!isYear) {
-        allYears = false;
-      }
-    }
+  var stats = csvNumericColumnStats(samples);
+  if (stats === null) {
+    return { format: 'numeric', reason: 'leading-zero' };
   }
-  if (!hasLarge) {
+  if (!stats.hasLarge) {
     return numericOnly;
   }
-  if (allYears) {
+  if (stats.allYears) {
     return { format: 'numeric', reason: 'year-range' };
   }
   if (csvLooksLikeRowNumbers(samples)) {
     return { format: 'numeric', reason: 'row-number' };
   }
-  if (allSameWidth && firstWidth >= 4 && samples.length >= CSV_FIXED_WIDTH_MIN_SAMPLES) {
+  if (
+    stats.allSameWidth &&
+    stats.firstWidth >= 4 &&
+    samples.length >= CSV_FIXED_WIDTH_MIN_SAMPLES
+  ) {
     return { format: 'numeric', reason: 'fixed-width' };
   }
   if (csvHeaderLooksLikeCode(header)) {

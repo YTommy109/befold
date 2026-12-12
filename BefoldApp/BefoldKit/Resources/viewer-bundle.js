@@ -14921,67 +14921,82 @@
   function isFindInputFocused() {
     return document.hasFocus() && document.activeElement === findInputElement();
   }
+  function updateFindCount(state) {
+    renderFindCount(state.query, state.currentIndex, state.matches.length, state.truncated);
+  }
+  function highlightFindCurrent(state) {
+    var current = state.matches[state.currentIndex];
+    if (current) moveFindHighlight(current);
+  }
+  function moveFindTo(state, index) {
+    state.currentIndex = index;
+    highlightFindCurrent(state);
+    updateFindCount(state);
+  }
+  function runFind(state, suppressAutoHighlight) {
+    state.query = findInputElement().value;
+    clearNativeHighlights();
+    state.matches = searchDocument(state.query, state.options);
+    state.currentIndex = state.matches.length > 0 ? 0 : -1;
+    if (state.currentIndex === 0 && !suppressAutoHighlight) {
+      highlightFindCurrent(state);
+    }
+    updateFindCount(state);
+  }
+  function refreshFind(state, resetToFirst) {
+    clearFindCache();
+    var previousIndex = resetToFirst ? 0 : state.currentIndex;
+    runFind(state, true);
+    if (state.matches.length > 0) {
+      moveFindTo(state, keptMatchIndex(previousIndex, state.matches.length));
+    }
+  }
+  function invalidateFind(state) {
+    clearNativeHighlights();
+    clearFindCache();
+    state.matches = [];
+  }
+  function toggleFindOption(state, optionName, buttonId) {
+    var options = state.options;
+    options[optionName] = !options[optionName];
+    document.getElementById(buttonId).classList.toggle("active", options[optionName]);
+    _mmdPostMessage(_MSG_FIND_OPTIONS_CHANGED, {
+      caseSensitive: options.caseSensitive,
+      wholeWord: options.wholeWord,
+      useRegex: options.useRegex
+    });
+    runFind(state);
+  }
   function _createFindController() {
-    var options = { caseSensitive: false, wholeWord: false, useRegex: false };
-    var query2 = "";
-    var matches = [];
-    var currentIndex = -1;
-    var truncated = false;
-    function updateCount() {
-      renderFindCount(query2, currentIndex, matches.length, truncated);
-    }
-    function highlightCurrent() {
-      var current = matches[currentIndex];
-      if (current) moveFindHighlight(current);
-    }
-    function moveTo(index) {
-      currentIndex = index;
-      highlightCurrent();
-      updateCount();
-    }
+    var state = {
+      options: { caseSensitive: false, wholeWord: false, useRegex: false },
+      query: "",
+      matches: [],
+      currentIndex: -1,
+      truncated: false
+    };
     function run(suppressAutoHighlight) {
-      query2 = findInputElement().value;
-      clearNativeHighlights();
-      matches = searchDocument(query2, options);
-      currentIndex = matches.length > 0 ? 0 : -1;
-      if (currentIndex === 0 && !suppressAutoHighlight) {
-        highlightCurrent();
-      }
-      updateCount();
+      runFind(state, suppressAutoHighlight);
     }
     function refresh(resetToFirst) {
-      clearFindCache();
-      var previousIndex = resetToFirst ? 0 : currentIndex;
-      run(true);
-      if (matches.length > 0) {
-        moveTo(keptMatchIndex(previousIndex, matches.length));
-      }
+      refreshFind(state, resetToFirst);
     }
     function invalidate() {
-      clearNativeHighlights();
-      clearFindCache();
-      matches = [];
+      invalidateFind(state);
     }
     function next() {
-      if (matches.length === 0) return;
-      moveTo(nextMatchIndex(currentIndex, matches.length));
+      if (state.matches.length === 0) return;
+      moveFindTo(state, nextMatchIndex(state.currentIndex, state.matches.length));
     }
     function prev() {
-      if (matches.length === 0) return;
-      moveTo(prevMatchIndex(currentIndex, matches.length));
+      if (state.matches.length === 0) return;
+      moveFindTo(state, prevMatchIndex(state.currentIndex, state.matches.length));
     }
     function toggleOption(optionName, buttonId) {
-      options[optionName] = !options[optionName];
-      document.getElementById(buttonId).classList.toggle("active", options[optionName]);
-      _mmdPostMessage(_MSG_FIND_OPTIONS_CHANGED, {
-        caseSensitive: options.caseSensitive,
-        wholeWord: options.wholeWord,
-        useRegex: options.useRegex
-      });
-      run();
+      toggleFindOption(state, optionName, buttonId);
     }
     function applyHostSettings() {
-      applyFindHostSettings(options);
+      applyFindHostSettings(state.options);
     }
     function initControls() {
       wireFindControls({
@@ -14996,7 +15011,7 @@
       claimBar("find");
       document.getElementById("mmd-find-panel").style.display = "flex";
       var input = findInputElement();
-      input.value = query2;
+      input.value = state.query;
       input.focus();
       input.select();
       run();
@@ -15004,13 +15019,13 @@
     function close() {
       releaseBar("find");
       document.getElementById("mmd-find-panel").style.display = "none";
-      invalidate();
-      currentIndex = -1;
+      invalidateFind(state);
+      state.currentIndex = -1;
     }
     function setTruncated(value) {
-      truncated = value;
+      state.truncated = value;
       if (isFindBarOpen()) {
-        updateCount();
+        updateFindCount(state);
       }
     }
     return {
@@ -15106,107 +15121,124 @@
   function isJumpBarOpen() {
     return isBarOpen("jump");
   }
+  function updateJumpStateCount(state) {
+    updateJumpCount(
+      state.providers[state.activeKind],
+      state.currentIndex,
+      state.targets.length,
+      state.truncated
+    );
+  }
+  function highlightJumpCurrent(state, scroll) {
+    state.currentHighlight = moveCurrent(
+      state.currentHighlight,
+      state.targets[state.currentIndex],
+      scroll
+    );
+  }
+  function clearJumpHighlight(state) {
+    state.currentHighlight = moveCurrent(state.currentHighlight, void 0, false);
+    unmarkTargets(state.targets);
+  }
+  function moveJumpTo(state, index, scroll) {
+    state.currentIndex = index;
+    highlightJumpCurrent(state, scroll);
+    updateJumpStateCount(state);
+  }
+  function runJump(state, scroll) {
+    clearJumpHighlight(state);
+    state.targets = collectJumpTargets(state.providers[state.activeKind]);
+    markTargets(state.targets);
+    state.currentIndex = state.targets.length > 0 ? 0 : -1;
+    highlightJumpCurrent(state, scroll);
+    updateJumpStateCount(state);
+  }
+  function closeJump(state) {
+    releaseBar("jump");
+    setPanelDisplay("none");
+    clearJumpHighlight(state);
+    state.targets = [];
+    state.currentIndex = -1;
+  }
+  function refreshJump(state, resetToFirst, reveal) {
+    state.isRendering = false;
+    if (!isJumpBarOpen()) {
+      return;
+    }
+    var previousIndex = resetToFirst ? 0 : state.currentIndex;
+    clearJumpHighlight(state);
+    state.targets = collectJumpTargets(state.providers[state.activeKind]);
+    markTargets(state.targets);
+    state.currentIndex = -1;
+    if (state.targets.length > 0) {
+      moveJumpTo(state, keptMatchIndex(previousIndex, state.targets.length), reveal === true);
+    } else {
+      updateJumpStateCount(state);
+    }
+  }
   function _createJumpController() {
-    var providers = {};
-    var activeKind = "";
-    var targets = [];
-    var currentIndex = -1;
-    var currentHighlight = [];
-    var truncated = false;
-    var isRendering = false;
+    var state = {
+      providers: {},
+      activeKind: "",
+      targets: [],
+      currentIndex: -1,
+      currentHighlight: [],
+      truncated: false,
+      isRendering: false
+    };
     function register(provider) {
-      providers[provider.id] = provider;
-    }
-    function updateCount() {
-      updateJumpCount(providers[activeKind], currentIndex, targets.length, truncated);
-    }
-    function highlightCurrent(scroll) {
-      currentHighlight = moveCurrent(currentHighlight, targets[currentIndex], scroll);
-    }
-    function clearHighlight() {
-      currentHighlight = moveCurrent(currentHighlight, void 0, false);
-      unmarkTargets(targets);
-    }
-    function moveTo(index, scroll) {
-      currentIndex = index;
-      highlightCurrent(scroll);
-      updateCount();
-    }
-    function run(scroll) {
-      clearHighlight();
-      targets = collectJumpTargets(providers[activeKind]);
-      markTargets(targets);
-      currentIndex = targets.length > 0 ? 0 : -1;
-      highlightCurrent(scroll);
-      updateCount();
+      state.providers[provider.id] = provider;
     }
     function open(kind) {
-      activeKind = kind;
+      state.activeKind = kind;
       claimBar("jump");
       setPanelDisplay("flex");
-      updateOptionsVisibility(providers, activeKind);
-      run(true);
+      updateOptionsVisibility(state.providers, state.activeKind);
+      runJump(state, true);
       updateOuterVisibility();
     }
     function close() {
-      releaseBar("jump");
-      setPanelDisplay("none");
-      clearHighlight();
-      targets = [];
-      currentIndex = -1;
+      closeJump(state);
     }
     function next() {
-      if (targets.length === 0) return;
-      moveTo(nextMatchIndex(currentIndex, targets.length), true);
+      if (state.targets.length === 0) return;
+      moveJumpTo(state, nextMatchIndex(state.currentIndex, state.targets.length), true);
     }
     function prev() {
-      if (targets.length === 0) return;
-      moveTo(prevMatchIndex(currentIndex, targets.length), true);
+      if (state.targets.length === 0) return;
+      moveJumpTo(state, prevMatchIndex(state.currentIndex, state.targets.length), true);
     }
     function refresh(resetToFirst, reveal) {
-      isRendering = false;
-      if (!isJumpBarOpen()) {
-        return;
-      }
-      var previousIndex = resetToFirst ? 0 : currentIndex;
-      clearHighlight();
-      targets = collectJumpTargets(providers[activeKind]);
-      markTargets(targets);
-      currentIndex = -1;
-      if (targets.length > 0) {
-        moveTo(keptMatchIndex(previousIndex, targets.length), reveal === true);
-      } else {
-        updateCount();
-      }
+      refreshJump(state, resetToFirst, reveal);
     }
     function rebuild() {
-      if (!isJumpBarOpen() || isRendering) {
+      if (!isJumpBarOpen() || state.isRendering) {
         return;
       }
-      refresh(true);
+      refreshJump(state, true);
     }
     function invalidate() {
-      isRendering = true;
-      targets = [];
-      currentHighlight = [];
+      state.isRendering = true;
+      state.targets = [];
+      state.currentHighlight = [];
       if (isJumpBarOpen()) {
-        updateCount();
+        updateJumpStateCount(state);
       }
     }
     function closeUnlessAvailable(kinds) {
-      if (!isJumpBarOpen() || kinds.includes(activeKind)) {
+      if (!isJumpBarOpen() || kinds.includes(state.activeKind)) {
         return;
       }
-      close();
+      closeJump(state);
     }
     function setTruncated(value) {
-      truncated = value;
+      state.truncated = value;
       if (isJumpBarOpen()) {
-        updateCount();
+        updateJumpStateCount(state);
       }
     }
     function activeMode() {
-      return isJumpBarOpen() ? activeKind : "";
+      return isJumpBarOpen() ? state.activeKind : "";
     }
     return {
       isOpen: isJumpBarOpen,
@@ -15827,6 +15859,21 @@
 
   // viewer-src/diff-parse.ts
   var DIFF_HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u;
+  function consumeDiffFileHeader(file, line) {
+    if (line.indexOf("--- ") === 0) {
+      file.oldPath = diffPath(line.slice(4));
+      return true;
+    }
+    if (line.indexOf("+++ ") === 0) {
+      file.newPath = diffPath(line.slice(4));
+      return true;
+    }
+    if (line.indexOf("Binary files ") === 0 || line.indexOf("GIT binary patch") === 0) {
+      file.isBinary = true;
+      return true;
+    }
+    return false;
+  }
   function parseUnifiedDiff(text3) {
     var files = [];
     var file = null;
@@ -15845,19 +15892,8 @@
       if (file === null) {
         continue;
       }
-      if (hunk === null) {
-        if (line.indexOf("--- ") === 0) {
-          file.oldPath = diffPath(line.slice(4));
-          continue;
-        }
-        if (line.indexOf("+++ ") === 0) {
-          file.newPath = diffPath(line.slice(4));
-          continue;
-        }
-        if (line.indexOf("Binary files ") === 0 || line.indexOf("GIT binary patch") === 0) {
-          file.isBinary = true;
-          continue;
-        }
+      if (hunk === null && consumeDiffFileHeader(file, line)) {
+        continue;
       }
       var header = line.match(DIFF_HUNK_HEADER);
       if (header) {
@@ -16276,6 +16312,35 @@
     }
     return seen.size === samples.length && samples.length > 0;
   }
+  function csvNumericColumnStats(samples) {
+    var stats = {
+      hasLarge: false,
+      allSameWidth: true,
+      firstWidth: csvIntegerDigits(samples[0]),
+      allYears: true
+    };
+    for (var j = 0; j < samples.length; j++) {
+      var s = samples[j];
+      if (CSV_LEADING_ZERO_RE.test(s)) {
+        return null;
+      }
+      var width = csvIntegerDigits(s);
+      if (width !== stats.firstWidth) {
+        stats.allSameWidth = false;
+      }
+      if (Math.abs(Number(s)) >= CSV_GROUPING_MIN_VALUE) {
+        stats.hasLarge = true;
+      }
+      if (stats.allYears) {
+        var n = Number(s);
+        var isYear = !s.includes(".") && width === 4 && n >= CSV_YEAR_MIN && n <= CSV_YEAR_MAX;
+        if (!isYear) {
+          stats.allYears = false;
+        }
+      }
+    }
+    return stats;
+  }
   function classifyCsvColumn(header, samples) {
     if (samples.length === 0) {
       return { format: "text", reason: "empty" };
@@ -16286,40 +16351,20 @@
       }
     }
     var numericOnly = { format: "numeric", reason: "no-large-value" };
-    var hasLarge = false;
-    var allSameWidth = true;
-    var firstWidth = csvIntegerDigits(samples[0]);
-    var allYears = true;
-    for (var j = 0; j < samples.length; j++) {
-      var s = samples[j];
-      if (CSV_LEADING_ZERO_RE.test(s)) {
-        return { format: "numeric", reason: "leading-zero" };
-      }
-      var width = csvIntegerDigits(s);
-      if (width !== firstWidth) {
-        allSameWidth = false;
-      }
-      if (Math.abs(Number(s)) >= CSV_GROUPING_MIN_VALUE) {
-        hasLarge = true;
-      }
-      if (allYears) {
-        var n = Number(s);
-        var isYear = !s.includes(".") && width === 4 && n >= CSV_YEAR_MIN && n <= CSV_YEAR_MAX;
-        if (!isYear) {
-          allYears = false;
-        }
-      }
+    var stats = csvNumericColumnStats(samples);
+    if (stats === null) {
+      return { format: "numeric", reason: "leading-zero" };
     }
-    if (!hasLarge) {
+    if (!stats.hasLarge) {
       return numericOnly;
     }
-    if (allYears) {
+    if (stats.allYears) {
       return { format: "numeric", reason: "year-range" };
     }
     if (csvLooksLikeRowNumbers(samples)) {
       return { format: "numeric", reason: "row-number" };
     }
-    if (allSameWidth && firstWidth >= 4 && samples.length >= CSV_FIXED_WIDTH_MIN_SAMPLES) {
+    if (stats.allSameWidth && stats.firstWidth >= 4 && samples.length >= CSV_FIXED_WIDTH_MIN_SAMPLES) {
       return { format: "numeric", reason: "fixed-width" };
     }
     if (csvHeaderLooksLikeCode(header)) {
@@ -16432,19 +16477,17 @@
     while (i < content.length) {
       var ch = content[i];
       if (inQuotes) {
-        if (ch === '"') {
-          if (i + 1 < content.length && content[i + 1] === '"') {
-            value += '"';
-            raw += '""';
-            i += 2;
-          } else {
-            raw += ch;
-            inQuotes = false;
-            i++;
-          }
-        } else {
+        if (ch !== '"') {
           value += ch;
           raw += ch;
+          i++;
+        } else if (content[i + 1] === '"') {
+          value += '"';
+          raw += '""';
+          i += 2;
+        } else {
+          raw += ch;
+          inQuotes = false;
           i++;
         }
       } else if (ch === '"') {
@@ -16457,7 +16500,7 @@
       } else if (ch === "\r") {
         pushRow();
         i++;
-        if (i < content.length && content[i] === "\n") {
+        if (content[i] === "\n") {
           i++;
         }
       } else if (ch === "\n") {
@@ -24630,6 +24673,57 @@
     }
     return ENTER_OWNING_TAGS.includes(tagName);
   }
+  function handleJumpNavigationKey(e) {
+    var jumpDirection = resolveJumpNavigationKey(e, currentBar());
+    if (!jumpDirection || ownsEnterKey(document.activeElement)) {
+      return false;
+    }
+    e.preventDefault();
+    if (jumpDirection === "next") {
+      _mmdJumpNextIfOpen();
+    } else {
+      _mmdJumpPrevIfOpen();
+    }
+    return true;
+  }
+  function handleZoomKey(e) {
+    if (e.key === "-") {
+      e.preventDefault();
+      _mmdZoomOut();
+    } else if (e.key === "=" || e.key === "+") {
+      e.preventDefault();
+      _mmdZoomIn();
+    }
+  }
+  function scrollStepFor(action, scrollEl) {
+    if (action.amount === "page") {
+      return pageScrollStep(scrollEl.clientHeight);
+    }
+    if (action.amount === "half") {
+      return halfPageScrollStep(scrollEl.clientHeight);
+    }
+    return lineScrollStep(getComputedStyle(scrollEl).lineHeight, DEFAULT_LINE_SCROLL_STEP);
+  }
+  function handleScrollKey(e) {
+    var action = resolveScrollKey(e.key, e.shiftKey);
+    if (!action) {
+      return;
+    }
+    if (e.key === " " && !isHostFeatureEnabled(window._mmdHostFeatures, "spaceScroll")) {
+      return;
+    }
+    var active = document.activeElement;
+    if (active instanceof HTMLElement && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) {
+      return;
+    }
+    var scrollEl = _mmdScrollTarget();
+    if (!scrollEl) {
+      return;
+    }
+    e.preventDefault();
+    var step = scrollStepFor(action, scrollEl);
+    scrollEl.scrollBy({ top: action.down ? step : -step, behavior: "smooth" });
+  }
   function _mmdInitKeyboard() {
     document.addEventListener("keydown", function(e) {
       if (resolveBarCloseKey(e.key, currentBar(), e.isComposing, e.keyCode)) {
@@ -24637,52 +24731,15 @@
         closeCurrentBar();
         return;
       }
-      var jumpDirection = resolveJumpNavigationKey(e, currentBar());
-      if (jumpDirection && !ownsEnterKey(document.activeElement)) {
-        e.preventDefault();
-        if (jumpDirection === "next") {
-          _mmdJumpNextIfOpen();
-        } else {
-          _mmdJumpPrevIfOpen();
-        }
+      if (handleJumpNavigationKey(e)) {
         return;
       }
       document.body.classList.toggle("cmd-held", e.metaKey);
       if (e.metaKey) {
-        if (e.key === "-") {
-          e.preventDefault();
-          _mmdZoomOut();
-        } else if (e.key === "=" || e.key === "+") {
-          e.preventDefault();
-          _mmdZoomIn();
-        }
+        handleZoomKey(e);
         return;
       }
-      var action = resolveScrollKey(e.key, e.shiftKey);
-      if (!action) {
-        return;
-      }
-      if (e.key === " " && !isHostFeatureEnabled(window._mmdHostFeatures, "spaceScroll")) {
-        return;
-      }
-      var active = document.activeElement;
-      if (active instanceof HTMLElement && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.isContentEditable)) {
-        return;
-      }
-      var scrollEl = _mmdScrollTarget();
-      if (!scrollEl) {
-        return;
-      }
-      e.preventDefault();
-      var step;
-      if (action.amount === "page") {
-        step = pageScrollStep(scrollEl.clientHeight);
-      } else if (action.amount === "half") {
-        step = halfPageScrollStep(scrollEl.clientHeight);
-      } else {
-        step = lineScrollStep(getComputedStyle(scrollEl).lineHeight, DEFAULT_LINE_SCROLL_STEP);
-      }
-      scrollEl.scrollBy({ top: action.down ? step : -step, behavior: "smooth" });
+      handleScrollKey(e);
     });
     document.addEventListener("keyup", function(e) {
       if (!e.metaKey) document.body.classList.remove("cmd-held");
@@ -25468,6 +25525,54 @@
   function pixels(value) {
     return Number(value.replace("px", ""));
   }
+  function startColumnDrag(table2, header, handle, index, event) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    cancelDrag?.();
+    var startX = event.clientX;
+    var startWidth = header.offsetWidth;
+    var zoom = _mmdZoom.value();
+    var guided = (table2.tBodies[0]?.rows.length ?? 0) > LIVE_RESIZE_MAX_ROWS;
+    var width;
+    var overlay = document.createElement("div");
+    overlay.className = "csv-resize-overlay";
+    overlay.setAttribute("aria-hidden", "true");
+    var guide;
+    if (guided) {
+      guide = document.createElement("div");
+      guide.className = "csv-resize-guide";
+      guide.style.left = startX + "px";
+      overlay.append(guide);
+    }
+    document.body.append(overlay);
+    handle.setPointerCapture(event.pointerId);
+    function move(e) {
+      width = Math.max(MIN_WIDTH, startWidth + (e.clientX - startX) / zoom);
+      if (guide) guide.style.left = startX + (width - startWidth) * zoom + "px";
+      else setWidth(table2, index, width);
+    }
+    function end(commit) {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("lostpointercapture", onCancel);
+      handle.removeEventListener("pointercancel", onCancel);
+      overlay.remove();
+      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      cancelDrag = void 0;
+      if (commit && guided && width !== void 0) setWidth(table2, index, width);
+    }
+    function onUp() {
+      end(true);
+    }
+    function onCancel() {
+      end(false);
+    }
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("lostpointercapture", onCancel);
+    handle.addEventListener("pointercancel", onCancel);
+    cancelDrag = onCancel;
+  }
   function installCsvResize(table2) {
     var headers = table2.tHead?.rows[0]?.cells;
     if (!headers) return;
@@ -25510,53 +25615,7 @@
         } else setWidth(table2, index, header.offsetWidth + (event.key === "ArrowRight" ? 10 : -10));
       });
       handle.addEventListener("pointerdown", function(event) {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        cancelDrag?.();
-        var startX = event.clientX;
-        var startWidth = header.offsetWidth;
-        var zoom = _mmdZoom.value();
-        var guided = (table2.tBodies[0]?.rows.length ?? 0) > LIVE_RESIZE_MAX_ROWS;
-        var width;
-        var overlay = document.createElement("div");
-        overlay.className = "csv-resize-overlay";
-        overlay.setAttribute("aria-hidden", "true");
-        var guide;
-        if (guided) {
-          guide = document.createElement("div");
-          guide.className = "csv-resize-guide";
-          guide.style.left = startX + "px";
-          overlay.append(guide);
-        }
-        document.body.append(overlay);
-        handle.setPointerCapture(event.pointerId);
-        function move(e) {
-          width = Math.max(MIN_WIDTH, startWidth + (e.clientX - startX) / zoom);
-          if (guide) guide.style.left = startX + (width - startWidth) * zoom + "px";
-          else setWidth(table2, index, width);
-        }
-        function end(commit) {
-          handle.removeEventListener("pointermove", move);
-          handle.removeEventListener("pointerup", onUp);
-          handle.removeEventListener("lostpointercapture", onCancel);
-          handle.removeEventListener("pointercancel", onCancel);
-          overlay.remove();
-          if (handle.hasPointerCapture(event.pointerId))
-            handle.releasePointerCapture(event.pointerId);
-          cancelDrag = void 0;
-          if (commit && guided && width !== void 0) setWidth(table2, index, width);
-        }
-        function onUp() {
-          end(true);
-        }
-        function onCancel() {
-          end(false);
-        }
-        handle.addEventListener("pointermove", move);
-        handle.addEventListener("pointerup", onUp);
-        handle.addEventListener("lostpointercapture", onCancel);
-        handle.addEventListener("pointercancel", onCancel);
-        cancelDrag = onCancel;
+        startColumnDrag(table2, header, handle, index, event);
       });
       header.append(handle);
     });
