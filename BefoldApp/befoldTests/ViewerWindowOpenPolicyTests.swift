@@ -74,72 +74,57 @@ struct ViewerWindowOpenPolicyTests {
         #expect(!resolve())
     }
 
-    @Test("空タブの現在のタブへの要求は置き換えで、新しいタブや別の窓の要求は置き換えない")
-    func blankTabIsReplacedOnlyByCurrentTabRequest() throws {
+    @Test("文書の無い窓を起点にした現在のタブへの要求だけを、その窓で受ける")
+    func documentlessWindowHostsOnlyCurrentTabRequest() throws {
         let fixture = MockedViewerWindowManager(files: [], prefix: "ViewerWindowOpenPolicyBlank")
         defer { fixture.closeAll() }
-        let blank = fixture.manager.blankTabs.open(relativeTo: nil)
+        let blank = fixture.manager.documentless.open(relativeTo: nil)
         defer { blank.close() }
         let window = try #require(blank.window)
 
-        #expect(ViewerWindowOpenPolicy.blankTabToReplace(.currentTab, relativeTo: window) === blank)
-        #expect(ViewerWindowOpenPolicy.blankTabToReplace(.newTab, relativeTo: window) == nil)
-        #expect(ViewerWindowOpenPolicy.blankTabToReplace(.newWindow, relativeTo: window) == nil)
-        #expect(ViewerWindowOpenPolicy.effectiveDisposition(.currentTab, relativeTo: window) == .newTab)
+        #expect(ViewerWindowOpenPolicy.documentlessHost(.currentTab, relativeTo: window) === blank)
+        #expect(ViewerWindowOpenPolicy.documentlessHost(.newTab, relativeTo: window) == nil)
+        #expect(ViewerWindowOpenPolicy.documentlessHost(.newWindow, relativeTo: window) == nil)
         #expect(ViewerWindowOpenPolicy.tabBatchDisposition(relativeTo: window) == .currentTab)
     }
 
-    @Test("文書の窓を起点にした現在のタブへの要求とタブの一括オープンは読み替えない")
-    func documentSourceIsNotReinterpreted() throws {
+    /// 起点を名指しした現在のタブへの要求は、文書の無い窓を起点にした要求だけが送る。起点に既に文書が
+    /// あれば、先の要求が入れた文書を上書きせず新しいタブにする(TASK-944.2)。
+    @Test("文書のある窓を起点にした現在のタブへの要求は新しいタブにし、タブの一括オープンは新しいタブで始める")
+    func documentSourceTurnsCurrentTabIntoNewTab() throws {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "ViewerWindowOpenPolicyDocument")
         defer { fixture.closeAll() }
         let window = try #require(fixture.manager.openViewer(for: file)?.window)
 
-        #expect(ViewerWindowOpenPolicy.blankTabToReplace(.currentTab, relativeTo: window) == nil)
-        #expect(ViewerWindowOpenPolicy.effectiveDisposition(.currentTab, relativeTo: window) == .currentTab)
+        #expect(ViewerWindowOpenPolicy.documentlessHost(.currentTab, relativeTo: window) == nil)
+        #expect(ViewerWindowOpenPolicy.effectiveDisposition(.currentTab, relativeTo: window) == .newTab)
+        #expect(ViewerWindowOpenPolicy.effectiveDisposition(.currentTab, relativeTo: nil) == .currentTab)
         #expect(ViewerWindowOpenPolicy.tabBatchDisposition(relativeTo: window) == .newTab)
     }
 
-    @Test("起点の行き先: 置き換え済みなら置き換え先の新しいタブ、閉じていれば起点なし、開いていればそのまま")
+    @Test("起点の行き先: 閉じていれば起点なし、開いていればそのまま")
     func resolveOriginCoversVanishedSource() {
         let source = ViewerDocumentWindow()
-        let replacement = ViewerDocumentWindow()
         source.isReleasedWhenClosed = false
-        replacement.isReleasedWhenClosed = false
-        let open = { (window: NSWindow) in window === replacement }
 
-        let live = ViewerWindowOpenPolicy.resolveOrigin(.currentTab, relativeTo: replacement, isOpen: open)
-        #expect(live.sourceWindow === replacement && live.disposition == .currentTab && !live.selectsNewTab)
+        let live = ViewerWindowOpenPolicy.resolveOrigin(.currentTab, relativeTo: source, isOpen: { _ in true })
+        #expect(live.sourceWindow === source && live.disposition == .currentTab)
 
-        let closed = ViewerWindowOpenPolicy.resolveOrigin(.newTab, relativeTo: source, isOpen: open)
+        let closed = ViewerWindowOpenPolicy.resolveOrigin(.newTab, relativeTo: source, isOpen: { _ in false })
         #expect(closed.sourceWindow == nil && closed.disposition == .currentTab)
-
-        source.replacement = replacement
-        let replaced = ViewerWindowOpenPolicy.resolveOrigin(.currentTab, relativeTo: source, isOpen: open)
-        #expect(replaced.sourceWindow === replacement && replaced.disposition == .newTab && replaced.selectsNewTab)
-
-        let gone = ViewerWindowOpenPolicy.resolveOrigin(.currentTab, relativeTo: source, isOpen: { _ in false })
-        #expect(gone.sourceWindow == nil && gone.disposition == .currentTab)
     }
 
-    /// 起点に依存しない要求の種類は、起点が閉じても変えない。新しいタブ(⌘ クリック)は読み替えても
-    /// 背面のまま。befold の窓でなければ判定しない。
-    @Test("起点が閉じても新しい窓とスライドの要求はそのまま、読み替えた新しいタブは背面のまま")
+    /// 起点に依存しない要求の種類は、起点が閉じても変えない。befold の窓でなければ判定しない。
+    @Test("起点が閉じても新しい窓とスライドの要求はそのまま")
     func resolveOriginKeepsIntentOfRequest() {
         let source = ViewerDocumentWindow()
-        let replacement = ViewerDocumentWindow()
         source.isReleasedWhenClosed = false
-        replacement.isReleasedWhenClosed = false
         let closed = { (_: NSWindow) in false }
 
         for kind in [OpenDisposition.newWindow, .slide] {
             let origin = ViewerWindowOpenPolicy.resolveOrigin(kind, relativeTo: source, isOpen: closed)
             #expect(origin.disposition == kind && origin.sourceWindow == nil)
         }
-
-        source.replacement = replacement
-        let cmdClick = ViewerWindowOpenPolicy.resolveOrigin(.newTab, relativeTo: source, isOpen: { $0 === replacement })
-        #expect(cmdClick.redirectedToReplacement && !cmdClick.selectsNewTab)
 
         let foreign = NSWindow()
         foreign.isReleasedWhenClosed = false

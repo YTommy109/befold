@@ -177,6 +177,18 @@ struct SidebarDisplayMenuState: Equatable {
         self.canFilterChangedFiles = canFilterChangedFiles
     }
 
+    /// 手前のビューアから作る。`AppDelegate.validateMenuItem` はこれだけを通す
+    /// (GUI を起動しないテストが同じ組み立てを測れるように / GitHub #814)。
+    @MainActor
+    static func of(_ controller: ViewerWindowController?) -> SidebarDisplayMenuState {
+        let model = controller?.fileListModel
+        return SidebarDisplayMenuState(
+            activeWindow: model?.display.settings,
+            canFilterChangedFiles: model?.canFilterChangedFiles ?? false,
+            allowsSidebar: controller?.kind.allowsSidebar ?? false
+        )
+    }
+
     /// その項目を選べるか。**項目ごとの条件はここだけが持つ。**
     ///
     /// `validateMenuItem` の中で項目別に分岐を書くと、GUI を起動しないと検証できない場所へ

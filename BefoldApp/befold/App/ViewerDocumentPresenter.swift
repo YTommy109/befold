@@ -278,10 +278,11 @@ final class ViewerDocumentPresenter {
     /// 行の指定(`--line`)は要求として store に置くだけで、スクロールは描画面側が満たす。
     /// モードを降格した結果ソース表示にならない種別(画像・PDF)では JS が要求を捨てる。
     ///
-    /// 文書を持たない窓には当てるものが無い(表示モードも行も文書の状態)。
+    /// 文書を持たない窓に当てるのは比較基準だけ(表示モードも行も文書の状態)。
     func applyCLIDisplay(_ overrides: CLIDisplayOverrides) {
-        guard let url = currentDocument.url else { return }
+        // 比較基準はサイドバーの git 状態にも効くので、文書の無い窓(フォルダーの一覧)にも当てる。
         if let target = overrides.comparisonTarget { setComparisonTarget(target) }
+        guard let url = currentDocument.url else { return }
         if let mode = overrides.mode {
             // 差分の有無は窓の値として書く(`--diff` で開いてファイルを渡り歩けるように /
             // TASK-941)。降格前の指定で書くので、差分を描けない種別を `--diff` で開いても残る。

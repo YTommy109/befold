@@ -29,7 +29,7 @@ befold.app (Swift 6 / AppKit + SwiftUI, macOS 14.2+)
   │     ├── ViewerWindowManager      # ウィンドウ生成・管理（正規化パス → コントローラ辞書）
   │     │     ├── ViewerWindowSessionSync    # 開閉・rename・キー化に伴うセッション/履歴/ブックマークの追随
   │     │     ├── GlobalDisplayBroadcaster   # アプリの好み（ブックマーク・フォント）を全ウィンドウへ配る
-  │     │     ├── BlankTabCoordinator        # 文書を持たない空タブの寿命の管理
+  │     │     ├── DocumentlessWindows        # 文書を持たない窓（空タブ・フォルダー窓）の台帳
   │     │     └── RecentRepositoryRecorder   # 「最近使ったリポジトリ」の記録とタブ構成の更新
   │     ├── SessionRestorer          # 前回セッションのウィンドウ/タブ構成の保存・復元
   │     ├── DocumentOpener           # URL をビューアで開く唯一の入口（逐次化・ディレクトリ判定・選択パネル）
@@ -206,19 +206,19 @@ BefoldApp/
 | `AppDelegate` | アプリライフサイクルの起点と、メニュー/レスポンダチェーンから呼ばれる `@objc` アクションの受け口。依存の合成と各コーディネータへの転送だけを行い、実装は持たない |
 | `AppStores` | アプリ全体で 1 個ずつ持つ永続化ストアと表示設定の束。束ねた 1 個を配ることで「全体で共有」を構造として保つ |
 | `ActiveViewerProvider` | 「いま操作対象のビューアウィンドウ」を引く手続きの定義点（Quick Open パネル表示中も `NSApp.mainWindow` が元ウィンドウを指す前提をここだけに置く） |
-| `DocumentOpener` | URL をビューアウィンドウで開く唯一の入口。逐次化・ディレクトリ判定（実 FS）・ファイル選択パネル。ディレクトリは中のファイルへ解決せず、その一覧を出す窓（`BlankTabCoordinator.openFolder`）で開く（ADR 0013 決定 5） |
+| `DocumentOpener` | URL をビューアウィンドウで開く唯一の入口。逐次化・ディレクトリ判定（実 FS）・ファイル選択パネル。ディレクトリは中のファイルへ解決せず、その一覧を出す窓（`DocumentlessWindows.openFolder`）で開く（ADR 0013 決定 5） |
 | `MainMenuCoordinator` | メインメニューの組み立てと、Recent / Bookmarks / 最近使ったリポジトリへのデータ供給（各 `NSMenuDelegate` の保持） |
 | `QuickOpenCoordinator` | Quick Open パネルの保持、候補源（`AppQuickOpenEnvironment`）の組み立て、決定先を開く |
 | `AppCLIRequestReceiver` | 別プロセスの CLI 起動から転送された要求の受信。ACK 返送と `requestID` 単位の重複排除。**生成と同時に購読するため `AppDelegate.init` で eager に作る** |
 | `CLIShimCoordinator` | `/usr/local/bin/befold` の陳腐化チェックと設置、結果案内 |
-| `ViewerWindowManager` | ビューアウィンドウ（正規化パス → コントローラ）の生成・破棄と辞書の保持。開閉に伴う記録の追随は持たず、`ViewerWindowSessionSync` へ委ねる |
+| `ViewerWindowManager` | ビューアウィンドウ（正規化パス → コントローラ）の生成・破棄と辞書の保持。文書を持たない窓は `DocumentlessWindows` が持つ。開閉に伴う記録の追随は持たず、`ViewerWindowSessionSync` へ委ねる |
 | `ViewerWindowSessionSync` | close / rename / ファイル切替 / key イベントを受けての辞書のキー付け替えと、セッション・最近使った項目・ブックマークの追随。「開いた」記録の入口は `noteOpened(_:in:)` の 1 つで、セッションは `isRestorable`、利用履歴は `recordsUsageHistory` で窓の種別から決める。スライド窓はセッションに書かず、「閉じた」判定（`noteClosedIfNoWindowRemains`）でも数に入れない（TASK-612）。`remapController` は rename / 切替のどちらでも最後に `noteOpened(_:in:)` を通す（rename 固有の付け替えを先に済ませてから合流させる。TASK-616）。`ViewerWindowControllerDelegate` 準拠（辞書の書き換えはマネージャの `register` / `detach` を通す。窓を作らない関心なのでマネージャから分離した） |
 | `GlobalDisplayBroadcaster` | アプリ全体で 1 つの表示設定（ブックマーク・コードフォント・CSV の数値表示）を開いている全ウィンドウへ配る。窓ごとのライブ値と窓の状態（ADR 0002）は扱わず、`SidebarDisplayDefaults` も `ZoomStore` も型として持たない |
 | `RecentRepositoryRecorder` | 「最近使ったリポジトリ」への記録。git ルート/ラベルの解決は detached タスクで行い、反映のみ MainActor へ戻す |
 | `ViewerTabGrouping` | タブグループ規則（結合・タブ構成スナップショットの組み立て・Window メニューを選択中タブだけに揃える・Space からはぐれた窓の救出）。新しいタブ（`.newTab`）は**背面で開き、表示も焦点も起点に留める**（Safari の cmd+クリックと同じ。`present(select: false)` が表示後に起点タブへ選択を戻す）。セッション保存/復元と最近使ったリポジトリが同じ解釈を共有する単一の置き場。結合の置き場所は `NewTabPlacement`（同じファイルに置く）を**必須引数**で受け、`.end` はグループ末尾、`.afterSource` は起点タブの直後（同じ起点から続けて開いたときは直前の派生タブの直後で、クリック順に並ぶ。起点の `ViewerWindowController.lastSpawnedTab` が直前の派生タブを weak で覚え、同じグループに残っている間だけ使う）。開いた元が決める値で、サイドバー由来（`ViewerWindowController+FileList`）は `.end`、文書内リンク由来（`ViewerWindowController+References`）は `.afterSource` を `openFileElsewhere` クロージャで渡す（TASK-611。Safari がリンク由来のタブを現在のタブの隣に開くのと同じ考え方） |
 | `ViewerDisplayOptionsApplier` | 既に開いているウィンドウへの CLI 表示オプション適用規則 |
 | `ViewerWindowDependencies` | 窓の生成経路（`ViewerWindowManager` → `ViewerWindowController`）を素通しする共有物（アプリ全体で 1 つの表示設定・ストア）の束。init に既定値を持たないことが「渡し忘れが静かに別インスタンスになる」を塞ぐ担保（TASK-319 / TASK-558） |
-| `ViewerWindowOpenPolicy` | 窓を開くときの純粋な判定（disposition の解釈・置き換える空タブの判定・既存ウィンドウの再利用規則・サイドバー初期開閉の解決順）。副作用は持たず、候補も記憶も引数で受ける。再利用の判定は 2 段で、**種別の絞り込み（`acceptsReopen`）が disposition に関係なく先に掛かり**、そのあとに disposition ごとの規則が続く（TASK-613 / TASK-614）。`effectiveDisposition(_:relativeTo:)` は起点の窓の種別を見て `.newTab` を解釈し直し、起点がタブへ合流しない種別（スライド窓）なら `.newWindow` へ倒す。**起点の種別で分岐するのはこの型だけ**で、`openViewer` は戻り値を同名のローカルで shadow して以降が元の要求へ触れないようにする（TASK-615） |
+| `ViewerWindowOpenPolicy` | 窓を開くときの純粋な判定（disposition の解釈・要求を受ける文書の無い窓の判定・既存ウィンドウの再利用規則・サイドバー初期開閉の解決順）。副作用は持たず、候補も記憶も引数で受ける。再利用の判定は 2 段で、**種別の絞り込み（`acceptsReopen`）が disposition に関係なく先に掛かり**、そのあとに disposition ごとの規則が続く（TASK-613 / TASK-614）。`effectiveDisposition(_:relativeTo:)` は起点の窓の種別を見て `.newTab` を解釈し直し、起点がタブへ合流しない種別（スライド窓）なら `.newWindow` へ倒す。**起点の種別で分岐するのはこの型だけ**で、`openViewer` は戻り値を同名のローカルで shadow して以降が元の要求へ触れないようにする（TASK-615） |
 | `SessionRestorer` | 前回セッションのウィンドウ/タブ構成のスナップショット保存と復元 |
 | `AppUpdaterController` | Sparkle アップデータの保持・起動と、チャンネル別 appcast フィード URL の供給（`SPUUpdaterDelegate` 準拠。詳細は「自動アップデート」節） |
 | `DocumentController` | `NSDocumentController` のサブクラス。Recent Documents からのオープンを `AppDelegate` に委譲 |
@@ -253,7 +253,7 @@ BefoldApp/
 | `ViewerWindowKind` | ビューア窓の種別（`.viewer` / `.slide`）。生成時に決まり以後変わらない（`let` で受ける）。`allowsSidebar` / `hasToolbar` / `joinsTabs` / `isRestorable` / `recordsUsageHistory` / `acceptsReopen` の 6 つの述語と `defaultContentSize`（`.viewer` は 1100×850、`.slide` は 1280×720 = 16:9）を持ち、**呼び出し側で `kind == .slide` と書かない**。`.slide` はプレゼン用のスライド窓で、サイドバー無し・ツールバー無し・タブ合流なし・セッション復元の対象外・利用履歴に残さない・再オープンの受け皿にならない。`joinsTabs` は**両方向をこの 1 つで決める**——既存のグループへ合流する側（`ViewerWindowChrome` の `tabbingMode`）と、この窓のグループへ他の窓が加わる側（`ViewerWindowOpenPolicy.effectiveDisposition`）。器の `tabbingMode = .disallowed` は**自動**タブ化しか止めず、`NSWindow.addTabbedWindow(_:ordered:)` の明示的な結合は通る（TASK-615）。`recordsUsageHistory` は「最近使った項目」と「最近使ったリポジトリ」の両方を 1 つの述語で扱い、判定は各履歴ストア（`RecentDocumentsStore.noteOpened(_:kind:)` は `kind` を必須引数で受け、`RecentRepositoryRecorder.recordIfNeeded(for:controller:)` は解決を始める前に弾く）の中に置く（TASK-610） |
 | `SlideKeyAction` / `SlideKeyMonitor` | スライド窓の前後移動キー。判定は keyCode の純粋な表（Space・↓ が次、Shift+Space・Backspace・↑ が前、⌘/⌥/⌃ 付きとテキスト入力中は素通し）で、検知は `SwipeHistoryMonitor` と同じローカルイベントモニタ。**`characters` ではなく keyCode で判定する**（矢印の characters は非印字でレイアウトにも依る）。扱ったイベントは消費するので、JS 側の `spaceScroll` と `viewer-src/keyboard.ts` の矢印スクロールには届かない |
 | `SidebarInheritance` | 新しい窓を開くときに起点の窓（`SidebarInheritanceSource`。文書タブと空タブ）から引き継ぐ材料の採取。運ぶのは 3 つ——列挙の材料（`SidebarListingSeed`）と、ツリーの展開状態（pathKey → URL）と、タブとして開くときのサイドバー開閉。**展開は seed に混ぜない**（seed の `canApply(to:)` は「列挙の入力が同じか」を問うもので、展開は列挙の入力ではない）。表示 4 値はここを通らず `SidebarDisplayOverrides` が運ぶ |
-| `BlankTabCoordinator` / `BlankTabWindowController` | ⌘T とタブバーの + が開く、文書を持たないタブ。`ViewerStore` と描画面を持たない構造で、ファイルを選ぶまで WebKit と文書の監視を作らない。文書タブから開くとサイドバーを持ち（`SidebarNavigatorHost` / `FileListViewDelegate` を自身が実装）、起点の窓が無ければ持たない。本文は窓ごとの `PresentationIntent` で決まり、フォルダーなら `FolderListingView`、でなければ空タブの画面を出す。ディレクトリを開いた窓（`BlankTabCoordinator.openFolder`）はディレクトリから作ったサイドバーを持ち、その一覧から始まる。同じフォルダーの一覧を出している窓は、文書の窓と同じ表（`ViewerWindowOpenPolicy.reusableWindow`）で再利用する。照合は本文の意図で行う（TASK-930.8）。文書へ置き換わるときは `ViewerDocumentWindow.replacement` に置き換え先を残し、解決中だった別の要求が起点を読み替える |
+| `DocumentlessWindows` | 文書を持たない窓（⌘T とタブバーの + が開く空タブ、ディレクトリを開いた窓）の台帳と、それを開く口。窓そのものは文書タブと同じ `ViewerWindowController` で、`ViewerWindowOpening` の `.empty` / `.folder` で始まる（TASK-944）。文書が入ると `ViewerWindowManager` の辞書へ移り、閉じると台帳から消える。起点の窓が無い空タブはホームを起点に、サイドバーを畳んで始まる。ディレクトリを開く窓（`DocumentlessWindows.openFolder`）は、同じフォルダーの一覧を本文に出している窓を、文書の有無を問わず文書の窓と同じ表（`ViewerWindowOpenPolicy.reusableWindow`）で再利用する。照合は本文の意図で行う（TASK-930.8）。文書の無い窓を起点にした現在のタブへの要求は、その窓の中で開く（`ViewerWindowOpenPolicy.documentlessHost`） |
 | `ViewerDocumentWindow` | ビューアの `NSWindow`。タブバーの + と ⌘T を同じ生成経路（`AppDelegate.newWindowForTab`）へ送る |
 | `DocumentFileDropView` | 描画面の上でファイルのドロップだけを受けるオーバーレイ。`hitTest` は常に nil で、通常のマウス入力は下へ通す。`install(on:)` が窓の内容を子として包み、`NSSplitView` の分割ペインを増やさない |
 | `ViewerSplitViewController` | サイドバー＋コンテンツの `NSSplitViewController`。幅は 200〜480pt で `splitView.autosaveName` により起動をまたいで永続化する。`allowsSidebar` が false の種別では `toggleSidebar(_:)` と `setSidebarCollapsed(_:)` が no-op になり、**CLI の `--sidebar` を含む全開閉経路が止まる**。保存値へ記録するのは利用者の操作である `toggleSidebar(_:)` だけ。止まると `onCollapsedChange` が発火せず `SidebarStateStore.recordToggle` にも届かない |

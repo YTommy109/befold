@@ -100,7 +100,7 @@ struct SidebarNavigatorHistoryTests {
 
         // 戻り先は「フォルダー sub の一覧」であってファイルではない。窓へ返す値が
         // そのフォルダーを指していれば、窓は着地を待たずにその一覧を出す。
-        #expect(host.presentedTarget?.folderURL?.normalizedPathKey == fixture.sub.normalizedPathKey)
+        #expect(host.presentedTarget.folderURL?.normalizedPathKey == fixture.sub.normalizedPathKey)
         #expect(navigator.fileListModel.selection?.lastPathComponent == "sub")
     }
 

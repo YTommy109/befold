@@ -14,7 +14,7 @@ extension ViewerWindowController: SidebarNavigatorHost {
         fileURL
     }
 
-    var presentedTarget: PreviewTarget? {
+    var presentedTarget: PreviewTarget {
         presentationIntent.target
     }
 

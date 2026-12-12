@@ -10,25 +10,24 @@ import BefoldKit
 final class DocumentOpener {
     private let windowManager: ViewerWindowManager
     private let activeViewer: ActiveViewerProvider.Provide
-    private let activeBlankTab: ActiveViewerProvider.ProvideBlankTab
-    /// 空タブを起点にした直前の要求。解決はファイルごとに時間が違うので、続けて選ぶと後の要求が
-    /// 先に開いて手前を奪われる。空タブを起点にする要求(UI からのオープン・ドロップ・パネル)だけを
-    /// 選んだ順に開く。起点が文書タブなら待たない(遅いボリュームの解決で他の要求を止めない)。
-    private var lastBlankTabOpen: Task<Void, Never>?
+    /// 文書の無い窓を起点にした直前の要求。解決はファイルごとに時間が違うので、続けて選ぶと後の要求が
+    /// 先に開いて窓を奪う。文書の無い窓を起点にする要求(UI からのオープン・ドロップ・パネル)だけを
+    /// 選んだ順に開く: 最初の 1 件がその窓に入り、残りは新しいタブになる(TASK-944.2)。
+    /// 起点に文書があれば待たない(遅いボリュームの解決で他の要求を止めない)。
+    private var lastDocumentlessOpen: Task<Void, Never>?
 
-    /// 空タブを起点にする要求を、前の要求の後に並べる。
-    private func enqueueBlankTabOpen(
+    /// 文書の無い窓を起点にする要求を、前の要求の後に並べる。判定は要求の時点で行う。先の要求は
+    /// 解決を待つ間は窓に文書を入れないので、その間に届いた要求は必ず並ぶ。
+    private func enqueueDocumentlessOpen(
         from sourceWindow: NSWindow?, _ work: @escaping @MainActor () async -> Void
     ) -> Task<Void, Never> {
-        let isBlankOrigin = sourceWindow?.windowController is BlankTabWindowController
-            || (sourceWindow as? ViewerDocumentWindow)?.replacement != nil
-        guard isBlankOrigin else { return Task { await work() } }
-        let previous = lastBlankTabOpen
+        guard ViewerWindowOpenPolicy.isDocumentless(sourceWindow) else { return Task { await work() } }
+        let previous = lastDocumentlessOpen
         let opening = Task {
             await previous?.value
             await work()
         }
-        lastBlankTabOpen = opening
+        lastDocumentlessOpen = opening
         return opening
     }
 
@@ -36,19 +35,15 @@ final class DocumentOpener {
     ///   - windowManager: ウィンドウ生成先。全ウィンドウで共有する 1 個を渡す
     ///     (既定値を持たせない。渡し忘れがコンパイルエラーにならず別インスタンスになるため)。
     ///   - activeViewer: ファイル選択パネルの初期ディレクトリを決めるための現在のビューア。
-    init(
-        windowManager: ViewerWindowManager, activeViewer: @escaping ActiveViewerProvider.Provide,
-        activeBlankTab: @escaping ActiveViewerProvider.ProvideBlankTab
-    ) {
+    init(windowManager: ViewerWindowManager, activeViewer: @escaping ActiveViewerProvider.Provide) {
         self.windowManager = windowManager
         self.activeViewer = activeViewer
-        self.activeBlankTab = activeBlankTab
     }
 
     /// Open Recent・ブックマーク・DocumentController など、記憶済みのリストから開く入口。
     ///
-    /// 既にどこかの窓で開いていればその窓を前面に出す(手前が文書タブでも空タブでも同じ結果に
-    /// する。空タブは残す)。開いていなければ手前の空タブを置き換える。ディレクトリが渡された
+    /// 既にどこかの窓で開いていればその窓を前面に出す(手前が文書の窓でも文書の無い窓でも同じ結果に
+    /// する。文書の無い窓は残す)。開いていなければ手前の文書の無い窓で開く。ディレクトリが渡された
     /// 場合は、同じ一覧を出している窓があれば前面に出し、無ければその一覧を出す窓を開く(ファイルは開かない)。拡張子を問わずウィンドウは開かれ、未対応の内容
     /// ならビューア側でプレースホルダー表示する。フォーカスは本文へ移さない(本文へ移す
     /// Quick Open と CLI はそれぞれ `openInActiveTab` と `openPaths` を通る)。
@@ -57,18 +52,18 @@ final class DocumentOpener {
         openFromInterface(url, focusesContent: false, prefersExistingWindow: true)
     }
 
-    /// Quick Open の入口。手前のタブで開く。文書タブの Quick Open が別の窓の同じファイルを前面に
-    /// 出さずに手前で切り替えるのと同じ規則で、手前が空タブならそれを置き換える。
+    /// Quick Open の入口(手前に窓が無いとき)。手前のタブで開く。
     @discardableResult
     func openInActiveTab(_ url: URL) -> Task<Void, Never> {
         openFromInterface(url, focusesContent: true, prefersExistingWindow: false)
     }
 
     private func openFromInterface(_ url: URL, focusesContent: Bool, prefersExistingWindow: Bool) -> Task<Void, Never> {
-        let blankWindow = activeBlankTab()?.window
-        return enqueueBlankTabOpen(from: blankWindow) { [self] in
+        // 起点にするのは文書の無い窓だけ。文書の窓からの要求は起点を持たない(新しい窓・既存の窓)。
+        let documentlessWindow = ViewerWindowOpenPolicy.documentlessWindow(of: activeViewer())
+        return enqueueDocumentlessOpen(from: documentlessWindow) { [self] in
             await openViewer(
-                for: url, options: CLIOpenOptions(), relativeTo: blankWindow, focusesContent: focusesContent,
+                for: url, options: CLIOpenOptions(), relativeTo: documentlessWindow, focusesContent: focusesContent,
                 prefersExistingWindow: prefersExistingWindow
             )
         }
@@ -115,23 +110,24 @@ final class DocumentOpener {
     }
 
     /// ファイル選択パネルを表示し、選択されたファイルをビューアで開く。
-    /// 初期ディレクトリは手前の窓が表示中のファイルのディレクトリか空タブのサイドバーのフォルダ、
-    /// 無ければ（未オープン含む）ホームディレクトリを使う。
+    /// 初期ディレクトリは手前の窓が表示中のファイルのディレクトリか、文書が無ければサイドバーのフォルダ、
+    /// 窓が無ければホームディレクトリを使う。
     func presentOpenPanel() {
         let controller = activeViewer()
-        let blank = activeBlankTab()
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.directoryURL = OpenPanelDirectoryResolver.resolve(
-            currentFileDirectory: controller?.fileURL?.deletingLastPathComponent() ?? blank?.sidebarDirectory,
+            currentFileDirectory: controller
+                .map { $0.fileURL?.deletingLastPathComponent() ?? $0.fileListModel.currentDirectory },
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser
         )
+        // 手前が文書の無い窓なら、選んだ文書をその窓とそのタブへ開く。
+        let documentlessWindow = ViewerWindowOpenPolicy.documentlessWindow(of: controller)
         panel.begin { [weak self] response in
             guard response == .OK else { return }
-            if let blank {
-                // パネルの表示中に空タブが閉じても置き換わっても、行き先は openViewer の入口が決める。
-                guard let window = blank.window else { return }
-                self?.openInTabs(panel.urls, relativeTo: window)
+            if let documentlessWindow {
+                // パネルの表示中に窓が閉じても文書が入っても、行き先は openViewer の入口が決める。
+                self?.openInTabs(panel.urls, relativeTo: documentlessWindow)
                 return
             }
             // 複数選択は選択順にウィンドウが出る必要がある。1 件ずつ openViewer(for:) を
@@ -140,14 +136,14 @@ final class DocumentOpener {
         }
     }
 
-    /// 選択順にタブを開き、最初の文書だけを選択する。空タブは最初の成功時に置き換える。
+    /// 選択順にタブを開き、最初の文書だけを選択する。起点に文書が無ければ最初の文書をその窓で開く。
     ///
     /// 閉じた起点の扱いは `openViewer` の入口(`ViewerWindowOpenPolicy.resolveOrigin`)が決める。
     /// ここが持つのは「残りをどこへまとめるか」だけで、最初の文書が既存の無関係な窓を再利用した
     /// ときは、その窓を残りの起点にしない。利用者はその窓を選んでいない(TASK-922)。
     @discardableResult
     func openInTabs(_ urls: [URL], relativeTo sourceWindow: NSWindow) -> Task<Void, Never> {
-        enqueueBlankTabOpen(from: sourceWindow) { [self] in
+        enqueueDocumentlessOpen(from: sourceWindow) { [self] in
             var anchor = sourceWindow
             var selected: NSWindow?
             await SequentialOpener.open(urls) { url in
@@ -185,7 +181,7 @@ final class DocumentOpener {
         let isDirectory = await withBlockingWork { DirectoryLister.isDirectory(url) }
         if isDirectory {
             if allowsDirectories {
-                windowManager.blankTabs.openFolder(
+                windowManager.documentless.openFolder(
                     url,
                     options: options,
                     disposition: disposition,
@@ -194,9 +190,9 @@ final class DocumentOpener {
             }
             return nil
         }
-        // 既にどこかで開いていれば、起点の空タブに関わらず既存の窓を前面に出す。
+        // 既にどこかで開いていれば、起点の文書の無い窓に関わらず既存の窓を前面に出す。
         let reusesExisting = prefersExistingWindow && windowManager.hasReusableWindow(for: url)
-        // 解決を待つ間に起点が閉じた・置き換わった場合の行き先は、openViewer の入口が決める(TASK-917)。
+        // 解決を待つ間に起点が閉じた・文書が入った場合の行き先は、openViewer の入口が決める(TASK-917)。
         let controller = windowManager.openViewer(
             for: url, options: options, disposition: reusesExisting ? .currentTab : disposition,
             relativeTo: reusesExisting ? nil : sourceWindow, tabPlacement: placement

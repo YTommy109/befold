@@ -26,10 +26,11 @@ import SwiftUI
 /// 型の外から触ってよい API ではない。
 @MainActor
 final class ViewerWindowManager {
-    private(set) lazy var blankTabs = BlankTabCoordinator { [unowned self] in makeBlankTabSidebar(
-        directory: $0,
-        seed: $1
-    ) }
+    /// 文書を持たない窓(⌘T・フォルダーの一覧)の台帳と、それを開く口。
+    private(set) lazy var documentless = DocumentlessWindows(
+        makeController: { [unowned self] in makeDocumentlessController(opening: $0, options: $1, inheriting: $2) },
+        allControllers: { [unowned self] in allControllers }
+    )
 
     /// 正規化パス → そのファイルを表示中のコントローラ群。
     /// 操作中(アクティブ)のウィンドウのサイドバー切替を最優先するため、同一ファイルを
@@ -38,10 +39,10 @@ final class ViewerWindowManager {
     /// 他ウィンドウの有無に関わらず自ウィンドウを切り替える。
     private(set) var controllers: [String: [ViewerWindowController]] = [:]
 
-    /// 開いている全コントローラ(同一ファイルの重複ウィンドウも含む)。
+    /// 開いている全コントローラ(同一ファイルの重複ウィンドウと、文書の無い窓も含む)。
     /// 全ウィンドウへの一括反映(サイドバー・ツールバー再同期など)はこれを走査する。
     var allControllers: [ViewerWindowController] {
-        controllers.values.flatMap(\.self)
+        controllers.values.flatMap(\.self) + documentless.controllers
     }
 
     let sessionStore: SessionStore
@@ -67,7 +68,7 @@ final class ViewerWindowManager {
     let presentFileNotFound: (URL, (() -> Void)?) -> Void
     /// openViewer が生成するコントローラへ渡す ViewerStore の差し替え口。nil なら
     /// ViewerWindowController が従来どおり自前で生成する(本番の既定)。
-    let makeStore: ((URL) -> ViewerStore)?
+    let makeStore: (() -> ViewerStore)?
     /// openViewer が生成するコントローラへ渡すコンテンツペインの差し替え口。nil なら
     /// ViewerWindowController が従来どおり実 ViewerContentView(実 WKWebView)を生成する(本番の既定)。
     let makeContentView: (() -> AnyView)?
@@ -126,7 +127,7 @@ final class ViewerWindowManager {
         presentFileNotFound: @escaping (URL, (() -> Void)?) -> Void = { url, onRemoveBookmark in
             FileNotFoundUI.present(url: url, over: nil, onRemoveBookmark: onRemoveBookmark)
         },
-        makeStore: ((URL) -> ViewerStore)? = nil,
+        makeStore: (() -> ViewerStore)? = nil,
         makeContentView: (() -> AnyView)? = nil,
         gitFileIndex: any GitFileIndexing = GitCommandFileIndex(),
         recentRepositoriesStore: RecentRepositoriesStore,
@@ -160,9 +161,7 @@ final class ViewerWindowManager {
     /// Window メニューの一覧を各ウィンドウの選択中タブだけに揃える。
     /// 対象の組み立て(`allControllers` の走査)を呼び出し元へ漏らさないため、ここで委譲する。
     func syncWindowsMenuMembership() {
-        ViewerTabGrouping.syncWindowsMenuMembership(
-            among: allControllers.compactMap(\.window) + blankTabs.controllers.compactMap(\.window)
-        )
+        ViewerTabGrouping.syncWindowsMenuMembership(among: allControllers.compactMap(\.window))
     }
 
     /// このファイルを起点なしで開いたときに前面へ出す既存の窓があるか。
@@ -175,14 +174,22 @@ final class ViewerWindowManager {
     /// 非同期のファイル解決を待つ間に閉じられた窓を、タブの起点へ戻さないための照合。
     func containsOpenWindow(_ window: NSWindow) -> Bool {
         allControllers.contains { $0.window === window }
-            || blankTabs.controllers.contains { $0.window === window }
     }
 
     /// controller を key のコントローラ群へ登録する。
     /// 辞書 `controllers` の書き換えはこのファイルの register / detach だけに閉じている
     /// (`private(set)` のまま extension から直接触らせないための入口)。
+    /// 文書の無い窓に文書が入ったときもここを通るので、文書の無い窓の台帳から外す(窓はどちらか
+    /// 一方にだけ載る / TASK-944.2)。
     func register(_ controller: ViewerWindowController, forKey key: String) {
+        documentless.remove(controller)
         controllers[key, default: []].append(controller)
+    }
+
+    /// 文書を開かないまま閉じた窓を、文書の無い窓の台帳から外す。2 つの台帳を書き換えるのは
+    /// この型だけにする(窓はどちらか一方にだけ載る)。
+    func forget(_ controller: ViewerWindowController) {
+        documentless.remove(controller)
     }
 
     /// controller を key のコントローラ群から取り除き、空になったキーは辞書から消す。

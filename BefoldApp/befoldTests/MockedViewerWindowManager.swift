@@ -95,8 +95,8 @@ struct MockedViewerWindowManager {
     /// （`function_body_length`）。
     private static func makeStoreFactory(
         fileReader: InMemoryFileReader, defaults: UserDefaults
-    ) -> (URL) -> ViewerStore {
-        { _ in
+    ) -> () -> ViewerStore {
+        {
             ViewerStore(
                 watcherFactory: { _, _, _, _ in MockFileWatcher() },
                 fileReader: fileReader,

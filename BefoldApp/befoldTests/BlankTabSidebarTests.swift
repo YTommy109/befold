@@ -28,7 +28,7 @@ struct BlankTabSidebarTests {
         let source = try makeSource(in: fixture, collapsed: collapsed)
         fixture.sidebarState.recordToggle(!collapsed)
 
-        let blank = fixture.manager.blankTabs.open(relativeTo: source.window)
+        let blank = fixture.manager.documentless.open(relativeTo: source.window)
         defer { blank.close() }
 
         #expect(blank.sidebarCollapsible?.resolvedSidebarCollapsed == collapsed)
@@ -46,7 +46,7 @@ struct BlankTabSidebarTests {
         defer { fixture.closeAll() }
         let source = try makeSource(in: fixture, collapsed: false)
 
-        let blank = fixture.manager.blankTabs.open(relativeTo: source.window)
+        let blank = fixture.manager.documentless.open(relativeTo: source.window)
         defer { blank.close() }
 
         let toolbar = try #require(blank.window?.toolbar)
@@ -54,17 +54,21 @@ struct BlankTabSidebarTests {
         withExtendedLifetime(source.sidebar) {}
     }
 
-    /// 列挙するフォルダが決まらないので、サイドバーそのものを持たない。
-    @Test("起点の窓が無い空タブはサイドバーを持たない")
-    func noSourceHasNoSidebar() {
+    /// 起点の無い ⌘T はホームを起点に、畳んだサイドバーで始める(TASK-944 の決定)。最後の開閉操作は
+    /// 「開く」にしておき、それに引きずられていないことを測る。
+    @Test("起点の窓が無い空タブは、ホームを起点に畳んだサイドバーで始まる")
+    func noSourceStartsCollapsedAtHome() {
         let fixture = MockedViewerWindowManager(files: [])
         defer { fixture.closeAll() }
+        fixture.sidebarState.recordToggle(false)
 
-        let blank = fixture.manager.blankTabs.open(relativeTo: nil)
+        let blank = fixture.manager.documentless.open(relativeTo: nil)
         defer { blank.close() }
 
-        #expect(blank.inheritableSidebar == nil)
-        #expect(blank.sidebarCollapsible == nil)
+        #expect(blank.sidebarCollapsible?.resolvedSidebarCollapsed == true)
+        #expect(
+            blank.fileListModel.currentDirectory.normalizedPathKey == fixture.manager.shared.home.normalizedPathKey
+        )
     }
 
     @Test("空タブを起点にしても次の空タブが開閉とフォルダを引き継ぐ")
@@ -72,10 +76,10 @@ struct BlankTabSidebarTests {
         let fixture = MockedViewerWindowManager(files: [first])
         defer { fixture.closeAll() }
         let source = try makeSource(in: fixture, collapsed: false)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source.window)
+        let blank = fixture.manager.documentless.open(relativeTo: source.window)
         defer { blank.close() }
 
-        let next = fixture.manager.blankTabs.open(relativeTo: blank.window)
+        let next = fixture.manager.documentless.open(relativeTo: blank.window)
         defer { next.close() }
 
         #expect(next.sidebarCollapsible?.resolvedSidebarCollapsed == false)
@@ -95,7 +99,7 @@ struct BlankTabSidebarTests {
         let fixture = MockedViewerWindowManager(files: [first])
         defer { fixture.closeAll() }
         let source = try makeSource(in: fixture, collapsed: true)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source.window)
+        let blank = fixture.manager.documentless.open(relativeTo: source.window)
         defer { blank.close() }
         let window = try #require(blank.window)
         #expect(window.firstResponder === window)

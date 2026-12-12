@@ -58,7 +58,7 @@ enum SidebarPostSwitchSync {
     static func restoreSelection(on navigator: SidebarNavigator) {
         guard let host = navigator.host else { return }
         let model = navigator.fileListModel
-        guard let folder = host.presentedTarget?.folderURL else {
+        guard let folder = host.presentedTarget.folderURL else {
             model.selection = host.currentFileURL
             return
         }
