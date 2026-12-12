@@ -64,6 +64,21 @@ struct CLICheckCommandTests {
         #expect(result.message.contains("\(("graph TD;" as String).utf8.count) bytes"))
     }
 
+    /// --check は GUI で開けるかを答える。QuickLook 用の上限(2MB)ではなく GUI の上限で判定する(#812)。
+    @Test("QuickLook の上限を超えても GUI の上限内のテキストは開けると判定される")
+    func textBetweenQuickLookAndGUILimitsIsOpenable() async {
+        let url = URL(fileURLWithPath: "/tmp/large.mmd")
+        let size = ContentLoader.maxOneShotTextFileSizeBytes + 1
+        #expect(size < ContentLoader.maxTextFileSizeBytes)
+        let reader = InMemoryFileReader(files: [url.path: String(repeating: "a", count: size)])
+
+        let result = await CLICheckCommand.run(
+            url.path, fileReader: reader, resolveFileToOpen: resolve
+        )
+
+        #expect(result.exitCode == 0, "\(result.message)")
+    }
+
     @Test("存在しないパスはエラーになる")
     func missingPathFails() async {
         let reader = InMemoryFileReader()

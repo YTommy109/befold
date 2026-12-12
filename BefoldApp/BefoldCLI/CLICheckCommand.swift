@@ -54,8 +54,10 @@ public enum CLICheckCommand {
     /// 委譲することで、判定の実装元を GUI と 1 つに保つ。
     ///
     /// 代償としてファイルを全量読む。--check は 1 パスあたり 1 回の実行なので許容し、
-    /// ライブリロード用の dataHash 計算(oneShotLoad)と画像埋め込み(embedLocalImages)は
-    /// 判定に不要なため省く。
+    /// 画像埋め込み(embedLocalImages)は判定に不要なため省く。
+    ///
+    /// oneShotLoad は渡さない(GUI と同じ false)。hash を省けるのは利点だが、同じ引数が
+    /// QuickLook 用のサイズ上限(2MB)と文字コード走査の短縮も兼ねており、GUI と判定がずれる(#812)。
     private static func rejectReason(
         for fileType: FileType, target: URL, fileReader: any FileReading
     ) async -> RejectReason? {
@@ -67,7 +69,6 @@ public enum CLICheckCommand {
                 chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
             ),
-            oneShotLoad: true,
             embedLocalImages: false
         )
         switch outcome {
