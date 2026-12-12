@@ -285,6 +285,41 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+  # Xcode プロジェクトでのビルド(TASK-948.1)。QuickLook の appex、framework の同梱、
+  # CGitShim の HEADER_SEARCH_PATHS などは project.yml にしか無く、swift build では
+  # 組まれない。これまで xcodebuild はリリース(release.yml)でしか回っておらず、
+  # 壊れてもタグを打つまで気づけなかった。
+  # befold.xcodeproj はコミットしていない(.gitignore)ので、ここで毎回 xcodegen から
+  # 作り直す。手元で xcodegen generate を忘れた状態はここでは再現しない(CI には古い
+  # プロジェクトが無い)。ここで捕まえるのは project.yml と Xcode 側の設定の壊れ。
+  # 署名はリリースと違って証明書を使わず、Xcode の既定(ローカル実行用の署名)に任せる。
+  xcode-build:
+    needs: changes
+    if: github.event_name != 'schedule' && needs.changes.outputs.app == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    concurrency:
+      group: ci-xcode-build-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: BefoldApp
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.6'
+
+      - name: xcodegen をインストールする
+        run: brew install xcodegen
+
+      - name: Xcode プロジェクトを生成する
+        run: xcodegen generate
+
+      - name: Xcode プロジェクトでアプリをビルドする
+        run: xcodebuild build -scheme befold -destination 'platform=macOS' -derivedDataPath "$RUNNER_TEMP/xcode"
+
   js-test:
     # viewer.js は純粋ロジックのため安価な Ubuntu ランナーで回す
     needs: changes
