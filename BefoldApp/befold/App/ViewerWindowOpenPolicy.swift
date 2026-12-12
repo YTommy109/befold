@@ -41,6 +41,13 @@ enum ViewerWindowOpenPolicy {
         return ActiveViewerProvider.viewer(of: sourceWindow).flatMap { $0.fileURL == nil ? $0 : nil }
     }
 
+    /// 開くパネルと Quick Open の起点のフォルダー(TASK-944.3)。文書の親、文書が無ければサイドバーの
+    /// 表示中フォルダー。窓が無ければ nil(呼び出し側がホームなどへ倒す)。
+    @MainActor
+    static func originDirectory(of controller: ViewerWindowController?) -> URL? {
+        controller.map { $0.fileURL?.deletingLastPathComponent() ?? $0.fileListModel.currentDirectory }
+    }
+
     /// 文書の無い窓ならその窓(UI から開く要求の起点にする)。文書の窓なら nil。
     @MainActor
     static func documentlessWindow(of controller: ViewerWindowController?) -> NSWindow? {

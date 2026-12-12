@@ -15,28 +15,27 @@ final class AppQuickOpenEnvironment: QuickOpenEnvironment {
     /// 持って読むと、前面の窓と食い違う候補集合になる(TASK-480.3)。
     private let includesHiddenFiles: Bool
     private let fileReader: any FileReading
-    /// 候補の起点。いま開いているファイルか、空タブならサイドバーのフォルダ直下の仮のファイル。
-    /// 起点が無ければ nil。
-    private let currentFileURL: URL?
+    /// 候補の起点のフォルダー(`ViewerWindowOpenPolicy.originDirectory`)。窓が無ければ nil。
+    private let originDirectory: URL?
 
     init(
         gitIndex: any GitFileIndexing,
         recentDocumentsStore: RecentDocumentsStore,
         bookmarkStore: BookmarkStore,
         includesHiddenFiles: Bool,
-        currentFileURL: URL?,
+        originDirectory: URL?,
         fileReader: any FileReading = DefaultFileReader()
     ) {
         self.gitIndex = gitIndex
         self.recentDocumentsStore = recentDocumentsStore
         self.bookmarkStore = bookmarkStore
         self.includesHiddenFiles = includesHiddenFiles
-        self.currentFileURL = currentFileURL
+        self.originDirectory = originDirectory
         self.fileReader = fileReader
     }
 
     var baseDirectory: URL? {
-        currentFileURL?.deletingLastPathComponent()
+        originDirectory
     }
 
     var includingHiddenFiles: Bool {
@@ -54,13 +53,13 @@ final class AppQuickOpenEnvironment: QuickOpenEnvironment {
         let includingHiddenFiles = includingHiddenFiles
         let gitIndex = gitIndex
 
-        guard let currentFileURL else {
-            // 開いているファイルが無ければ探す起点も無い。履歴とブックマークだけを出す。
+        guard let originDirectory else {
+            // 窓が無ければ探す起点も無い。履歴とブックマークだけを出す。
             return await withBlockingWork(qos: .userInitiated) {
                 let home = FileManager.default.homeDirectoryForCurrentUser
                 return QuickOpenCandidates.collect(
                     root: home,
-                    anchorFile: home,
+                    anchorDirectory: home,
                     gitIndex: DisabledGitFileIndex(),
                     scanner: DirectoryFileScanner(maximumDepth: 0),
                     recentURLs: recentURLs,
@@ -72,11 +71,10 @@ final class AppQuickOpenEnvironment: QuickOpenEnvironment {
         return await withBlockingWork(qos: .userInitiated) {
             // ルート解決は索引に一本化する。ここで別の GitRepository を new してルート解決を
             // 重ねず、collect が引く追跡ファイル索引と同じ 1 回の解決結果を共有する。
-            let root = gitIndex.repositoryRoot(forFileAt: currentFileURL)
-                ?? currentFileURL.deletingLastPathComponent()
+            let root = gitIndex.repositoryRoot(forDirectoryAt: originDirectory) ?? originDirectory
             return QuickOpenCandidates.collect(
                 root: root,
-                anchorFile: currentFileURL,
+                anchorDirectory: originDirectory,
                 gitIndex: gitIndex,
                 scanner: DirectoryFileScanner(),
                 recentURLs: recentURLs,

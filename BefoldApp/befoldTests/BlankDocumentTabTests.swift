@@ -1,6 +1,7 @@
 import AppKit
 @testable import befold
 import BefoldKit
+import BefoldTestSupport
 import Testing
 
 @Suite
@@ -107,6 +108,30 @@ struct BlankDocumentTabTests {
         #expect(opened === blank)
         #expect(first.tabGroup?.windows == [first, blankWindow])
         #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+    }
+
+    /// 開くパネルと Quick Open はこの 1 つの値から起点を決める(TASK-944.3)。
+    @Test("窓の起点のフォルダーは、文書があればその親、無ければサイドバーの表示中フォルダー", testTimeLimit())
+    func originDirectoryFollowsDocumentOrSidebar() async throws {
+        let tmp = try TempDir()
+        defer { withExtendedLifetime(tmp) {} }
+        let file = try tmp.file(named: "a.md", contents: "fixture")
+        let inner = try tmp.file(atPath: "elsewhere/b.md", contents: "fixture")
+        let elsewhere = inner.deletingLastPathComponent()
+        let fixture = MockedViewerWindowManager(files: [file, inner], directories: [elsewhere])
+        defer { fixture.closeAll() }
+        let document = try #require(fixture.manager.openViewer(for: file))
+        // サイドバーを文書の外へ動かしても、起点は文書の親のまま。
+        document.fileListDidRequestNavigation(to: elsewhere)
+        await document.sidebar.awaitSettled()
+        #expect(document.fileListModel.currentDirectory.normalizedPathKey == elsewhere.normalizedPathKey)
+        let blank = fixture.manager.documentless.open(relativeTo: nil)
+        defer { blank.close() }
+
+        let origin = { ViewerWindowOpenPolicy.originDirectory(of: $0)?.normalizedPathKey }
+        #expect(origin(document) == file.deletingLastPathComponent().normalizedPathKey)
+        #expect(origin(blank) == fixture.manager.shared.home.normalizedPathKey)
+        #expect(ViewerWindowOpenPolicy.originDirectory(of: nil) == nil)
     }
 
     @Test("単独の空タブは閉じると管理台帳から消える")

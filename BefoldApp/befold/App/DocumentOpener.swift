@@ -116,11 +116,8 @@ final class DocumentOpener {
         let controller = activeViewer()
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.directoryURL = OpenPanelDirectoryResolver.resolve(
-            currentFileDirectory: controller
-                .map { $0.fileURL?.deletingLastPathComponent() ?? $0.fileListModel.currentDirectory },
-            homeDirectory: FileManager.default.homeDirectoryForCurrentUser
-        )
+        panel.directoryURL = ViewerWindowOpenPolicy.originDirectory(of: controller)
+            ?? FileManager.default.homeDirectoryForCurrentUser
         // 手前が文書の無い窓なら、選んだ文書をその窓とそのタブへ開く。
         let documentlessWindow = ViewerWindowOpenPolicy.documentlessWindow(of: controller)
         panel.begin { [weak self] response in

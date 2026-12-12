@@ -208,7 +208,7 @@ BefoldApp/
 | `ActiveViewerProvider` | 「いま操作対象のビューアウィンドウ」を引く手続きの定義点（Quick Open パネル表示中も `NSApp.mainWindow` が元ウィンドウを指す前提をここだけに置く） |
 | `DocumentOpener` | URL をビューアウィンドウで開く唯一の入口。逐次化・ディレクトリ判定（実 FS）・ファイル選択パネル。ディレクトリは中のファイルへ解決せず、その一覧を出す窓（`DocumentlessWindows.openFolder`）で開く（ADR 0013 決定 5） |
 | `MainMenuCoordinator` | メインメニューの組み立てと、Recent / Bookmarks / 最近使ったリポジトリへのデータ供給（各 `NSMenuDelegate` の保持） |
-| `QuickOpenCoordinator` | Quick Open パネルの保持、候補源（`AppQuickOpenEnvironment`）の組み立て、決定先を開く |
+| `QuickOpenCoordinator` | Quick Open パネルの保持、候補源（`AppQuickOpenEnvironment`）の組み立て、決定先を開く。候補の起点は手前の窓から `ViewerWindowOpenPolicy.originDirectory` が決めるフォルダー（文書の親、文書が無ければサイドバーの表示中フォルダー）で、⌘O のパネルの初期フォルダーも同じ値を使う（TASK-944.3）。git 索引はこのフォルダー自身が属するリポジトリで引く（`GitFileIndexing` の `forDirectoryAt:` 版） |
 | `AppCLIRequestReceiver` | 別プロセスの CLI 起動から転送された要求の受信。ACK 返送と `requestID` 単位の重複排除。**生成と同時に購読するため `AppDelegate.init` で eager に作る** |
 | `CLIShimCoordinator` | `/usr/local/bin/befold` の陳腐化チェックと設置、結果案内 |
 | `ViewerWindowManager` | ビューアウィンドウ（正規化パス → コントローラ）の生成・破棄と辞書の保持。文書を持たない窓は `DocumentlessWindows` が持つ。開閉に伴う記録の追随は持たず、`ViewerWindowSessionSync` へ委ねる |

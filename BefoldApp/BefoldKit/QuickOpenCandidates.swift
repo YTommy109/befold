@@ -84,15 +84,14 @@ public struct QuickOpenCandidateSet: Equatable, Sendable {
 public enum QuickOpenCandidates {
     /// - Parameters:
     ///   - root: 表示パスの基準であり、git 管理外のときの走査の起点。
-    ///   - anchorFile: 追跡ファイル索引を引く起点となる「開いているファイル」。`gitIndex` は
-    ///     ファイルの所属リポジトリを解決するため、ここには走査対象のルート(ディレクトリ)ではなく
-    ///     ファイル URL を渡す。ルートを渡すと索引がルートの親を起点に解決し、常に取りこぼす。
+    ///   - anchorDirectory: 追跡ファイル索引を引く起点のフォルダー(窓の起点のフォルダー)。
+    ///     このフォルダー自身が属するリポジトリの索引を引く(`trackedFileIndex(forDirectoryAt:)`)。
     ///   - gitIndex: 追跡ファイル索引。nil を返す(= git 管理外)なら `scanner` に切り替える。
     ///   - includingHiddenFiles: 隠しファイルを候補に含めるか。独自設定を持たず、
     ///     呼び出し元(`SidebarDisplayDefaults`)の値をそのまま渡す。
     public static func collect(
         root: URL,
-        anchorFile: URL,
+        anchorDirectory: URL,
         gitIndex: any GitFileIndexing,
         scanner: DirectoryFileScanner,
         recentURLs: [URL],
@@ -101,7 +100,7 @@ public enum QuickOpenCandidates {
     ) -> QuickOpenCandidateSet {
         let indexed: [URL]
         let isTruncated: Bool
-        if let trackedIndex = gitIndex.trackedFileIndex(forFileAt: anchorFile) {
+        if let trackedIndex = gitIndex.trackedFileIndex(forDirectoryAt: anchorDirectory) {
             indexed = trackedIndex.allCandidates
             isTruncated = false
         } else {

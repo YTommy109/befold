@@ -48,6 +48,17 @@ public extension GitFileIndexing {
         repositoryRoot(forFileAt: url.appendingPathComponent("_"))
     }
 
+    /// ディレクトリ**そのもの**が属するリポジトリの追跡ファイル索引。契約合わせは
+    /// `repositoryRoot(forDirectoryAt:)` と同じ。
+    func trackedFileIndex(forDirectoryAt url: URL) -> SuffixPathIndex? {
+        trackedFileIndex(forFileAt: url.appendingPathComponent("_"))
+    }
+
+    /// ディレクトリ**そのもの**が属するリポジトリの索引を先に用意する。
+    func warm(forDirectoryAt url: URL) {
+        warm(forFileAt: url.appendingPathComponent("_"))
+    }
+
     /// `repositoryRoot(forDirectoryAt:)` と同じ契約合わせを、検出結果を保ったまま行う。
     func repositoryRootLookup(forDirectoryAt url: URL) -> GitRootLookup {
         repositoryRootLookup(forFileAt: url.appendingPathComponent("_"))
