@@ -170,6 +170,7 @@ targets:
     sources:
       - path: befold
         excludes:
+          - "App/ZoomStore.swift"
           - "Resources/**"
           - Info.plist
           - befold.entitlements
