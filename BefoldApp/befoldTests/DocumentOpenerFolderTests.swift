@@ -17,17 +17,17 @@ struct DocumentOpenerFolderTests {
         let file = hasFile ? try tmp.file(named: "first.md", contents: "fixture") : nil
         let fixture = MockedViewerWindowManager(files: file.map { [$0] } ?? [], directories: [tmp.url])
         defer { fixture.closeAll() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { nil })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil })
 
         await opener.openViewer(for: tmp.url).value
 
-        #expect(fixture.manager.allControllers.isEmpty, "ディレクトリの中のファイルを開いた")
-        let folderWindow = try #require(fixture.manager.blankTabs.controllers.first)
+        #expect(fixture.manager.controllers.isEmpty, "ディレクトリの中のファイルを開いた")
+        let folderWindow = try #require(fixture.manager.documentless.controllers.first)
         defer { folderWindow.close() }
         #expect(folderWindow.presentationIntent.target == .folder(tmp.url))
         #expect(folderWindow.presentedTarget == .folder(tmp.url))
         #expect(folderWindow.window?.title == tmp.url.lastPathComponent)
-        #expect(folderWindow.sidebarDirectory == tmp.url)
+        #expect(folderWindow.fileListModel.currentDirectory == tmp.url)
     }
 
     /// 一覧の窓の中でフォルダーに入ったら、その一覧へ移る。文書には置き換わらない。
@@ -39,7 +39,7 @@ struct DocumentOpenerFolderTests {
         let sub = inner.deletingLastPathComponent()
         let fixture = MockedViewerWindowManager(files: [inner], directories: [tmp.url, sub])
         defer { fixture.closeAll() }
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             tmp.url,
             options: CLIOpenOptions(),
             disposition: .currentTab,
@@ -53,8 +53,8 @@ struct DocumentOpenerFolderTests {
 
         #expect(folderWindow.presentationIntent.target == .folder(sub))
         #expect(folderWindow.window?.title == "sub")
-        #expect(!folderWindow.isClosed)
-        #expect(fixture.manager.allControllers.isEmpty)
+        #expect(fixture.manager.documentless.controllers.contains { $0 === folderWindow })
+        #expect(fixture.manager.controllers.isEmpty)
     }
 
     /// 文書タブと同じく、サイドバーでフォルダー行を選ぶとその一覧を出す。
@@ -65,9 +65,9 @@ struct DocumentOpenerFolderTests {
         let fixture = MockedViewerWindowManager(files: [origin], directories: [sub])
         defer { fixture.closeAll() }
         let source = try #require(fixture.manager.openViewer(for: origin)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        #expect(blank.presentedTarget == nil)
+        #expect(blank.presentedTarget == .empty)
 
         blank.fileListDidSelectFolder(sub)
 
@@ -84,7 +84,7 @@ struct DocumentOpenerFolderTests {
         var options = CLIOpenOptions()
         options.showHiddenFiles = true
 
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             dir,
             options: options,
             disposition: .currentTab,
@@ -109,7 +109,7 @@ struct DocumentOpenerFolderTests {
         var options = CLIOpenOptions()
         options.showSidebar = showSidebar
 
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             dir,
             options: options,
             disposition: .currentTab,
@@ -130,7 +130,7 @@ struct DocumentOpenerFolderTests {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let fixture = MockedViewerWindowManager(files: [], directories: [tmp.url, folder])
         defer { fixture.closeAll() }
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             folder,
             options: CLIOpenOptions(),
             disposition: .currentTab,
@@ -142,7 +142,7 @@ struct DocumentOpenerFolderTests {
 
         folderWindow.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
 
-        #expect(folderWindow.presentedTarget == nil)
+        #expect(folderWindow.presentedTarget == .empty)
         #expect(folderWindow.window?.title == String(localized: "menu.file.newTab", bundle: .l10n))
     }
 
@@ -176,13 +176,13 @@ struct DocumentOpenerFolderTests {
         defer { withExtendedLifetime(tmp) {} }
         let fixture = MockedViewerWindowManager(files: [], directories: [tmp.url])
         defer { fixture.closeAll() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { nil })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil })
 
         await opener.openViewer(for: tmp.url).value
         await opener.openViewer(for: tmp.url).value
 
-        defer { fixture.manager.blankTabs.controllers.forEach { $0.close() } }
-        #expect(fixture.manager.blankTabs.controllers.count == 1)
+        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
+        #expect(fixture.manager.documentless.controllers.count == 1)
     }
 
     /// 開き方ごとの規則は文書の窓と同じ表(`ViewerWindowOpenPolicy.reusableWindow`)を通る。
@@ -192,22 +192,22 @@ struct DocumentOpenerFolderTests {
         let dir = URL(fileURLWithPath: "/mock/folder")
         let fixture = MockedViewerWindowManager(files: [], directories: [dir])
         defer { fixture.closeAll() }
-        let first = fixture.manager.blankTabs.openFolder(
+        let first = fixture.manager.documentless.openFolder(
             dir,
             options: CLIOpenOptions(),
             disposition: .currentTab,
             relativeTo: nil
         )
 
-        let second = fixture.manager.blankTabs.openFolder(
+        let second = fixture.manager.documentless.openFolder(
             dir,
             options: CLIOpenOptions(),
             disposition: disposition,
             relativeTo: nil
         )
 
-        defer { fixture.manager.blankTabs.controllers.forEach { $0.close() } }
-        #expect(fixture.manager.blankTabs.controllers.count == expectedCount)
+        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
+        #expect(fixture.manager.documentless.controllers.count == expectedCount)
         #expect((first === second) == (expectedCount == 1))
     }
 
@@ -223,7 +223,7 @@ struct DocumentOpenerFolderTests {
         var options = CLIOpenOptions()
         options.comparisonTarget = .head
 
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             tmp.url, options: options, disposition: .currentTab, relativeTo: nil
         )
         defer { folderWindow.close() }
@@ -239,22 +239,41 @@ struct DocumentOpenerFolderTests {
         let dir = URL(fileURLWithPath: "/mock/folder")
         let fixture = MockedViewerWindowManager(files: [], directories: [dir])
         defer { fixture.closeAll() }
-        let folderWindow = fixture.manager.blankTabs.openFolder(
+        let folderWindow = fixture.manager.documentless.openFolder(
             dir,
             options: CLIOpenOptions(),
             disposition: .currentTab,
             relativeTo: nil
         )
-        defer { fixture.manager.blankTabs.controllers.forEach { $0.close() } }
+        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
         var options = CLIOpenOptions()
         options.showHiddenFiles = true
         options.comparisonTarget = .head
 
-        fixture.manager.blankTabs.openFolder(dir, options: options, disposition: .currentTab, relativeTo: nil)
+        fixture.manager.documentless.openFolder(dir, options: options, disposition: .currentTab, relativeTo: nil)
 
         let navigator = try #require(folderWindow.inheritableSidebar)
         #expect(navigator.fileListModel.display.showHiddenFiles)
         #expect(folderWindow.comparisonTarget == .head)
+    }
+
+    /// 再利用の候補は文書のある窓も含む(TASK-944 の決定)。文書の窓がサイドバーでそのフォルダーの
+    /// 一覧を出していれば、同じフォルダーを開くとその窓が前面に出る。新しい一覧の窓は作らない。
+    @Test("文書の窓が同じフォルダーの一覧を出していれば、それを再利用する")
+    func folderListingInDocumentWindowIsReused() throws {
+        let dir = URL(fileURLWithPath: "/mock/folder")
+        let doc = URL(fileURLWithPath: "/mock/a.md")
+        let fixture = MockedViewerWindowManager(files: [doc], directories: [dir])
+        defer { fixture.closeAll() }
+        let documentWindow = try #require(fixture.manager.openViewer(for: doc))
+        documentWindow.fileListDidSelectFolder(dir)
+
+        let opened = fixture.manager.documentless.openFolder(
+            dir, options: CLIOpenOptions(), disposition: .currentTab, relativeTo: nil
+        )
+
+        #expect(opened === documentWindow)
+        #expect(fixture.manager.documentless.controllers.isEmpty)
     }
 
     // MARK: - Open elsewhere (TASK-930.8)
@@ -273,7 +292,7 @@ struct DocumentOpenerFolderTests {
         let sub = base.appendingPathComponent("sub", isDirectory: true)
         let fixture = MockedViewerWindowManager(files: [doc], directories: [base, sub])
         defer { fixture.closeAll() }
-        defer { fixture.manager.blankTabs.controllers.forEach { $0.close() } }
+        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
         let sourceWindow: NSWindow
         switch source {
         case .documentWindow:
@@ -281,7 +300,7 @@ struct DocumentOpenerFolderTests {
             sourceWindow = try #require(controller.window)
             controller.fileListDidRequestOpenElsewhere(sub, disposition: disposition)
         case .folderWindow:
-            let folder = fixture.manager.blankTabs.openFolder(
+            let folder = fixture.manager.documentless.openFolder(
                 base,
                 options: CLIOpenOptions(),
                 disposition: .currentTab,
@@ -291,8 +310,8 @@ struct DocumentOpenerFolderTests {
             folder.fileListDidRequestOpenElsewhere(sub, disposition: disposition)
         }
 
-        let opened = try #require(fixture.manager.blankTabs.controllers.first { $0.presentedTarget == .folder(sub) })
-        #expect(fixture.manager.allControllers.count == (source == .documentWindow ? 1 : 0), "フォルダーで文書の窓を作った")
+        let opened = try #require(fixture.manager.documentless.controllers.first { $0.presentedTarget == .folder(sub) })
+        #expect(fixture.manager.controllers.count == (source == .documentWindow ? 1 : 0), "フォルダーで文書の窓を作った")
         let sharesTabGroup = opened.window?.tabGroup != nil && opened.window?.tabGroup === sourceWindow.tabGroup
         #expect(sharesTabGroup == (disposition == .newTab))
     }

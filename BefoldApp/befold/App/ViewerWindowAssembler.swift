@@ -59,23 +59,20 @@ enum ViewerWindowAssembler {
         return ViewerToolbarController(window: window, host: controller, hasSidebar: controller.kind.allowsSidebar)
     }
 
-    /// - Parameter position: 空タブを置き換えるときの位置。nil なら開き方が決める起点
-    ///   (`ViewerWindowOpening.sidebarDirectory`)から始める。
+    /// 起点のフォルダーは開き方(`ViewerWindowOpening.sidebarDirectory`)だけが決める。
     /// - Parameter shared: 上位フォルダー移動の上限(`home`)と表示 4 値の既定値を読む。
     static func makeSidebarNavigator(
-        opening: ViewerWindowOpening, position: SidebarPosition?, shared: ViewerWindowDependencies,
+        opening: ViewerWindowOpening, shared: ViewerWindowDependencies,
         git: any SidebarGitReading, overrides: SidebarDisplayOverrides
     ) -> SidebarNavigator {
         // 初期一覧は空で始め、attach 直後の refreshFileList()（非同期の DirectoryLister.listingAsync）に
         // 埋めさせる。ウィンドウ生成時だけ同期列挙する経路を持たないことで、ネットワーク
         // ボリューム上のフォルダでもウィンドウ表示がディレクトリ列挙を待たない。
-        let navigator = SidebarNavigator(
-            currentDirectory: position?.currentDirectory ?? opening.sidebarDirectory(home: shared.home),
+        SidebarNavigator(
+            currentDirectory: opening.sidebarDirectory(home: shared.home),
             entries: [], selection: opening.documentURL, home: shared.home,
             displayDefaults: shared.displayDefaults, overrides: overrides, git: git
         )
-        if let position { navigator.updateRootDirectory(with: position.rootDirectory) }
-        return navigator
     }
 
     /// その原点に既に別のビューアウィンドウが居るか。

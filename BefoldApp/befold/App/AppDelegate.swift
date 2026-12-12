@@ -38,8 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let windowManager = ViewerWindowManagerFactory.make(stores: stores)
         let documentOpener = DocumentOpener(
             windowManager: windowManager,
-            activeViewer: ActiveViewerProvider.fromMainWindow,
-            activeBlankTab: ActiveViewerProvider.blankTabFromMainWindow
+            activeViewer: ActiveViewerProvider.fromMainWindow
         )
         let sessionRestorer = SessionRestorer(sessionStore: stores.sessionStore, windowManager: windowManager)
         self.stores = stores
@@ -54,7 +53,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             stores: stores,
             gitIndex: windowManager.gitFileIndex,
             activeViewer: ActiveViewerProvider.fromMainWindow,
-            activeBlankTab: ActiveViewerProvider.blankTabFromMainWindow,
             openWithoutViewer: { documentOpener.openInActiveTab($0) }
         )
         // 購読はここで始める。起動処理の後段へ倒すと、起動と同時に届いた CLI 要求の
@@ -136,10 +134,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // 文書を開いていない窓が前面なら、アクティブの記録は直前の値のまま残す。
-        if let controller = ActiveViewerProvider.fromMainWindow(), let fileURL = controller.fileURL {
-            stores.sessionStore.noteActivated(fileURL, kind: controller.kind)
-        }
+        // キー化と同じ口を通す(文書を開いていない窓なら、アクティブの記録は直前の値のまま残す)。
+        ActiveViewerProvider.fromMainWindow().map(windowManager.sessionSync.noteActivated)
         // 終了時は windowWillClose が発火しないことがあるため、リポジトリ単位のタブ構成も
         // セッション全体のレイアウトと同じタイミングでスナップショットしておく。
         windowManager.recordAllRecentRepositoryTabGroups()
@@ -170,7 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func newWindowForTab(_ sender: Any?) {
-        windowManager.blankTabs.open(relativeTo: (sender as? NSWindow) ?? NSApp.keyWindow)
+        windowManager.documentless.open(relativeTo: (sender as? NSWindow) ?? NSApp.keyWindow)
     }
 
     func openFilesInTabs(_ urls: [URL], relativeTo window: NSWindow) {
@@ -280,13 +276,7 @@ extension AppDelegate: NSMenuItemValidation {
         guard let action = menuItem.action, let change = Self.sidebarChange(for: action) else {
             return true
         }
-        let controller = ActiveViewerProvider.fromMainWindow()
-        let model = controller?.fileListModel
-        let state = SidebarDisplayMenuState(
-            activeWindow: model?.display.settings,
-            canFilterChangedFiles: model?.canFilterChangedFiles ?? false,
-            allowsSidebar: controller?.kind.allowsSidebar ?? false
-        )
+        let state = SidebarDisplayMenuState.of(ActiveViewerProvider.fromMainWindow())
         switch change {
         case .toggleHiddenFiles:
             menuItem.title = state.hidesHiddenFiles

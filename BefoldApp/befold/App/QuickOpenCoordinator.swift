@@ -10,7 +10,6 @@ final class QuickOpenCoordinator {
     private let stores: AppStores
     private let gitIndex: any GitFileIndexing
     private let activeViewer: ActiveViewerProvider.Provide
-    private let activeBlankTab: ActiveViewerProvider.ProvideBlankTab
     private let openWithoutViewer: @MainActor (URL) -> Void
     private lazy var panelController = QuickOpenPanelController(
         makeEnvironment: { [weak self] in self?.makeEnvironment() },
@@ -20,18 +19,16 @@ final class QuickOpenCoordinator {
     /// - Parameters:
     ///   - gitIndex: ウィンドウと共有する git 追跡ファイルの索引。パネルを開くたびに
     ///     index の列挙と照合索引の構築をやり直さないため、必ず共有インスタンスを渡す(既定値は持たせない)。
-    ///   - openWithoutViewer: 手前に文書タブが無いときの開き先。手前の空タブの置き換えもここが担う。
+    ///   - openWithoutViewer: 手前に窓が無いときの開き先。
     init(
         stores: AppStores,
         gitIndex: any GitFileIndexing,
         activeViewer: @escaping ActiveViewerProvider.Provide,
-        activeBlankTab: @escaping ActiveViewerProvider.ProvideBlankTab,
         openWithoutViewer: @escaping @MainActor (URL) -> Void
     ) {
         self.stores = stores
         self.gitIndex = gitIndex
         self.activeViewer = activeViewer
-        self.activeBlankTab = activeBlankTab
         self.openWithoutViewer = openWithoutViewer
     }
 
@@ -46,8 +43,10 @@ final class QuickOpenCoordinator {
         // パネルは canBecomeMain=false のため、表示中でも mainWindow は元のビューアの
         // まま。専用の状態を持たず activeViewer から都度引く。
         let controller = activeViewer()
-        let blank = activeBlankTab()
-        let currentFileURL = controller?.fileURL ?? blank?.quickOpenAnchor
+        // 文書の無い窓は、サイドバーのフォルダ直下の存在しないファイルで起点を表す(TASK-944.3 で整理する)。
+        let currentFileURL = controller.map {
+            $0.fileURL ?? $0.fileListModel.currentDirectory.appendingPathComponent(".befold-blank-tab")
+        }
         if let currentFileURL {
             gitIndex.warm(forFileAt: currentFileURL)
         }
@@ -56,7 +55,7 @@ final class QuickOpenCoordinator {
             recentDocumentsStore: stores.recentDocumentsStore,
             bookmarkStore: stores.bookmarkStore,
             // 窓があればその窓のライブ値、無ければ次に開く窓の初期値(保存された既定値)。
-            includesHiddenFiles: (controller?.fileListModel ?? blank?.inheritableSidebar?.fileListModel)?.display
+            includesHiddenFiles: controller?.fileListModel.display
                 .showHiddenFiles
                 ?? stores.displayDefaults.settings.showHiddenFiles,
             currentFileURL: currentFileURL
@@ -64,7 +63,7 @@ final class QuickOpenCoordinator {
     }
 
     /// Quick Open の決定先を開く。決定時点で操作対象のビューアウィンドウがあればそこで
-    /// 切り替え、無ければ(全ウィンドウを閉じた場合・手前が空タブの場合)`openWithoutViewer` へ渡す。
+    /// 切り替え(文書の無い窓ならその窓に文書が入る)、無ければ(全ウィンドウを閉じた場合)`openWithoutViewer` へ渡す。
     /// 決定経路(onOpen)はパネルを畳んでから呼ばれるため、mainWindow は残存ビューアを指す。
     private func open(_ url: URL) {
         guard let controller = activeViewer() else {

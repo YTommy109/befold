@@ -82,12 +82,19 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
         noteClosedIfNoWindowRemains(for: oldURL)
     }
 
+    /// 前面になった窓の記録。キー化とアプリ終了(`AppDelegate.applicationShouldTerminate`)が通る
+    /// 唯一の口。文書を開いていない窓は記録しない。
+    func noteActivated(_ controller: ViewerWindowController) {
+        guard let fileURL = controller.fileURL else { return }
+        manager.sessionStore.noteActivated(fileURL, kind: controller.kind)
+    }
+
     // MARK: - ViewerWindowControllerDelegate
 
     func viewerWindowWillClose(_ controller: ViewerWindowController) {
         manager.recentRepositories.recordTabGroup(of: controller)
         // 文書を開かないまま閉じた窓は台帳にもセッションにも載っていない。
-        guard let fileURL = controller.fileURL else { return }
+        guard let fileURL = controller.fileURL else { return manager.forget(controller) }
         manager.detach(controller, fromKey: fileURL.normalizedPathKey)
         noteClosedIfNoWindowRemains(for: fileURL)
     }
@@ -99,9 +106,7 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
     func viewerWindowDidBecomeKey(_ controller: ViewerWindowController) {
         // 種別のゲートは SessionStore が持つ(TASK-616)。ここで `if` を書くと、同じストアを
         // 外から触る AppDelegate 側だけゲートを落とせてしまう。
-        if let fileURL = controller.fileURL {
-            manager.sessionStore.noteActivated(fileURL, kind: controller.kind)
-        }
+        noteActivated(controller)
         // タブグループが壊れていない状態を観測できる唯一の契機。ここで記録しておかないと、
         // タブを複数開いたウィンドウの構成は close 時には既に失われている。
         manager.recentRepositories.recordTabGroup(of: controller)

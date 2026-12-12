@@ -9,20 +9,19 @@ import AppKit
 enum ActiveViewerProvider {
     /// 現在のビューアウィンドウを返す手続き。無ければ nil。
     typealias Provide = @MainActor () -> ViewerWindowController?
-    /// 手前の空タブを返す手続き。無ければ nil。
-    typealias ProvideBlankTab = @MainActor () -> BlankTabWindowController?
 
     /// Quick Open パネル(`NSPanel`, `canBecomeMain = false`)がキーを奪っている間も
     /// `NSApp.mainWindow` は元のビューアウィンドウを指し続けるため、パネル表示中でも
     /// 正しい元ウィンドウを引ける。元ウィンドウが閉じられていれば残存ウィンドウを返す。
     @MainActor
     static func fromMainWindow() -> ViewerWindowController? {
-        NSApp.mainWindow?.windowController as? ViewerWindowController
+        viewer(of: NSApp.mainWindow)
     }
 
-    /// 手前の窓が空タブならそれを返す。UI から文書を開く経路の置き換え先。
+    /// 窓をビューアとして引く。`fromMainWindow` の中身で、テストが手前の窓を作らずに
+    /// 同じ求め方を通すための口(GitHub #814 のテスト)。
     @MainActor
-    static func blankTabFromMainWindow() -> BlankTabWindowController? {
-        NSApp.mainWindow?.windowController as? BlankTabWindowController
+    static func viewer(of window: NSWindow?) -> ViewerWindowController? {
+        window?.windowController as? ViewerWindowController
     }
 }

@@ -42,8 +42,18 @@ extension ViewerWindowManager {
             isOpen: containsOpenWindow
         )
         let sourceWindow = origin.sourceWindow
-        let blank = ViewerWindowOpenPolicy.blankTabToReplace(origin.disposition, relativeTo: sourceWindow)
+        // 文書の無い窓を起点にした要求は、その窓の中で開く(TASK-944.2)。
+        if let host = ViewerWindowOpenPolicy.documentlessHost(origin.disposition, relativeTo: sourceWindow) {
+            host.switchFile(to: url)
+            ViewerDisplayOptionsApplier.apply(options, to: host, forceSidebarVisible: forceSidebarVisible)
+            NSApp.activate()
+            host.focusWindow()
+            return host
+        }
         let disposition = ViewerWindowOpenPolicy.effectiveDisposition(origin.disposition, relativeTo: sourceWindow)
+        // 先の要求が起点に文書を入れていた(`.currentTab` を新しいタブへ読み替えた)。利用者が選んだ
+        // 文書なので、起点の直後に置いて手前に出す。
+        let landsBesideSource = origin.disposition == .currentTab && disposition == .newTab
 
         let key = url.normalizedPathKey
         // 既存ウィンドウを再利用できる条件は disposition ごとに reusableController が決める。
@@ -64,18 +74,15 @@ extension ViewerWindowManager {
             if let window = existing.window {
                 ViewerTabGrouping.selectTab(window)
             }
-            blank?.close(replacedBy: existing.window)
             return existing
         }
 
         // 起点の窓が同じフォルダを列挙済みなら、その結果を新しい窓の出発点にする
         // (TASK-532)。一覧は disposition では絞らない——新規タブでも新規ウィンドウでも、
         // 同じ一覧を出すなら空から作り直す理由が無い。開閉だけはタブに限って引き継ぐ。
-        let seed = SidebarInheritance.seed(
-            from: sourceWindow, opensAsTab: disposition == .newTab, replacing: blank, opening: url
-        )
+        let seed = SidebarInheritance.seed(from: sourceWindow, opensAsTab: disposition == .newTab)
         let controller = makeController(
-            for: url, options: options, forceSidebarVisible: forceSidebarVisible,
+            opening: .document(url), options: options, forceSidebarVisible: forceSidebarVisible,
             kind: disposition == .slide ? .slide : .viewer,
             inheriting: seed
         )
@@ -87,14 +94,13 @@ extension ViewerWindowManager {
         // 新しいタブは背面で開き、表示も焦点も起点に留める(Safari の cmd+クリックと同じ。TASK-611)。
         ViewerTabGrouping.present(
             controller.window, asTabOf: disposition == .newTab ? sourceWindow : nil,
-            placement: blank != nil || origin.redirectedToReplacement ? .afterSource : tabPlacement,
-            select: origin.selectsNewTab || blank != nil || disposition != .newTab
+            placement: landsBesideSource ? .afterSource : tabPlacement,
+            select: landsBesideSource || disposition != .newTab
         ) {
             controller.showWindow(nil)
         }
         sessionSync.noteOpened(url, in: controller)
         recentRepositories.recordIfNeeded(for: url, controller: controller)
-        blank?.close(replacedBy: controller.window)
         return controller
     }
 
@@ -106,11 +112,24 @@ extension ViewerWindowManager {
         return { [bookmarkStore = shared.bookmarkStore] in bookmarkStore.remove(url) }
     }
 
+    /// 文書の無い窓(`DocumentlessWindows`)の生成と delegate の配線。台帳への登録は呼び出し側が行う。
+    func makeDocumentlessController(
+        opening: ViewerWindowOpening, options: CLIOpenOptions, inheriting seed: SidebarInheritance.Seed
+    ) -> ViewerWindowController {
+        // フォルダーを開いた窓はサイドバーを出して始める(`--no-sidebar` が優先。文書の窓と同じ解決順)。
+        let controller = makeController(
+            opening: opening, options: options, forceSidebarVisible: opening.initialTarget.folderURL != nil,
+            kind: .viewer, inheriting: seed
+        )
+        controller.delegate = sessionSync
+        return controller
+    }
+
     /// 新規ウィンドウのコントローラを、初期表示状態(サイドバー開閉・ウィンドウ枠)を
     /// 解決したうえで生成する。共有依存の渡し先はここ 1 箇所で、渡し忘れれば
     /// コンパイルが落ちる(既定値を持たない引数として受けている)。
     private func makeController(
-        for url: URL, options: CLIOpenOptions, forceSidebarVisible: Bool,
+        opening: ViewerWindowOpening, options: CLIOpenOptions, forceSidebarVisible: Bool,
         kind: ViewerWindowKind, inheriting seed: SidebarInheritance.Seed
     ) -> ViewerWindowController {
         // 解決の規則は ViewerWindowOpenPolicy が持つ(純粋な判定)。ここでは記憶へ書き戻さない。
@@ -127,7 +146,7 @@ extension ViewerWindowManager {
         let initialFrameDescriptor = windowFrame.lastUserAdjustedFrameDescriptor(for: kind)
 
         return ViewerWindowController(
-            opening: .document(url),
+            opening: opening,
             shared: shared,
             diffLoader: diffLoader,
             gitFileIndex: gitFileIndex,
@@ -140,11 +159,23 @@ extension ViewerWindowManager {
             inheriting: seed,
             showLineNumbersOverride: options.showLineNumbers,
             cliOverrides: CLIDisplayOverrides(options),
-            store: makeStore?(url),
+            store: makeStore?(),
             makeContentView: makeContentView,
             openFileElsewhere: { [weak self] in
                 self?.openElsewhere($0, disposition: $1, placement: $2, relativeTo: $3)
             }
         )
+    }
+
+    /// サイドバーの「新しいタブ/ウィンドウで開く」の振り分け。フォルダーならその一覧の窓
+    /// (`DocumentlessWindows.openFolder`)、ファイルなら文書の窓を開く。種別はファイルシステムの事実で決める。
+    func openElsewhere(
+        _ url: URL, disposition: OpenDisposition, placement: NewTabPlacement, relativeTo sourceWindow: NSWindow?
+    ) {
+        guard fileReader.isDirectory(at: url) else {
+            openViewer(for: url, disposition: disposition, relativeTo: sourceWindow, tabPlacement: placement)
+            return
+        }
+        documentless.openFolder(url, options: CLIOpenOptions(), disposition: disposition, relativeTo: sourceWindow)
     }
 }

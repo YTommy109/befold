@@ -6,8 +6,9 @@ import BefoldKit
 enum ViewerWindowOpenPolicy {
     /// 起点の窓を踏まえて解釈し直した disposition(TASK-615)。
     ///
-    /// 起点が空タブの `.currentTab` は `blankTabToReplace` の置き換えなので、`.newTab` として扱う
-    /// (同じタブグループの重複抑止とタブ結合はそのまま効く)。
+    /// 起点を名指しした `.currentTab`(文書の無い窓を起点にした要求。`documentlessHost` を参照)で、
+    /// 起点に先の要求が既に文書を入れていたら、`.newTab` として扱う。起点の文書を上書きしない
+    /// (TASK-944.2)。
     ///
     /// 起点がタブへ合流しない種別(`joinsTabs == false`)なら、`.newTab` は成立しないので
     /// `.newWindow` として扱う。スライド窓の `tabbingMode = .disallowed` が止めるのは
@@ -21,7 +22,7 @@ enum ViewerWindowOpenPolicy {
     static func effectiveDisposition(
         _ disposition: OpenDisposition, relativeTo sourceWindow: NSWindow?
     ) -> OpenDisposition {
-        if blankTabToReplace(disposition, relativeTo: sourceWindow) != nil { return .newTab }
+        if disposition == .currentTab, ActiveViewerProvider.viewer(of: sourceWindow)?.fileURL != nil { return .newTab }
         guard disposition == .newTab,
               let controller = sourceWindow?.windowController as? ViewerWindowController,
               !controller.kind.joinsTabs
@@ -29,64 +30,58 @@ enum ViewerWindowOpenPolicy {
         return .newWindow
     }
 
-    /// この要求で置き換える空タブ。新しいタブ(`.newTab`)や別の窓の要求では置き換えない。
+    /// この要求をその場で受ける文書の無い窓(TASK-944.2)。起点を名指しした `.currentTab` は、
+    /// 文書の無い窓を起点にした要求(UI から開く・ドロップ・開くパネル)だけが送る。その窓に
+    /// まだ文書が無ければ、窓の中で切り替えて文書を開く(文書の窓のサイドバー選択と同じ)。
     @MainActor
-    static func blankTabToReplace(
+    static func documentlessHost(
         _ disposition: OpenDisposition, relativeTo sourceWindow: NSWindow?
-    ) -> BlankTabWindowController? {
-        disposition == .currentTab ? sourceWindow?.windowController as? BlankTabWindowController : nil
+    ) -> ViewerWindowController? {
+        guard disposition == .currentTab else { return nil }
+        return ActiveViewerProvider.viewer(of: sourceWindow).flatMap { $0.fileURL == nil ? $0 : nil }
     }
 
-    /// 複数の文書を順にタブへ開くときの要求。起点が空タブならそれを置き換え、以降は新しいタブ。
+    /// 文書の無い窓ならその窓(UI から開く要求の起点にする)。文書の窓なら nil。
+    @MainActor
+    static func documentlessWindow(of controller: ViewerWindowController?) -> NSWindow? {
+        controller.flatMap { $0.fileURL == nil ? $0.window : nil }
+    }
+
+    /// 起点がまだ文書を持たない窓か。文書の無い窓を起点にした要求を、選んだ順に並べる判定と、
+    /// 複数の文書を順にタブへ開くときの最初の 1 件の扱い(`tabBatchDisposition`)が共有する。
+    @MainActor
+    static func isDocumentless(_ window: NSWindow?) -> Bool {
+        documentlessWindow(of: ActiveViewerProvider.viewer(of: window)) != nil
+    }
+
+    /// 複数の文書を順にタブへ開くときの要求。起点に文書が無ければ最初の 1 件をその窓で開き、
+    /// 以降は新しいタブ。
     @MainActor
     static func tabBatchDisposition(relativeTo sourceWindow: NSWindow) -> OpenDisposition {
-        sourceWindow.windowController is BlankTabWindowController ? .currentTab : .newTab
+        isDocumentless(sourceWindow) ? .currentTab : .newTab
     }
 
     /// 起点を読み替えた後の要求。
     struct Origin {
         let disposition: OpenDisposition
         let sourceWindow: NSWindow?
-        /// 置き換え先の文書へ読み替えたか。読み替えたタブは置き換え先の直後に置く。
-        let redirectedToReplacement: Bool
-        /// 読み替えた要求を手前に出すか。元が置き換え(`.currentTab`)の要求だけで、利用者が最後に
-        /// 選んだ文書を背面に置かない。新しいタブ(⌘ クリック)の要求は背面のまま(TASK-611)。
-        let selectsNewTab: Bool
     }
 
-    /// 起点の窓が要求の後に消えたときの行き先(TASK-917)。**開く経路はすべて
+    /// 起点の窓が要求の後に閉じたときの行き先(TASK-917)。**開く経路はすべて
     /// `ViewerWindowManager.openViewer` の入口でここを通る**ので、経路ごとに閉じた起点を判定しない。
-    ///
-    /// - 起点の空タブが既に文書へ置き換わっていれば、置き換えた文書の直後の新しいタブ。元が
-    ///   置き換えの要求なら手前に出す
-    /// - 起点が閉じていれば(置き換え先も閉じたときを含む)、起点なしで開く。要求は捨てず、
-    ///   閉じた窓のタブも作らない。新しい窓・スライドの要求はその種類のまま開く
+    /// 起点が閉じていれば起点なしで開く。要求は捨てず、閉じた窓のタブも作らない。新しい窓・
+    /// スライドの要求はその種類のまま開く。
     ///
     /// 判定するのは befold の窓(`ViewerDocumentWindow`)だけ。それ以外の窓はそのまま通す。
     @MainActor
     static func resolveOrigin(
         _ disposition: OpenDisposition, relativeTo sourceWindow: NSWindow?, isOpen: (NSWindow) -> Bool
     ) -> Origin {
-        let unchanged = Origin(
-            disposition: disposition, sourceWindow: sourceWindow, redirectedToReplacement: false, selectsNewTab: false
-        )
-        guard let window = sourceWindow as? ViewerDocumentWindow else { return unchanged }
-        let target = window.replacement ?? window
-        // 起点に依存するのは現在のタブと新しいタブだけ。新しい窓・スライドの要求はそのまま開く。
-        guard isOpen(target) else {
-            let detached: OpenDisposition = disposition == .newTab ? .currentTab : disposition
-            return Origin(
-                disposition: detached,
-                sourceWindow: nil,
-                redirectedToReplacement: false,
-                selectsNewTab: false
-            )
+        guard let window = sourceWindow as? ViewerDocumentWindow, !isOpen(window) else {
+            return Origin(disposition: disposition, sourceWindow: sourceWindow)
         }
-        guard target !== window else { return unchanged }
-        return Origin(
-            disposition: .newTab, sourceWindow: target,
-            redirectedToReplacement: true, selectsNewTab: disposition == .currentTab
-        )
+        // 起点に依存するのは現在のタブと新しいタブだけ。新しい窓・スライドの要求はそのまま開く。
+        return Origin(disposition: disposition == .newTab ? .currentTab : disposition, sourceWindow: nil)
     }
 
     /// 同じファイルを表示中の候補から、再利用できるコントローラを選ぶ(nil なら新規に開く)。
@@ -113,7 +108,7 @@ enum ViewerWindowOpenPolicy {
     }
 
     /// 同じ対象を出している候補から、disposition ごとの規則で再利用する窓を選ぶ(nil なら新規)。
-    /// 文書の窓とフォルダーの一覧の窓(`BlankTabCoordinator.openFolder`)が同じ表を通る。
+    /// 文書の窓とフォルダーの一覧の窓(`DocumentlessWindows.openFolder`)が同じ表を通る。
     ///
     /// - `.currentTab`: Finder/CLI/リンクからの再オープン。どのウィンドウで開いていても
     ///   既存を前面化する(ウィンドウ内のサイドバー切替だけは openViewer を通らず

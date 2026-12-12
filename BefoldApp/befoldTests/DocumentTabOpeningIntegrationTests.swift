@@ -18,10 +18,10 @@ struct DocumentTabOpeningIntegrationTests {
         let fixture = MockedViewerWindowManager(files: files)
         defer { fixture.closeAll() }
         let original = try #require(fixture.manager.openViewer(for: files[0])?.window)
-        let blank = replacingBlank ? fixture.manager.blankTabs.open(relativeTo: original) : nil
+        let blank = replacingBlank ? fixture.manager.documentless.open(relativeTo: original) : nil
         defer { blank?.close() }
         let source = blank?.window ?? original
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { nil })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil })
 
         await opener.openInTabs(Array(files.dropFirst()), relativeTo: source).value
 
@@ -29,7 +29,7 @@ struct DocumentTabOpeningIntegrationTests {
         let selected = try #require(original.tabGroup?.selectedWindow)
         #expect(ViewerTabGrouping.viewerPath(of: selected) == files[1].normalizedPathKey)
         #expect(fixture.manager.allControllers.count == files.count)
-        #expect(fixture.manager.blankTabs.controllers.isEmpty)
+        #expect(fixture.manager.documentless.controllers.isEmpty)
     }
 
     @Test("対応拡張子を持つフォルダーを文書として開かない", testTimeLimit())
@@ -40,19 +40,19 @@ struct DocumentTabOpeningIntegrationTests {
         let folder = nested.deletingLastPathComponent()
         let fixture = MockedViewerWindowManager(files: [nested], directories: [folder])
         defer { fixture.closeAll() }
-        let blank = fixture.manager.blankTabs.open(relativeTo: nil)
+        let blank = fixture.manager.documentless.open(relativeTo: nil)
         defer { blank.close() }
         let window = try #require(blank.window)
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { nil })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil })
 
         await opener.openInTabs([folder], relativeTo: window).value
 
-        #expect(fixture.manager.allControllers.isEmpty)
-        #expect(fixture.manager.blankTabs.controllers.count == 1)
+        #expect(fixture.manager.controllers.isEmpty)
+        #expect(fixture.manager.documentless.controllers.count == 1)
     }
 
-    @Test("UI の経路は手前の空タブを置き換える", testTimeLimit())
-    func uiRouteReplacesActiveBlank() async throws {
+    @Test("UI の経路は手前の空タブの中で開く", testTimeLimit())
+    func uiRouteOpensInActiveBlank() async throws {
         let tmp = try TempDir()
         defer { withExtendedLifetime(tmp) {} }
         let origin = try tmp.file(named: "origin.md", contents: "fixture")
@@ -60,19 +60,18 @@ struct DocumentTabOpeningIntegrationTests {
         let fixture = MockedViewerWindowManager(files: [origin, chosen])
         defer { fixture.closeAll() }
         let source = try #require(fixture.manager.openViewer(for: origin)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { blank })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { blank })
 
-        opener.openViewer(for: chosen)
-        await waitForDeliveryOnMainActor { blank.isClosed }
+        await opener.openViewer(for: chosen).value
 
-        #expect(blank.isClosed)
-        let replaced = try #require(fixture.manager.controllers[chosen.normalizedPathKey]?.first?.window)
-        #expect(source.tabGroup?.windows == [source, replaced])
+        #expect(blank.fileURL?.normalizedPathKey == chosen.normalizedPathKey)
+        let blankWindow = try #require(blank.window)
+        #expect(source.tabGroup?.windows == [source, blankWindow])
     }
 
-    @Test("Finder と CLI の経路は空タブを置き換えない", testTimeLimit())
+    @Test("Finder と CLI の経路は空タブを使わない", testTimeLimit())
     func externalRouteKeepsBlank() async throws {
         let tmp = try TempDir()
         defer { withExtendedLifetime(tmp) {} }
@@ -81,37 +80,32 @@ struct DocumentTabOpeningIntegrationTests {
         let fixture = MockedViewerWindowManager(files: [origin, chosen])
         defer { fixture.closeAll() }
         let source = try #require(fixture.manager.openViewer(for: origin)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { blank })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { blank })
 
         opener.openSequentially([chosen])
         await waitForDeliveryOnMainActor { fixture.manager.controllers[chosen.normalizedPathKey] != nil }
 
-        #expect(!blank.isClosed)
+        #expect(blank.fileURL == nil)
     }
 
-    @Test("空タブのフォルダが ⌘O と Quick Open の起点になり、サイドバーが無ければ起点も無い")
-    func blankTabAnchorsFollowSidebarFolder() throws {
+    @Test("空タブのサイドバーは起点の窓のフォルダから始まる")
+    func blankTabSidebarStartsAtSourceFolder() throws {
         let origin = URL(fileURLWithPath: "/mock/folder/origin.md")
         let fixture = MockedViewerWindowManager(files: [origin])
         defer { fixture.closeAll() }
         let source = try #require(fixture.manager.openViewer(for: origin)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        let standalone = fixture.manager.blankTabs.open(relativeTo: nil)
-        defer { standalone.close() }
         let folder = origin.deletingLastPathComponent().normalizedPathKey
 
-        #expect(blank.sidebarDirectory?.normalizedPathKey == folder)
-        #expect(blank.quickOpenAnchor?.deletingLastPathComponent().normalizedPathKey == folder)
-        #expect(standalone.sidebarDirectory == nil)
-        #expect(standalone.quickOpenAnchor == nil)
+        #expect(blank.fileListModel.currentDirectory.normalizedPathKey == folder)
     }
 
     /// Open Recent とブックマークは、手前のタブの種類に関わらず既存の窓を前面に出す(TASK-916)。
-    /// Quick Open は手前のタブで開く規則なので、別の窓で開いていても空タブを置き換える。
-    @Test("別の窓で開いているファイルは、記憶済みのリストからなら既存の窓を出し、Quick Open なら空タブを置き換える", testTimeLimit(), arguments: [true, false])
+    /// Quick Open は手前のタブで開く規則なので、別の窓で開いていても空タブの中で開く。
+    @Test("別の窓で開いているファイルは、記憶済みのリストからなら既存の窓を出し、Quick Open なら空タブの中で開く", testTimeLimit(), arguments: [true, false])
     func fileOpenElsewhereFollowsRoute(fromRecent: Bool) async throws {
         let tmp = try TempDir()
         defer { withExtendedLifetime(tmp) {} }
@@ -121,21 +115,21 @@ struct DocumentTabOpeningIntegrationTests {
         defer { fixture.closeAll() }
         let other = try #require(fixture.manager.openViewer(for: elsewhere, disposition: .newWindow)?.window)
         let source = try #require(fixture.manager.openViewer(for: origin, disposition: .newWindow)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { blank })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { blank })
 
         let opening = fromRecent ? opener.openViewer(for: elsewhere) : opener.openInActiveTab(elsewhere)
         await opening.value
 
         let copies = fixture.manager.controllers[elsewhere.normalizedPathKey]?.count
         #expect(copies == (fromRecent ? 1 : 2))
-        #expect(blank.isClosed == !fromRecent)
+        #expect((blank.fileURL == nil) == fromRecent)
         withExtendedLifetime(other) {}
     }
 
-    /// 1 回目が空タブを置き換えた後、2 回目は置き換えた文書を起点に読み替えられる。そのとき
-    /// 既存の窓を出す判定が起点だけ外して要求を新しいタブのまま残すと、重複した窓が開く。
+    /// 1 回目が空タブに文書を入れた後、2 回目は既に開いている窓を前面に出す。起点の文書の有無で
+    /// 新しいタブへ読み替える判定より先に既存の窓を出す判定が効かないと、重複したタブが開く。
     @Test("空タブで同じ項目を続けて選んでも、重複した窓やタブが開かない", testTimeLimit())
     func repeatedRecentOpenDoesNotDuplicate() async throws {
         let tmp = try TempDir()
@@ -145,9 +139,9 @@ struct DocumentTabOpeningIntegrationTests {
         let fixture = MockedViewerWindowManager(files: [origin, chosen])
         defer { fixture.closeAll() }
         let source = try #require(fixture.manager.openViewer(for: origin)?.window)
-        let blank = fixture.manager.blankTabs.open(relativeTo: source)
+        let blank = fixture.manager.documentless.open(relativeTo: source)
         defer { blank.close() }
-        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { nil }, activeBlankTab: { blank })
+        let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { blank })
 
         let first = opener.openViewer(for: chosen)
         let second = opener.openViewer(for: chosen)

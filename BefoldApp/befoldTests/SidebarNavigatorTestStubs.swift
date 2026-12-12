@@ -56,7 +56,7 @@ final class SidebarNavigatorStubHost: SidebarNavigatorHost {
     var fileSwitchOutcome: FileSwitchOutcome = .switched
     /// 窓の意図の代役(ADR 0013)。本番と同じく、切替が成立したら `.file` になる。
     /// フォルダー一覧を出している状態から始めたいテストは直接書き換える。
-    var presentedTarget: PreviewTarget? = .file
+    var presentedTarget: PreviewTarget = .file
 
     init(currentFileURL: URL) {
         self.currentFileURL = currentFileURL
