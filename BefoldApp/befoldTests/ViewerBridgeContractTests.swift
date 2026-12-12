@@ -33,7 +33,7 @@ struct ViewerBridgeContractTests {
             )
         }
 
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "render", parameterCount: 3))
+        #expect(ViewerBridgeContractSupport.definesFunction(html, "render", parameterCount: 4))
         // 引数を取るため PlainFunction には載せられない入口。契約テストの網から
         // 外れるので、ここで明示的に定義の存在を確かめる(TASK-485.1)。
         #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdToggleBarMode", parameterCount: 1))
@@ -51,9 +51,6 @@ struct ViewerBridgeContractTests {
         #expect(html.contains("_mmdPostMessage(_MSG_ZOOM_CHANGED,"))
         #expect(html.contains("window._mmdInitialZoom"))
         #expect(html.contains("window._mmdSystemFontSize"))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "setViewMode", parameterCount: 1))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "setLineNumbers", parameterCount: 1))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdSetTruncated", parameterCount: 3))
         #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdLoadMore", parameterCount: 0))
         #expect(html.contains("window._mmdBannerStrings"))
         #expect(html.contains("window._mmdHostFeatures"))
@@ -62,8 +59,6 @@ struct ViewerBridgeContractTests {
         // referenceActivated/loadMoreLines の postMessage 発火は hostFeatures で
         // 多層防御する(Swift 側はハンドラ未登録、JS 側はここで呼び出し自体を抑止)。
         #expect(html.contains("isHostFeatureEnabled(window._mmdHostFeatures, \"referenceActivation\")"))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdSetRestoreScroll", parameterCount: 1))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdSetRenderDocPath", parameterCount: 1))
         #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdRenameDocPath", parameterCount: 2))
         // _mmdCloseFind / _mmdLoadMore は Swift から呼ばない JS 内部専用の関数だが、
         // 検索バーの Esc・バナーのボタン配線が生きていることをここで確認する。
@@ -72,7 +67,7 @@ struct ViewerBridgeContractTests {
         #expect(html.contains("window._mmdInitialFindOptions"))
         #expect(html.contains("window._mmdFindStrings"))
         #expect(html.contains("window._mmdUIStrings"))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "appendChunk", parameterCount: 3))
+        #expect(ViewerBridgeContractSupport.definesFunction(html, "appendChunk", parameterCount: 4))
     }
 
     // MARK: - ペイロードキー
@@ -228,6 +223,42 @@ struct ViewerBridgeContractTests {
             #expect(
                 source.contains("_mmdHostFeatures, \"\(key)\""),
                 "hostFeatures キー '\(key)' が viewer-bundle.js で読まれていない"
+            )
+        }
+    }
+
+    /// 表示オプションは render() の第 4 引数でまとめて渡し、個別のセッターは持たない(TASK-946.3)。
+    /// Swift が JSON に載せるキー名(プロパティ名)を JS が同じ名前で読んでいることも見る。
+    /// 名前がずれると、JS 側は undefined を読んで既定の表示に落ち、どこでも落ちない。
+    @Test("表示オプションのキーが render 側で読まれ、個別のセッターは残っていない")
+    func renderOptionKeysAreReadInJS() throws {
+        let source = try ViewerBridgeContractSupport.viewerBundleSource()
+        let options = ViewerRenderOptions(
+            isSourceMode: true, showLineNumbers: true, diff: "d", diffLayout: .inline,
+            truncation: .init(isTruncated: true, lineCount: 1, failed: false),
+            docURL: URL(fileURLWithPath: "/mock/a.md"), restoreScroll: 1
+        )
+        let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(options)) as? [String: Any]
+        let keys = try #require(json).keys
+        let truncationKeys = try #require(json?["truncation"] as? [String: Any]).keys
+        #expect(keys.count == 7)
+        for key in keys {
+            #expect(source.contains("options.\(key)"), "表示オプション '\(key)' が JS で読まれていない")
+        }
+        for key in truncationKeys {
+            #expect(source.contains("truncation.\(key)"), "読み込み状態 '\(key)' が JS で読まれていない")
+        }
+        for setter in [
+            "setViewMode",
+            "setLineNumbers",
+            "setDiff",
+            "setDiffLayout",
+            "_mmdSetRenderDocPath",
+            "_mmdSetRestoreScroll",
+        ] {
+            #expect(
+                !ViewerBridgeContractSupport.definesFunction(source, setter, parameterCount: 1),
+                "\(setter) が JS の入口として残っている"
             )
         }
     }

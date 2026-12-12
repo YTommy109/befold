@@ -19,6 +19,25 @@ interface ViewerHostFeatures {
   referenceActivation?: boolean;
 }
 
+/// ViewerRenderOptions.Truncation（Swift）。段階読み込みの状態。
+interface ViewerTruncation {
+  isTruncated: boolean;
+  lineCount: number;
+  failed: boolean;
+}
+
+/// ViewerRenderOptions（Swift）。描画のたびに render() の第 4 引数で届く表示オプション。
+/// Swift は nil の項目（diff / docPath / restoreScroll）をキーごと省く。
+interface ViewerRenderOptions {
+  mode: 'rendered' | 'source';
+  lineNumbers: boolean;
+  diff?: string | null;
+  diffLayout: 'inline' | 'side-by-side';
+  truncation: ViewerTruncation;
+  docPath?: string | null;
+  restoreScroll?: number;
+}
+
 /// ViewerBridge.imageStringsScript(bundle:) が注入する画像まわりの文言。
 interface ViewerImageStrings {
   blockedRemote?: string;

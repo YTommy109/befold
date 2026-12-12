@@ -162,7 +162,8 @@ BefoldApp/
 │   ├── ViewerBridge.swift          # Swift → JS（関数名・注入スクリプトの組み立て）
 │   ├── ViewerBridgeMessage.swift   # JS → Swift（メッセージ名・ペイロードキーの契約）
 │   │                               # （`referenceContextMenu` 等のブリッジメッセージ名はここ）
-│   ├── ViewerDiffBridge.swift      # git 差分の JS 呼び出し（setDiff / setDiffLayout）
+│   ├── ViewerDiffLayout.swift      # git 差分表示のレイアウト（inline / side-by-side）
+│   ├── ViewerRenderOptions.swift   # render() に毎回添える表示オプションのスナップショット
 │   ├── OpenDisposition.swift       # 修飾キー→「開き方」(現在タブ/新規タブ/新規ウィンドウ)の対応表。
 │   │                               # JS ブリッジ経由のクリック・直接 HTML モードの
 │   │                               # decidePolicyFor・サイドバーの行クリック / ⌘Return が

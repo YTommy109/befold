@@ -131,10 +131,10 @@ describe('モード切替の持ち越し', () => {
     return loaded;
   }
 
-  test('setViewMode 直後の描画では検索位置が先頭に戻る', async () => {
+  test('モードを切り替えた直後の描画では検索位置が先頭に戻る', async () => {
     const { document, main } = await renderAndSelectSecond();
 
-    main.setViewMode('source');
+    main._mmdViewOptions.setMode('source');
     await main.render('x,a\nx,b\n', 'csv', ',');
 
     expect(count(document)).toBe('1/2');
@@ -143,7 +143,7 @@ describe('モード切替の持ち越し', () => {
   test('持ち越しは1回の描画で消費され、次の描画には残らない', async () => {
     const { document, main } = await renderAndSelectSecond();
 
-    main.setViewMode('source');
+    main._mmdViewOptions.setMode('source');
     await main.render('x,a\nx,b\n', 'csv', ',');
     main._mmdFind.next();
     expect(count(document)).toBe('2/2');
@@ -157,7 +157,7 @@ describe('モード切替の持ち越し', () => {
   test('同じモードを指定しても持ち越しは立たない', async () => {
     const { document, main } = await renderAndSelectSecond();
 
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setMode('rendered');
     await main.render('x,a\nx,b\n', 'csv', ',');
 
     expect(count(document)).toBe('2/2');
@@ -172,7 +172,7 @@ describe('チャンク末尾の改行の持ち越し', () => {
 
   test('改行で終わったチャンクの続きは新しい行になる', async () => {
     const { main, document } = loadViewerMain({});
-    main.setLineNumbers(true);
+    main._mmdViewOptions.setLineNumbers(true);
     await main.render('a\nb\n', 'code', 'txt');
 
     main.appendChunk('c\n', 'code', 'txt');
@@ -182,7 +182,7 @@ describe('チャンク末尾の改行の持ち越し', () => {
 
   test('改行で終わらなかったチャンクの続きは前の行に結合される', async () => {
     const { main, document } = loadViewerMain({});
-    main.setLineNumbers(true);
+    main._mmdViewOptions.setLineNumbers(true);
     // 強制分割で行の途中で切れた状態
     await main.render('a\nb', 'code', 'txt');
 
@@ -362,11 +362,11 @@ describe('行番号表示の反映', () => {
 
   test('無効にすると次の描画で行番号が付かない', async () => {
     const { main, document } = loadViewerMain({});
-    main.setLineNumbers(true);
+    main._mmdViewOptions.setLineNumbers(true);
     await main.render('a\nb\n', 'code', 'txt');
     expect(hasLineNumbers(document)).toBe(true);
 
-    main.setLineNumbers(false);
+    main._mmdViewOptions.setLineNumbers(false);
     await main.render('a\nb\n', 'code', 'txt');
 
     expect(hasLineNumbers(document)).toBe(false);
@@ -374,8 +374,8 @@ describe('行番号表示の反映', () => {
 
   test('ソース表示にも行番号設定が効く', async () => {
     const { main, document } = loadViewerMain({});
-    main.setLineNumbers(true);
-    main.setViewMode('source');
+    main._mmdViewOptions.setLineNumbers(true);
+    main._mmdViewOptions.setMode('source');
 
     await main.render('a,b\n', 'csv', ',');
 
@@ -387,7 +387,7 @@ describe('インデントガイド(end-to-end)', () => {
   test('インデントされたコード行に --indent-cols / --indent-depth が乗る', async () => {
     const { main, document } = loadViewerMain({});
     // 行番号なしでも(統一した行単位構造なので)ガイド変数が付く。
-    main.setLineNumbers(false);
+    main._mmdViewOptions.setLineNumbers(false);
     await main.render('function f() {\n    return 1;\n}', 'code', 'js');
 
     const cells = document.querySelectorAll('#diagram-wrap .line-content');
@@ -405,7 +405,7 @@ describe('インデントガイド(end-to-end)', () => {
 describe('スクロール位置の復元', () => {
   test('Swift が注入した位置を次の描画で復元する', async () => {
     const { main } = loadViewerMain({});
-    main._mmdSetRestoreScroll(120);
+    main._mmdScroll.setRestore(120);
 
     await main.render('a\nb\n', 'code', 'txt');
 
@@ -414,7 +414,7 @@ describe('スクロール位置の復元', () => {
 
   test('注入位置は 1 回の描画で消費され、次の描画では現在位置を保つ', async () => {
     const { main } = loadViewerMain({});
-    main._mmdSetRestoreScroll(120);
+    main._mmdScroll.setRestore(120);
     await main.render('a\nb\n', 'code', 'txt');
     // ソース表示のスクロール実体は描画のたびに作り直されるため都度取り直す
     main._mmdScrollTarget()!.scrollTop = 40;

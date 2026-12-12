@@ -5,19 +5,19 @@ import Foundation
 /// 1 つの値として持つ(片方だけ送られて、旧レイアウトで新しい差分が描かれるのを防ぐ)。
 public struct DiffState: Equatable, Sendable {
     public let text: String?
-    public let layout: ViewerDiffBridge.Layout
+    public let layout: ViewerDiffLayout
     /// 差分取得が飛行中で「差分あり/なし」がまだ確定していないか。
     /// true の生成経路は `.pending` だけに絞る(本文あり + 未確定という
     /// 不正な組み合わせを型として作れなくする)。
     public let isPending: Bool
 
-    public init(text: String?, layout: ViewerDiffBridge.Layout) {
+    public init(text: String?, layout: ViewerDiffLayout) {
         self.text = text
         self.layout = layout
         isPending = false
     }
 
-    private init(text: String?, layout: ViewerDiffBridge.Layout, isPending: Bool) {
+    private init(text: String?, layout: ViewerDiffLayout, isPending: Bool) {
         self.text = text
         self.layout = layout
         self.isPending = isPending
@@ -31,7 +31,7 @@ public struct DiffState: Equatable, Sendable {
     public static let pending = DiffState(text: nil, layout: .inline, isPending: true)
 }
 
-/// _mmdSetTruncated へ送る切り詰め状態と表示行数のペア。非切り詰め時の
+/// JS へ送る切り詰め状態と表示行数のペア(render / appendChunk の引数に載る)。非切り詰め時の
 /// 行数は 0 に正規化する(切り詰め有無だけが意味を持つ)。failed はチャンク
 /// 読込エラーによる打ち切りを示す(通常の再描画経路からは常に false)。
 public struct TruncationState: Equatable, Sendable {
@@ -44,10 +44,10 @@ public struct TruncationState: Equatable, Sendable {
         self.failed = failed
     }
 
-    /// この状態を JS へ反映するスクリプト。3 つのフィールドを呼び出し側で
-    /// 手ばらしすると、フィールドが増えたときに渡し漏れる。
-    public var script: String {
-        ViewerBridge.truncatedScript(isTruncated, lineCount: lineCount, failed: failed)
+    /// JS へ渡す形。3 つのフィールドを呼び出し側で手ばらしすると、
+    /// フィールドが増えたときに渡し漏れる。
+    public var snapshot: ViewerRenderOptions.Truncation {
+        .init(isTruncated: isTruncated, lineCount: lineCount, failed: failed)
     }
 }
 

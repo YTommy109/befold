@@ -20,7 +20,7 @@ interface JumpProvider {
   // 省略時は常に false（選択の概念を持たない対象）。
   isSelectionEmpty?(): boolean;
   // 段階読み込みの影響を受けない対象か。真なら「表示範囲内」ラベルを出さない。
-  // 差分表示は setDiff で渡った全文から表を組み、appendChunk が追記を
+  // 差分表示は render の表示オプションで渡った差分の全文から表を組み、appendChunk が追記を
   // スキップする（render.ts の 'diff' 分岐）ため、本文が段階読み込み中でも
   // 変更ブロックは常に全数が DOM 上にある。ここを見ずに truncated だけで
   // ラベルを出すと事実と食い違う。

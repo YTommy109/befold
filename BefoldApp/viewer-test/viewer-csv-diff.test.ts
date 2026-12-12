@@ -121,8 +121,8 @@ describe('レンダリング表示の CSV へ差分を重ねる', () => {
 
   test('差分が届いていればテーブル表示のまま色分けされ、差分ジャンプの対象になる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(DIFF);
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('rendered');
     await main.render('a,b\n1,3\n', 'csv', ',');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
@@ -138,8 +138,8 @@ describe('レンダリング表示の CSV へ差分を重ねる', () => {
   // 表は差分の全文から組んであるため、追記すると行が二重になる。
   test('差分表示中はチャンクを DOM へ追記しない', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(DIFF);
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('rendered');
     await main.render('a,b\n', 'csv', ',');
 
     main.appendChunk('1,3\n', 'csv', ',');
@@ -149,7 +149,7 @@ describe('レンダリング表示の CSV へ差分を重ねる', () => {
 
   test('差分が無ければ通常のテーブル表示で、追記も続く', async () => {
     const { document, main } = loadViewerMain({});
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setMode('rendered');
     await main.render('a,b\n1,2\n', 'csv', ',');
     main.appendChunk('3,4\n', 'csv', ',');
 
@@ -159,8 +159,8 @@ describe('レンダリング表示の CSV へ差分を重ねる', () => {
 
   test('差分ジャンプで変更レコードを順に辿れる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(wholeFileDiff([' a,b', '-1,2', '+1,3', ' 5,6', '+7,8']));
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(wholeFileDiff([' a,b', '-1,2', '+1,3', ' 5,6', '+7,8']));
+    main._mmdViewOptions.setMode('rendered');
     await main.render('a,b', 'csv', ',');
     main._mmdOpenJump('changeBlock');
     main._mmdJumpNextIfOpen();
@@ -170,8 +170,8 @@ describe('レンダリング表示の CSV へ差分を重ねる', () => {
 
   test('描けない差分では通常のテーブル表示へ落ちる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff('これは unified diff ではない\n');
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff('これは unified diff ではない\n');
+    main._mmdViewOptions.setMode('rendered');
     await main.render('a,b\n1,2\n', 'csv', ',');
 
     expect(document.querySelector('#diagram-wrap tr.diff-add')).toBeNull();

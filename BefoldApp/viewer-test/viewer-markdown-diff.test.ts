@@ -178,8 +178,8 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
 
   test('差分が届いていればレンダリング表示のまま色分けされ、差分ジャンプの対象になる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(DIFF);
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('rendered');
     await main.render('# T\n\nb\n', 'md');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
@@ -190,8 +190,8 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
   // 表示は差分の全文から組んであるため、追記すると本文が二重になる。
   test('差分表示中はチャンクを DOM へ追記しない', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(DIFF);
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('rendered');
     await main.render('# T\n\n', 'md');
 
     main.appendChunk('b\n', 'md');
@@ -202,8 +202,8 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
 
   test('描けない差分では通常のレンダリング表示へ落ち、追記も続く', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff('これは unified diff ではない\n');
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff('これは unified diff ではない\n');
+    main._mmdViewOptions.setMode('rendered');
     await main.render('# T\n\n', 'md');
     main.appendChunk('追記された段落\n', 'md');
 
@@ -213,8 +213,8 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
 
   test('差分ジャンプで変更ブロックを順に辿れる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(wholeFileDiff([' # T', ' ', '-a', '+b', ' ', ' c', ' ', '+d']));
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(wholeFileDiff([' # T', ' ', '-a', '+b', ' ', ' c', ' ', '+d']));
+    main._mmdViewOptions.setMode('rendered');
     await main.render('# T', 'md');
     main._mmdOpenJump('changeBlock');
     main._mmdJumpNextIfOpen();
@@ -225,8 +225,8 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
   // ソース差分(⌘3)はレンダリング差分と別のモードとして残る(TASK-483 AC #4)。
   test('ソース表示では従来どおりソース差分の表になる', async () => {
     const { document, main } = loadViewerMain({});
-    main.setDiff(DIFF);
-    main.setViewMode('source');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('source');
     await main.render('# T\n\nb\n', 'md');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).not.toBeNull();

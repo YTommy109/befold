@@ -94,7 +94,7 @@ final class Benchmark: NSObject, WKNavigationDelegate {
         Task { @MainActor in
             do {
                 try await measure("render",
-                                  body: "setViewMode(mode); setLineNumbers(lineNumbers); await render(content, renderType, renderLang || undefined);",
+                                  body: "_mmdViewOptions.setMode(mode); _mmdViewOptions.setLineNumbers(lineNumbers); await render(content, renderType, renderLang || undefined);",
                                   arguments: [
                                       "mode": mode, "lineNumbers": lineNumbers, "content": content,
                                       "renderType": renderType, "renderLang": renderLang,

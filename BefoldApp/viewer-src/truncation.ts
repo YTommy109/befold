@@ -13,11 +13,26 @@ import { _mmdLineReveal } from './reveal-line.js';
 // 非 null 表明（!）にしてあるのは、実行時の振る舞いを変えずに型を通すため。
 // id が viewer.html 側で消えた場合は、表明の有無にかかわらず同じ行で
 // TypeError になる（表明は検知を緩めていない）。
+// 最後に反映した状態。render() は前回と同じなら反映し直さない(行の表示の試行が
+// 描き直す前の DOM で走らないように。Swift が変わったときだけ送っていた頃と同じ振る舞い)。
+var appliedTruncation: string | null = null;
+
+// Swift から届いた段階読み込みの状態を反映する。render は onlyIfChanged を true で、
+// appendChunk は false で呼ぶ(追記のたびに反映するのが以前からの振る舞い)。
+function _mmdApplyTruncation(truncation: ViewerTruncation, onlyIfChanged: boolean): void {
+  var key = JSON.stringify([truncation.isTruncated, truncation.lineCount, truncation.failed]);
+  if (onlyIfChanged && key === appliedTruncation) {
+    return;
+  }
+  _mmdSetTruncated(truncation.isTruncated, truncation.lineCount, truncation.failed);
+}
+
 function _mmdSetTruncated(
   isTruncated: boolean,
   lineCount: number | undefined,
   failed: boolean,
 ): void {
+  appliedTruncation = JSON.stringify([isTruncated, lineCount, failed]);
   _mmdFind.setTruncated(isTruncated);
   _mmdJump.setTruncated(isTruncated);
   _mmdLineReveal.truncationChanged(isTruncated, failed);
@@ -65,4 +80,4 @@ function _mmdInitLoadMore() {
   });
 }
 
-export { _mmdSetTruncated, _mmdLoadMore, _mmdInitLoadMore };
+export { _mmdApplyTruncation, _mmdSetTruncated, _mmdLoadMore, _mmdInitLoadMore };

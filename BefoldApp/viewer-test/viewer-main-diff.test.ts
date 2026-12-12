@@ -1,4 +1,4 @@
-// ソース表示に差分を差し込む経路(setDiff → _renderSource)のテスト。
+// ソース表示に差分を差し込む経路(render の差分オプション → _renderSource)のテスト。
 // 差分 HTML の組み立てそのものは viewer-diff.test.js が見る。ここでは
 // 「届いていれば差分を出す」「無い/壊れていれば通常のソース表示へ戻る」を確かめる。
 import { describe, expect, test } from '@jest/globals';
@@ -43,7 +43,7 @@ const DIFF = [
 ].join('\n');
 
 function renderSource(main: LoadedViewer['main'], content: string, type: string, lang: string) {
-  main.setViewMode('source');
+  main._mmdViewOptions.setMode('source');
   return main.render(content, type, lang);
 }
 
@@ -51,7 +51,7 @@ describe('ソース表示への差分の差し込み', () => {
   test('差分が届いていれば差分表示になる', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setDiff(DIFF);
     await renderSource(main, 'let x = 2\nlet y = 3', 'code', 'swift');
 
     const table = document.querySelector('#diagram-wrap table.diff-table');
@@ -66,7 +66,7 @@ describe('ソース表示への差分の差し込み', () => {
   test('差分表示中はチャンクを DOM へ追記しない', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setDiff(DIFF);
     await renderSource(main, 'let x = 2\nlet y = 3', 'code', 'swift');
     const before = document.querySelectorAll('#diagram-wrap table.diff-table tr').length;
 
@@ -83,10 +83,10 @@ describe('ソース表示への差分の差し込み', () => {
     const loaded = loadViewerMain({ init: false });
     const colorScheme = installColorSchemeStub(loaded.window);
     loaded.main._mmdInit();
-    loaded.main.setDiff(DIFF);
+    loaded.main._mmdViewOptions.setDiff(DIFF);
     await renderSource(loaded.main, 'let x = 2\n', 'code', 'swift');
     loaded.main.appendChunk('let z = 4\n', 'code', 'swift');
-    loaded.main.setDiff(null);
+    loaded.main._mmdViewOptions.setDiff(null);
     loaded.document.getElementById('diagram-wrap')!.innerHTML = '';
 
     colorScheme.fireChange();
@@ -107,21 +107,21 @@ describe('ソース表示への差分の差し込み', () => {
   test('パースできない差分では通常のソース表示へ戻る', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff('これは unified diff ではない\n');
+    main._mmdViewOptions.setDiff('これは unified diff ではない\n');
     await renderSource(main, 'let x = 2', 'code', 'swift');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
     expect(document.querySelector('#diagram-wrap pre code')!.textContent).toContain('let x = 2');
   });
 
-  test('setDiff(null) で差分表示を解除できる', async () => {
+  test('差分を null にすると差分表示を解除できる', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setDiff(DIFF);
     await renderSource(main, 'let x = 2\nlet y = 3', 'code', 'swift');
     expect(document.querySelector('#diagram-wrap table.diff-table')).not.toBeNull();
 
-    main.setDiff(null);
+    main._mmdViewOptions.setDiff(null);
     await renderSource(main, 'let x = 2\nlet y = 3', 'code', 'swift');
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
   });
@@ -130,7 +130,7 @@ describe('ソース表示への差分の差し込み', () => {
   test('CSV のソース表示は差分が届いていても従来どおり', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setDiff(DIFF);
     await renderSource(main, 'a,b\n1,2\n', 'csv', ',');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
@@ -142,8 +142,8 @@ describe('ソース表示への差分の差し込み', () => {
   test('レンダリング表示中は差分が届いていてもソース差分の表を出さない', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setDiff(DIFF);
+    main._mmdViewOptions.setMode('rendered');
     await main.render('# Title', 'md');
 
     expect(document.querySelector('#diagram-wrap table.diff-table')).toBeNull();
@@ -152,7 +152,7 @@ describe('ソース表示への差分の差し込み', () => {
   test('CSV のソース表示は差分が届いていてもチャンクを追記する', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setDiff(DIFF);
     await renderSource(main, 'a,b\n1,2\n', 'csv', ',');
 
     main.appendChunk('3,4\n', 'csv', ',');
@@ -166,7 +166,7 @@ describe('ソース表示への差分の差し込み', () => {
   test('ユーザーコンテンツの diff-table では追記を止めない', async () => {
     const { document, main } = loadViewerMain({});
 
-    main.setViewMode('rendered');
+    main._mmdViewOptions.setMode('rendered');
     await main.render('<table class="diff-table"><tr><td>a</td></tr></table>\n', 'md');
     expect(document.querySelector('#diagram-wrap table.diff-table')).not.toBeNull();
 

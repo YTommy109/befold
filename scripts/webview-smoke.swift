@@ -150,13 +150,13 @@ final class SmokeRunner: NSObject, WKNavigationDelegate {
         let diff = "diff --git a/t.csv b/t.csv\n--- a/t.csv\n+++ b/t.csv\n@@ -1,3 +1,3 @@\n"
             + " a,b\n 1,2\n-3,4\n+3,5\n"
         asyncJS(
-            "setViewMode('rendered'); setDiff(\(jsString(diff))); "
+            "_mmdViewOptions.setMode('rendered'); _mmdViewOptions.setDiff(\(jsString(diff))); "
                 + "await render('a,b\\n1,2\\n3,5\\n', 'csv', ','); "
                 + "var bg = (sel) => { var el = document.querySelector(sel); "
                 + "return el ? getComputedStyle(el).backgroundColor : 'none'; }; "
                 + "var r = [bg('#diagram-wrap tr.diff-add > td'), bg('#diagram-wrap tr.diff-del > td'), "
                 + "bg('#diagram-wrap tbody tr:not([class]) > td')]; "
-                + "setDiff(null); return r.join('|');",
+                + "_mmdViewOptions.setDiff(null); return r.join('|');",
             "csv-rendered-diff"
         ) { r in
             print("csv rendered diff bg: \(String(describing: r))")
@@ -175,13 +175,13 @@ final class SmokeRunner: NSObject, WKNavigationDelegate {
         let diff = "diff --git a/n.md b/n.md\n--- a/n.md\n+++ b/n.md\n@@ -1,4 +1,4 @@\n"
             + " # T\n ```mermaid\n-graph TD; A-->B\n+graph TD; A-->C\n ```\n"
         asyncJS(
-            "setViewMode('rendered'); setDiff(\(jsString(diff))); "
+            "_mmdViewOptions.setMode('rendered'); _mmdViewOptions.setDiff(\(jsString(diff))); "
                 + "await render('# T', 'md'); "
                 + "var border = (sel) => { var el = document.querySelector(sel); "
                 + "return el ? getComputedStyle(el).borderLeftColor : 'none'; }; "
                 + "var r = [document.querySelectorAll('#diagram-wrap .md-diff-block svg').length, "
                 + "border('#diagram-wrap .md-diff-block.diff-add'), border('#diagram-wrap .md-diff-block.diff-del')]; "
-                + "setDiff(null); return r.join('|');",
+                + "_mmdViewOptions.setDiff(null); return r.join('|');",
             "md-rendered-diff"
         ) { r in
             print("md rendered diff: \(String(describing: r))")
@@ -203,10 +203,10 @@ final class SmokeRunner: NSObject, WKNavigationDelegate {
                 + "body.push('+x,y'); "
                 + "var diff = 'diff --git a/t.csv b/t.csv\\n--- a/t.csv\\n+++ b/t.csv\\n@@ -1,' + (n + 1) "
                 + "+ ' +1,' + (n + 2) + ' @@\\n' + body.join('\\n') + '\\n'; "
-                + "setViewMode('rendered'); setDiff(diff); await render('a,b', 'csv', ','); "
+                + "_mmdViewOptions.setMode('rendered'); _mmdViewOptions.setDiff(diff); await render('a,b', 'csv', ','); "
                 + "var r = document.querySelectorAll('#diagram-wrap tbody tr').length + '|' "
                 + "+ document.querySelectorAll('#diagram-wrap tr.diff-add').length; "
-                + "setDiff(null); return r;",
+                + "_mmdViewOptions.setDiff(null); return r;",
             "large-csv-rendered-diff"
         ) { r in
             print("large csv rendered diff: \(String(describing: r))")

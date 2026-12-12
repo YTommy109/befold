@@ -4,7 +4,7 @@ import BefoldTestSupport
 import Foundation
 import Testing
 
-/// applyAppend の「切り詰めバナーの送信とミラー確定を同一の同期区間に置く」規則を守らせる。
+/// applyAppend の「追記(読み込み状態を含む)の送信とミラー確定を同一の同期区間に置く」規則を守らせる。
 /// 発行点は TASK-440 で ViewerScriptDispatcher へ移したため、そちら経由で呼ぶ。
 /// 送信を世代ガードより前へ戻すと、追い越された呼び出しが「JS へは送ったのにミラーは
 /// 旧値のまま」を残し、次の更新でバナーの再送がスキップされて実 DOM と食い違う
@@ -71,7 +71,10 @@ struct ViewerRendererAppendTruncationTests {
             request: Self.makeRequest(generation: 9)
         )
 
-        #expect(surface.evaluatedScripts.contains(Self.incomingTruncation.script))
+        // 読み込み状態は追記と同じ呼び出しに載る(順序に頼らない)。
+        #expect(surface.evaluatedScripts.count == 1)
+        #expect(surface.evaluatedScripts.first?.hasPrefix("appendChunk(") == true)
+        #expect(surface.evaluatedScripts.first?.contains(#""lineCount":200"#) == true)
         #expect(renderer.rendered.truncation == Self.incomingTruncation)
         #expect(renderer.rendered.contentRevision == 6)
     }

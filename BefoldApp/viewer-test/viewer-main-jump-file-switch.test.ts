@@ -21,9 +21,9 @@ const DIFF = [
 ].join('\n');
 
 async function renderDiffFile(loaded: LoadedViewer, path: string) {
-  loaded.main._mmdSetRenderDocPath(path);
-  loaded.main._mmdSetRestoreScroll(0);
-  loaded.main.setDiff(DIFF);
+  loaded.main._mmdDocPath.setPending(path);
+  loaded.main._mmdScroll.setRestore(0);
+  loaded.main._mmdViewOptions.setDiff(DIFF);
   await loaded.main.render('dummy', 'plaintext');
 }
 
@@ -47,7 +47,7 @@ function trackScrolls(loaded: LoadedViewer): string[] {
 
 async function openOnSecondBlock() {
   const loaded = loadViewerMain({});
-  loaded.main.setViewMode('source');
+  loaded.main._mmdViewOptions.setMode('source');
   await renderDiffFile(loaded, '/a.txt');
   loaded.main._mmdOpenJump('changeBlock');
   loaded.main._mmdJumpNextIfOpen();
@@ -94,8 +94,8 @@ describe('別ファイルへの切り替え', () => {
     const loaded = await openOnSecondBlock();
     const events = trackScrolls(loaded);
 
-    loaded.main._mmdSetRenderDocPath('/b.txt');
-    loaded.main.setDiff(DIFF);
+    loaded.main._mmdDocPath.setPending('/b.txt');
+    loaded.main._mmdViewOptions.setDiff(DIFF);
     const superseded = loaded.main.render('dummy', 'plaintext');
     await renderDiffFile(loaded, '/b.txt');
     await superseded;

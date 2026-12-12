@@ -62,7 +62,7 @@ struct DocumentSurfaceStack: View {
     /// store の状態からレンダラへ渡す差分の状態を導く。ビューとテストが同じ入力の取り方を
     /// 共有するための口(着地の判定を呼び出し側ごとに書かせない)。
     static func rendererDiffState(
-        store: ViewerStore, layout: ViewerDiffBridge.Layout
+        store: ViewerStore, layout: ViewerDiffLayout
     ) -> ViewerRenderer.DiffState {
         rendererDiffState(
             mode: store.displayMode, content: store.diffContent, layout: layout,
@@ -81,7 +81,7 @@ struct DocumentSurfaceStack: View {
     /// 旧ファイルの本文と組になる。どちらを渡しても、旧ファイルの本文が差分なし・別ファイルの
     /// 差分つきで描かれる。既定値を持たせないのは、呼び出し側が判定を渡し忘れないようにするため。
     static func rendererDiffState(
-        mode: ViewerDisplayMode, content: ViewerDiffContent, layout: ViewerDiffBridge.Layout,
+        mode: ViewerDisplayMode, content: ViewerDiffContent, layout: ViewerDiffLayout,
         isContentLanded: Bool
     ) -> ViewerRenderer.DiffState {
         guard mode.showsDiff else { return .none }
@@ -89,7 +89,7 @@ struct DocumentSurfaceStack: View {
         // レンダリング差分はレイアウトを使わない(常に 1 カラム)。設定値をそのまま載せると、
         // 全窓共有の設定を別の窓で ⌘\\ したときに DiffState が変わり、この窓まで全体を
         // 描き直す(Markdown の再 parse と mermaid の再描画)。
-        let effectiveLayout: ViewerDiffBridge.Layout = mode == .renderedDiff ? .inline : layout
+        let effectiveLayout: ViewerDiffLayout = mode == .renderedDiff ? .inline : layout
         switch content {
         case .unavailable: return .none
         case .pending: return .pending

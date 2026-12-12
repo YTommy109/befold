@@ -17,10 +17,10 @@ struct RenderedStateMirror: Equatable {
     var filePath: URL?
     var showLineNumbers: Bool?
     var isSourceMode: Bool?
-    /// 最後に _mmdSetTruncated へ送った切り詰め状態と表示行数
+    /// 最後に描いた切り詰め状態と表示行数
     /// (再読込での行数だけの変化もバナー更新できるよう両方をセットで保持する)。
     var truncation: TruncationState?
-    /// 最後に setDiff / setDiffLayout へ送った差分表示の状態。
+    /// 最後に描いた差分表示の状態。
     var diffState: DiffState?
 }
 

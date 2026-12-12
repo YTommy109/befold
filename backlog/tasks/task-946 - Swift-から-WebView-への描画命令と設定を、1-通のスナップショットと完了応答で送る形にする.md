@@ -1,9 +1,10 @@
 ---
 id: TASK-946
 title: Swift から WebView への描画命令と設定を、1 通のスナップショットと完了応答で送る形にする
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-12T01:31:46Z'
+updated_date: '2026-12-12T10:53:52Z'
 labels:
   - refactor
   - design-audit
@@ -34,9 +35,21 @@ ordinal: 873000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 本文以外の表示オプションと設定は、描画のたびに 1 つのスナップショットとしてまとめて送られ、個別のセッターの送信順に依存しない
-- [ ] #2 viewer.html を読み込み直すたびに、その時点の設定値が送られる（生成時の値の焼き込みに依存しない）
-- [ ] #3 JS の評価はすべて readiness のゲートを持つ 1 つの口を通る
-- [ ] #4 ズームの範囲と刻みの情報源が 1 つになる
-- [ ] #5 docs/dev/viewer-rendering-dataflow.md が新しい経路に合わせて更新されている
+- [x] #1 本文以外の表示オプションと設定は、描画のたびに 1 つのスナップショットとしてまとめて送られ、個別のセッターの送信順に依存しない
+- [x] #2 viewer.html を読み込み直すたびに、その時点の設定値が送られる（生成時の値の焼き込みに依存しない）
+- [x] #3 JS の評価はすべて readiness のゲートを持つ 1 つの口を通る
+- [x] #4 ズームの範囲と刻みの情報源が 1 つになる
+- [x] #5 docs/dev/viewer-rendering-dataflow.md が新しい経路に合わせて更新されている
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+サブタスク 946.1（AC#2 / #4、PR #821）、946.2（AC#3、PR #822）、946.3（AC#1 / #5）で完了。AC#1 の「設定」のうち、窓の設定値（コードフォント・CSV 数値表示など）は描画ごとではなく viewer.html の読み込みごとに注入する形（946.1）で、描画ごとのスナップショットは表示オプションに限った。JS 完了の応答でミラーを確定する案は合意のうえ対象外とした。
+<!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+#813 を発端に、Swift から viewer.js への値の渡し方を 3 つの経路へ整理した。設定値は viewer.html を読み込むたびにその時点の値で注入する（946.1）。JS の評価は準備完了のゲートとログを持つ ViewerScriptPort に集めた（946.2）。表示オプションは描画のたびにスナップショットとして render と一緒に渡す（946.3）。ズームの範囲と刻みの情報源は Swift の ZoomLimits だけになった。
+<!-- SECTION:FINAL_SUMMARY:END -->

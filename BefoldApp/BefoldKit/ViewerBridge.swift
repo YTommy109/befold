@@ -5,7 +5,7 @@ import Foundation
 /// (整合性は ViewerBridgeTests がソースを読んで検証する)。
 ///
 /// 逆方向(JS → Swift の postMessage メッセージ名・ペイロードキー)は
-/// `ViewerBridgeMessage`、git 差分の呼び出しは `ViewerDiffBridge`、検索バーとジャンプバーの
+/// `ViewerBridgeMessage`、描画のたびに渡す表示オプションは `ViewerRenderOptions`、検索バーとジャンプバーの
 /// 契約は `ViewerFindBridge` / `ViewerJumpBridge` が持つ。
 public enum ViewerBridge {
     /// Swift から引数なしで呼び出す JS 関数。呼び出しスクリプト文字列と、JS 側の定義
@@ -83,25 +83,20 @@ public enum ViewerBridge {
             + PlainFunction.initCodeFont.callScript + ";"
     }
 
-    /// render(content, type[, lang]) 呼び出しを組み立てる。
-    /// content は JSONEncoder でエスケープし、JS インジェクションを防ぐ。
-    /// 第 3 引数(lang)は FileType.renderLangArgument が返す固定文字列
-    /// (.code の言語名 / .csv の区切り文字 / .image の MIME タイプ)のみで、
-    /// ユーザー入力は混入しない。
+    /// render(content, type, lang, options) 呼び出しを組み立てる。
+    /// content と options は JSONEncoder でエスケープし、JS インジェクションを防ぐ。
+    /// lang は FileType.renderLangArgument が返す固定文字列
+    /// (.code の言語名 / .csv の区切り文字 / .image の MIME タイプ)か null。
     /// エンコードに失敗した場合は nil(呼び出し側は何もしない)。
-    public static func renderScript(content: String, fileType: FileType) -> String? {
-        contentCallScript(function: "render", content: content, fileType: fileType)
-    }
-
-    /// 種別を `FileType` ではなく JS のトークンで指定する render 呼び出し。
     ///
-    /// 拡張子から決まらない描画形(XSLT 変換表示 = `ViewerXSLTBridge.renderType`)のための口。
-    /// **`FileType` に case を足す形にしないこと** —— そうすると、表示モード・チャンク可否・
-    /// capabilities・QuickLook 対象集合といった「拡張子から決まる問い」に、答えを持たない
-    /// 値が混ざる。描画の引数と描画済みミラーの種別が型として別物である状態を保つことで、
-    /// 描画形をミラーへ記録する誤りがコンパイルエラーになる。
-    public static func renderScript(content: String, type: String, lang: String?) -> String? {
-        callScript(function: "render", content: content, type: type, lang: lang)
+    /// 種別は `FileType` ではなく JS のトークンで受ける。拡張子から決まらない描画形
+    /// (XSLT 変換表示 = `ViewerXSLTBridge.renderType`)があるため。**`FileType` に case を
+    /// 足す形にしないこと** —— そうすると、表示モード・チャンク可否・capabilities・
+    /// QuickLook 対象集合といった「拡張子から決まる問い」に、答えを持たない値が混ざる。
+    public static func renderScript(
+        content: String, type: String, lang: String?, options: ViewerRenderOptions
+    ) -> String? {
+        callScript(function: "render", content: content, type: type, lang: lang, extra: options)
     }
 
     /// render() の完了を待つ `callAsyncJavaScript` 用の関数本体を組み立てる。
@@ -112,37 +107,24 @@ public enum ViewerBridge {
     /// requestAnimationFrame でペイントまで待つことはしない。rAF はウィンドウに
     /// 載っていない WebView では発火しないため、待つと描画完了を検知できず
     /// 常にタイムアウトまで待たされる。DOM 更新の完了までを完了とみなす。
-    public static func awaitRenderScript(content: String, fileType: FileType) -> String? {
-        guard let call = renderScript(content: content, fileType: fileType) else { return nil }
-        return "await \(call);"
-    }
-
-    /// `awaitRenderScript` の、種別を JS のトークンで指定する版。
-    public static func awaitRenderScript(content: String, type: String, lang: String?) -> String? {
-        guard let call = renderScript(content: content, type: type, lang: lang) else { return nil }
-        return "await \(call);"
-    }
-
-    /// fn(content, type[, lang]) 形式の JS 呼び出しを組み立てる共通実装。
-    /// renderScript / appendChunkScript が委譲する。
-    private static func contentCallScript(
-        function: String, content: String, fileType: FileType
+    public static func awaitRenderScript(
+        content: String, type: String, lang: String?, options: ViewerRenderOptions
     ) -> String? {
-        callScript(
-            function: function, content: content, type: fileType.jsValue,
-            lang: fileType.renderLangArgument
-        )
-    }
-
-    private static func callScript(
-        function: String, content: String, type: String, lang: String?
-    ) -> String? {
-        guard let jsonString = jsonLiteral(content) else { return nil }
-        guard let lang else {
-            return "\(function)(\(jsonString), '\(type)')"
+        guard let call = renderScript(content: content, type: type, lang: lang, options: options) else {
+            return nil
         }
-        let escaped = lang == "\t" ? "\\t" : lang
-        return "\(function)(\(jsonString), '\(type)', '\(escaped)')"
+        return "await \(call);"
+    }
+
+    /// fn(content, type, lang, extra) 形式の JS 呼び出しを組み立てる共通実装。
+    /// render と appendChunk が委譲する。lang が無ければ null を渡す。
+    private static func callScript(
+        function: String, content: String, type: String, lang: String?, extra: some Encodable
+    ) -> String? {
+        guard let contentLiteral = jsonLiteral(content), let extraLiteral = jsonLiteral(extra),
+              let langLiteral = jsonLiteral(lang)
+        else { return nil }
+        return "\(function)(\(contentLiteral), '\(type)', \(langLiteral), \(extraLiteral))"
     }
 
     /// Encodable 値を JSON リテラル文字列へ変換する(JS へ埋め込む際の
@@ -187,27 +169,6 @@ public enum ViewerBridge {
         return "_mmdRevealLine(\(path), \(max(request.line, 1)))"
     }
 
-    /// render() 呼び出しの直前に評価し、次に復元すべきスクロール位置(scrollTop)を
-    /// JS 側へ注入するスクリプト。viewer.html 側は _mmdSetRestoreScroll() が受け取った
-    /// 値を保持し、続く render() の末尾でその位置を復元する。
-    /// position が非有限値(NaN/Infinity)の場合は不正な JS リテラルになるため 0 にフォールバックする。
-    public static func restoreScrollPositionScript(_ position: Double) -> String {
-        "_mmdSetRestoreScroll(\(position.isFinite ? position : 0))"
-    }
-
-    /// render() 呼び出しの直前に評価し、次の render() が表示する文書のパスを JS 側へ
-    /// 予告するスクリプト。viewer.js は render 開始時に採用し、以後の per-file な通知
-    /// (倍率)の path として値と同じターンで読んで返す
-    /// (キーを配達時に Swift 側で推定しない = TASK-393)。
-    /// パス文字列はここで normalizedPathKey に正規化する。renameDocPathScript の比較も
-    /// 同じ生成点を通るため、表記ゆれで一致判定が破れない。
-    public static func renderDocPathScript(_ url: URL?) -> String {
-        guard let url, let path = jsonLiteral(url.normalizedPathKey) else {
-            return "_mmdSetRenderDocPath(null)"
-        }
-        return "_mmdSetRenderDocPath(\(path))"
-    }
-
     /// ファイルの rename / move を JS 側の文書パスへ追随させるスクリプト。
     /// DOM は同一文書のまま名前だけが変わるため、render を経ずに即時差し替える。
     /// JS 側は現在値・予告値のうち from に一致するものだけを to へ書き換える
@@ -227,7 +188,7 @@ public enum ViewerBridge {
         "return el ? el.scrollTop : 0; })()"
 
     /// レンダリング表示とソース表示の切り替えモード。
-    public enum ViewMode: String, Sendable {
+    public enum ViewMode: String, Sendable, Encodable {
         case rendered
         case source
 
@@ -236,23 +197,6 @@ public enum ViewerBridge {
         public init(isSourceMode: Bool) {
             self = isSourceMode ? .source : .rendered
         }
-    }
-
-    /// setViewMode(mode) 呼び出しを組み立てる。
-    public static func viewModeScript(_ mode: ViewMode) -> String {
-        "setViewMode('\(mode.rawValue)')"
-    }
-
-    /// setLineNumbers(show) 呼び出しを組み立てる。
-    public static func lineNumbersScript(_ show: Bool) -> String {
-        "setLineNumbers(\(show))"
-    }
-
-    /// _mmdSetTruncated(isTruncated, lineCount, failed) 呼び出しを組み立てる。
-    /// failed はチャンク読込エラーで打ち切られたことを示す。true のとき、viewer.html は
-    /// バナーを「続きを読み込む」ではなく「読込エラー」表示に切り替える。
-    public static func truncatedScript(_ isTruncated: Bool, lineCount: Int, failed: Bool) -> String {
-        "_mmdSetTruncated(\(isTruncated), \(lineCount), \(failed))"
     }
 
     /// 解決結果(書かれたパス -> 解決済み絶対パス。未解決は含めない)を JS へ適用する
@@ -280,15 +224,21 @@ public enum ViewerBridge {
         return assignGlobalScript("window._mmdHostFeatures", features)
     }
 
-    /// appendChunk(content, type[, lang]) 呼び出しを組み立てる。
+    /// appendChunk(content, type, lang, truncation) 呼び出しを組み立てる。段階読み込みの
+    /// 状態は追記と同じ呼び出しで渡す(JS は追記の前にバナー等へ反映する)。
     /// content は JSONEncoder でエスケープし、JS インジェクションを防ぐ。
     /// エンコードに失敗した場合は nil(呼び出し側は何もしない)。
-    public static func appendChunkScript(chunk: String, fileType: FileType) -> String? {
-        contentCallScript(function: "appendChunk", content: chunk, fileType: fileType)
+    public static func appendChunkScript(
+        chunk: String, fileType: FileType, truncation: ViewerRenderOptions.Truncation
+    ) -> String? {
+        callScript(
+            function: "appendChunk", content: chunk, type: fileType.jsValue,
+            lang: fileType.renderLangArgument, extra: truncation
+        )
     }
 
     /// ロード時にバナーのローカライズ済み文字列を JS 側へ注入するスクリプト。
-    /// viewer.html 側は _mmdSetTruncated() が window._mmdBannerStrings を読んで表示する。
+    /// viewer.html 側は _mmdSetTruncated()(render / appendChunk が読み込み状態を反映するときに呼ぶ)が window._mmdBannerStrings を読んで表示する。
     public static func bannerStringsScript(bundle: Bundle = .befoldKitResources) -> String {
         let strings: [String: String] = [
             "showing": String(localized: "banner.showing", bundle: bundle),

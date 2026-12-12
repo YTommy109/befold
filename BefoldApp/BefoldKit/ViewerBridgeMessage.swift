@@ -13,7 +13,7 @@ import Foundation
 public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
     /// JS 側で全体ズーム倍率が変わったとき。
     /// payload: { zoom: Double, path: String | null }
-    /// path は倍率を読んだ時点で DOM に出ていた文書のパス(renderDocPathScript で予告した値)。
+    /// path は倍率を読んだ時点で DOM に出ていた文書のパス(render の表示オプション docPath で予告した値)。
     case zoomChanged
 
     /// JS 側で検索トグル(大文字小文字区別・単語マッチ・正規表現)が変わったとき。

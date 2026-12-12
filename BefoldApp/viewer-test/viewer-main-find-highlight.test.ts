@@ -261,7 +261,7 @@ describe('native find highlights', () => {
     'CSV %s cache follows append, refresh, rerender, and reopen',
     async (mode) => {
       const { main, query, matches, current, count } = nativeFind('');
-      main.setViewMode(mode);
+      main._mmdViewOptions.setMode(mode);
       await main.render('name\nold\nold\n', 'csv', ',');
       query('old');
       main._mmdFind.next();

@@ -14,7 +14,7 @@ const count = (document: Document) => document.getElementById('mmd-jump-count')!
 // ソース表示でコードを描画し、定義ジャンプを開く。
 async function openDefinitionJump(lang: string, lines: string[]) {
   const loaded = loadViewerMain({});
-  loaded.main.setViewMode('source');
+  loaded.main._mmdViewOptions.setMode('source');
   await loaded.main.render(lines.join('\n'), 'code', lang);
   loaded.main._mmdOpenJump('functionDefinition');
   return loaded;

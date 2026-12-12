@@ -37,6 +37,7 @@ export * from './markdown.js';
 export * from './mermaid.js';
 export * from './navigation.js';
 export * from './renderers.js';
+export * from './render-shape.js';
 export * from './render.js';
 export * from './truncation.js';
 export * from './init.js';

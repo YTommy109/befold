@@ -329,7 +329,7 @@ describe('文書内ジャンプ', () => {
     main._mmdJumpNextIfOpen();
     expect(count(document)).toBe('2/3');
 
-    main.setViewMode('source');
+    main._mmdViewOptions.setMode('source');
     await main.render('a,b\nc,d\n', 'csv', ',');
 
     expect(count(document)).toBe('1/3');
@@ -727,7 +727,7 @@ describe('変更ブロックのジャンプ', () => {
     expect(scrolled.map((element) => element.dataset.diffBlock)).toEqual(['0', '1']);
   });
 
-  // 差分表示は setDiff で渡った全文から表を組み、appendChunk は追記をスキップするため、
+  // 差分表示は render の表示オプションで渡った差分の全文から表を組み、appendChunk は追記をスキップするため、
   // 本文が段階読み込み中でも変更ブロックは全数そろっている。
   test('段階読み込み中でも表示範囲のラベルを出さない', () => {
     const { document, main } = openChangeBlockJumpOn(INLINE_DIFF_DOM);
@@ -737,7 +737,7 @@ describe('変更ブロックのジャンプ', () => {
     expect(count(document)).toBe('1/2');
   });
 
-  // AC#3。レイアウト切替は Swift が setDiffLayout の直後に render を送る形なので、
+  // AC#3。レイアウト切替は Swift が新しいレイアウトを render の表示オプションで送る形なので、
   // 着地時の refresh が位置を維持する。番号が両レイアウトで同じだからこれが意味を持つ。
   test('レイアウトを切り替えても現在位置が保たれる', async () => {
     const DIFF = [
@@ -754,14 +754,14 @@ describe('変更ブロックのジャンプ', () => {
       '',
     ].join('\n');
     const { document, main } = loadViewerMain({});
-    main.setViewMode('source');
-    main.setDiff(DIFF);
+    main._mmdViewOptions.setMode('source');
+    main._mmdViewOptions.setDiff(DIFF);
     await main.render('dummy', 'plaintext');
     main._mmdOpenJump('changeBlock');
     main._mmdJumpNextIfOpen();
     expect(count(document)).toBe('2/2');
 
-    main.setDiffLayout('side-by-side');
+    main._mmdViewOptions.setDiffLayout('side-by-side');
     await main.render('dummy', 'plaintext');
 
     expect(count(document)).toBe('2/2');
@@ -780,7 +780,7 @@ describe('変更ブロックのジャンプ', () => {
 // 実描画を通す。DOM を手で組むと「shape をどう記録したか」を確かめられない。
 async function renderMarkdown(mode: string, content: string, options?: LoadViewerMainOptions) {
   const loaded = loadViewerMain(options ?? {});
-  loaded.main.setViewMode(mode);
+  loaded.main._mmdViewOptions.setMode(mode);
   await loaded.main.render(content, 'md');
   return loaded;
 }
@@ -872,7 +872,7 @@ describe('Markdown ソース表示の見出しジャンプ', () => {
 
   test('Markdown 以外のソース表示では見出しを拾わない', async () => {
     const loaded = loadViewerMain({});
-    loaded.main.setViewMode('source');
+    loaded.main._mmdViewOptions.setMode('source');
     await loaded.main.render('# これは Swift のコメント\nfunc f() {}\n', 'code', 'swift');
 
     expect(headingTexts(loaded)).toEqual([]);
@@ -880,8 +880,8 @@ describe('Markdown ソース表示の見出しジャンプ', () => {
 
   test('差分表示では見出しを拾わない（table.code-table を名乗るが shape が diff）', async () => {
     const loaded = loadViewerMain({});
-    loaded.main.setViewMode('source');
-    loaded.main.setDiff(
+    loaded.main._mmdViewOptions.setMode('source');
+    loaded.main._mmdViewOptions.setDiff(
       [
         'diff --git a/x.md b/x.md',
         '--- a/x.md',

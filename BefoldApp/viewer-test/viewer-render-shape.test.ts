@@ -58,7 +58,7 @@ describe('renderShape', () => {
     expect(renderShape('xslt', 'source')).toBe('xslt');
   });
 
-  // 未知のモード文字列でレンダリング表示側へ倒れること（setViewMode が
+  // 未知のモード文字列でレンダリング表示側へ倒れること（_mmdViewOptions.setMode が
   // 'rendered'/'source' 以外を弾くため、ここへ来るのは実質ありえないが、
   // 判定が真偽の取り違えで source 側へ倒れないことを固定する）。
   test('未知のモードはレンダリング表示として扱う', () => {

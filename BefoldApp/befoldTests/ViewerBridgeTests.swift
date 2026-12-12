@@ -6,36 +6,79 @@ import Testing
 /// 同梱 JS/HTML との突合(契約のドリフト検知)は ViewerBridgeContractTests が担う。
 @Suite
 struct ViewerBridgeTests {
+    static let options = ViewerRenderOptions(
+        isSourceMode: false, showLineNumbers: false, diff: nil, diffLayout: .inline,
+        truncation: .init(isTruncated: false, lineCount: 0, failed: false), docURL: nil, restoreScroll: nil
+    )
+
+    static func renderScript(
+        _ content: String,
+        _ fileType: FileType,
+        options: ViewerRenderOptions = options
+    ) -> String? {
+        ViewerBridge.renderScript(
+            content: content, type: fileType.jsValue, lang: fileType.renderLangArgument, options: options
+        )
+    }
+
     @Test("render 呼び出しの content が JSON エスケープされる")
     func renderScriptEscapesContentAsJSON() throws {
         let content = "graph TD; A[\"x\"]\n'; alert(1); '"
 
-        let script = try #require(ViewerBridge.renderScript(content: content, fileType: .mmd))
+        let script = try #require(Self.renderScript(content, .mmd))
 
         #expect(script.hasPrefix("render(\""))
-        #expect(script.hasSuffix("\", 'mmd')"))
+        #expect(script.contains("\", 'mmd', null, {"))
         // 改行・引用符は JSON エスケープされ、生の改行は script に現れない
         #expect(!script.contains("\n"))
     }
 
-    /// FileType ごとに renderScript の suffix (type, lang) が正しく生成されること。
+    /// FileType ごとに render の type と lang が正しく生成されること。lang が無い種別は null。
     @Test(arguments: [
-        (content: "# Hi", fileType: FileType.markdown, expectedSuffix: "\", 'md')"),
-        (content: "let x = 1", fileType: FileType.code(language: "swift"), expectedSuffix: "\", 'code', 'swift')"),
-        (content: "a,b\n1,2", fileType: FileType.csv(delimiter: ","), expectedSuffix: "\", 'csv', ',')"),
-        (content: "a\tb\n1\t2", fileType: FileType.csv(delimiter: "\t"), expectedSuffix: "\", 'csv', '\\t')"),
-        (content: "graph TD", fileType: FileType.mmd, expectedSuffix: "\", 'mmd')"),
-        (content: "<svg></svg>", fileType: FileType.svg, expectedSuffix: "\", 'svg')"),
-        (content: "<html></html>", fileType: FileType.html, expectedSuffix: "\", 'html')"),
+        (content: "# Hi", fileType: FileType.markdown, expected: "\", 'md', null, {"),
+        (content: "let x = 1", fileType: FileType.code(language: "swift"), expected: "\", 'code', \"swift\", {"),
+        (content: "a,b\n1,2", fileType: FileType.csv(delimiter: ","), expected: "\", 'csv', \",\", {"),
+        (content: "a\tb\n1\t2", fileType: FileType.csv(delimiter: "\t"), expected: "\", 'csv', \"\\t\", {"),
+        (content: "graph TD", fileType: FileType.mmd, expected: "\", 'mmd', null, {"),
+        (content: "<svg></svg>", fileType: FileType.svg, expected: "\", 'svg', null, {"),
+        (content: "<html></html>", fileType: FileType.html, expected: "\", 'html', null, {"),
         (
             content: "base64data", fileType: FileType.image(mimeType: "image/png"),
-            expectedSuffix: "\", 'image', 'image/png')"
+            expected: "\", 'image', \"image\\/png\", {"
         ),
-        (content: "base64data", fileType: FileType.pdf, expectedSuffix: "\", 'pdf')"),
+        (content: "base64data", fileType: FileType.pdf, expected: "\", 'pdf', null, {"),
     ])
-    func renderScriptSuffixByFileType(content: String, fileType: FileType, expectedSuffix: String) throws {
-        let script = try #require(ViewerBridge.renderScript(content: content, fileType: fileType))
-        #expect(script.hasSuffix(expectedSuffix))
+    func renderScriptArgumentsByFileType(content: String, fileType: FileType, expected: String) throws {
+        let script = try #require(Self.renderScript(content, fileType))
+        #expect(script.contains(expected))
+        #expect(script.hasSuffix("})"))
+    }
+
+    @Test("表示オプションは render と同じ呼び出しに JSON で載り、nil の項目は省かれる")
+    func renderScriptCarriesOptionsSnapshot() throws {
+        let options = ViewerRenderOptions(
+            isSourceMode: true, showLineNumbers: true, diff: "+let s = \"</script>\"\n", diffLayout: .sideBySide,
+            truncation: .init(isTruncated: true, lineCount: 5, failed: true),
+            docURL: URL(fileURLWithPath: "/mock/a \"b\".md"), restoreScroll: .nan
+        )
+
+        let script = try #require(Self.renderScript("x", .markdown, options: options))
+
+        #expect(script.contains(#""mode":"source""#))
+        #expect(script.contains(#""lineNumbers":true"#))
+        #expect(script.contains(#""diffLayout":"side-by-side""#))
+        #expect(script.contains(#""truncation":{"failed":true,"isTruncated":true,"lineCount":5}"#))
+        // 実在しないパス(/mock)は resolvingSymlinksInPath が書き換えないため出力が安定する
+        #expect(script.contains(#""docPath":"\/mock\/a \"b\".md""#))
+        // 非有限値は JSON にできないため先頭へ倒す(スナップショットごと送れなくならない)
+        #expect(script.contains(#""restoreScroll":0"#))
+        // 差分本文はユーザーが書いた内容を含むため JSON エスケープする
+        #expect(!script.contains("</script>"))
+
+        let bare = try #require(Self.renderScript("x", .markdown))
+        #expect(!bare.contains("\"diff\""))
+        #expect(!bare.contains("\"docPath\""))
+        #expect(!bare.contains("\"restoreScroll\""))
     }
 
     @Test
@@ -59,43 +102,12 @@ struct ViewerBridgeTests {
         #expect(ViewerBridge.applyZoomScript(1.5) == "window._mmdInitialZoom = 1.5; _mmdInitZoom();")
     }
 
-    @Test("restoreScrollPositionScript がスクロール位置を埋め込む")
-    func restoreScrollPositionScriptEmbedsValue() {
-        #expect(
-            ViewerBridge.restoreScrollPositionScript(150.5)
-                == "_mmdSetRestoreScroll(150.5)"
-        )
-    }
-
-    @Test("restoreScrollPositionScript は 0 のときも正しく生成する")
-    func restoreScrollPositionScriptHandlesZero() {
-        #expect(ViewerBridge.restoreScrollPositionScript(0) == "_mmdSetRestoreScroll(0.0)")
-    }
-
-    /// NaN/Infinity は不正な JS リテラルになるため 0 にフォールバックすること。
-    @Test("restoreScrollPositionScript は非有限値を 0 にフォールバックする", arguments: [
-        Double.nan, Double.infinity, -Double.infinity,
-    ])
-    func restoreScrollPositionScriptFallsBackToZeroForNonFinite(position: Double) {
-        #expect(ViewerBridge.restoreScrollPositionScript(position) == "_mmdSetRestoreScroll(0.0)")
-    }
-
     @Test("revealLineScript は文書パスを JSON エスケープして埋め込み、0 以下の行は 1 に丸める")
     func revealLineScriptEmbedsPathAndClampsLine() {
         let request = LineRevealRequest(serial: 1, path: "/mock/a \"b\".md", line: 42)
         #expect(ViewerBridge.revealLineScript(request) == #"_mmdRevealLine("\/mock\/a \"b\".md", 42)"#)
         let zero = LineRevealRequest(serial: 2, path: "/a.md", line: 0)
         #expect(ViewerBridge.revealLineScript(zero) == #"_mmdRevealLine("\/a.md", 1)"#)
-    }
-
-    @Test("renderDocPathScript がパスを JSON エスケープして埋め込み、nil は null を予告する")
-    func renderDocPathScriptEmbedsEscapedPath() {
-        // 実在しないパス(/mock)は resolvingSymlinksInPath が書き換えないため出力が安定する
-        #expect(
-            ViewerBridge.renderDocPathScript(URL(fileURLWithPath: "/mock/a \"b\".md"))
-                == #"_mmdSetRenderDocPath("\/mock\/a \"b\".md")"#
-        )
-        #expect(ViewerBridge.renderDocPathScript(nil) == "_mmdSetRenderDocPath(null)")
     }
 
     @Test("renameDocPathScript が新旧パスを JSON エスケープして埋め込む")
@@ -113,45 +125,18 @@ struct ViewerBridgeTests {
         #expect(ViewerBridge.ViewMode(isSourceMode: false) == .rendered)
     }
 
-    @Test("viewModeScript がモード文字列を埋め込む")
-    func viewModeScriptEmbedsMode() {
-        #expect(ViewerBridge.viewModeScript(.source) == "setViewMode('source')")
-        #expect(ViewerBridge.viewModeScript(.rendered) == "setViewMode('rendered')")
-    }
-
-    @Test("lineNumbersScript がブール値を埋め込む")
-    func lineNumbersScriptEmbedsBool() {
-        #expect(ViewerBridge.lineNumbersScript(true) == "setLineNumbers(true)")
-        #expect(ViewerBridge.lineNumbersScript(false) == "setLineNumbers(false)")
-    }
-
     @Test("appendChunkScript は JSON エスケープされた appendChunk 呼び出しを生成する")
     func appendChunkScriptGeneratesCall() throws {
         let chunk = "line1\nline2\n\"quoted\""
         let script = try #require(
-            ViewerBridge.appendChunkScript(chunk: chunk, fileType: .csv(delimiter: ","))
+            ViewerBridge.appendChunkScript(
+                chunk: chunk, fileType: .csv(delimiter: ","),
+                truncation: .init(isTruncated: true, lineCount: 3, failed: false)
+            )
         )
         #expect(script.hasPrefix("appendChunk("))
-        #expect(script.contains("'csv'"))
+        #expect(script.contains(#"'csv', ",", {"failed":false,"isTruncated":true,"lineCount":3})"#))
         #expect(!script.contains("\n"))
-    }
-
-    @Test("truncatedScript にカウントを渡せる")
-    func truncatedScriptWithLineCount() {
-        let script = ViewerBridge.truncatedScript(true, lineCount: 1000, failed: false)
-        #expect(script == "_mmdSetTruncated(true, 1000, false)")
-    }
-
-    @Test("truncatedScript false はカウント 0")
-    func truncatedScriptFalse() {
-        let script = ViewerBridge.truncatedScript(false, lineCount: 0, failed: false)
-        #expect(script == "_mmdSetTruncated(false, 0, false)")
-    }
-
-    @Test("truncatedScript は failed=true を渡せる(読込エラー時のバナー切替用)")
-    func truncatedScriptFailed() {
-        let script = ViewerBridge.truncatedScript(true, lineCount: 5, failed: true)
-        #expect(script == "_mmdSetTruncated(true, 5, true)")
     }
 
     @Test("フォントファミリーは JSON エスケープして注入する")
