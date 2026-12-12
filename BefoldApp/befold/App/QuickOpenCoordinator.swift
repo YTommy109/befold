@@ -43,12 +43,9 @@ final class QuickOpenCoordinator {
         // パネルは canBecomeMain=false のため、表示中でも mainWindow は元のビューアの
         // まま。専用の状態を持たず activeViewer から都度引く。
         let controller = activeViewer()
-        // 文書の無い窓は、サイドバーのフォルダ直下の存在しないファイルで起点を表す(TASK-944.3 で整理する)。
-        let currentFileURL = controller.map {
-            $0.fileURL ?? $0.fileListModel.currentDirectory.appendingPathComponent(".befold-blank-tab")
-        }
-        if let currentFileURL {
-            gitIndex.warm(forFileAt: currentFileURL)
+        let originDirectory = ViewerWindowOpenPolicy.originDirectory(of: controller)
+        if let originDirectory {
+            gitIndex.warm(forDirectoryAt: originDirectory)
         }
         return AppQuickOpenEnvironment(
             gitIndex: gitIndex,
@@ -58,7 +55,7 @@ final class QuickOpenCoordinator {
             includesHiddenFiles: controller?.fileListModel.display
                 .showHiddenFiles
                 ?? stores.displayDefaults.settings.showHiddenFiles,
-            currentFileURL: currentFileURL
+            originDirectory: originDirectory
         )
     }
 

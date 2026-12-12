@@ -5,8 +5,8 @@ import Testing
 
 /// git 索引はスタブを注入し、走査だけ実ファイルツリーで確かめる。
 struct QuickOpenCandidatesTests {
-    /// `trackedFileIndex(forFileAt:)` に渡された URL を記録し、collect が索引へ
-    /// 「開いているファイル」を渡しているか(= ルートのディレクトリを渡す誤用でないか)を検証させる。
+    /// `trackedFileIndex(forFileAt:)` に渡された URL を記録し、collect が起点のフォルダーの中を
+    /// 問い合わせているか(= フォルダーそのものをファイルとして渡し、1 階層上で解決していないか)を検証させる。
     private final class StubGitIndex: GitFileIndexing, @unchecked Sendable {
         let tracked: [URL]?
         private(set) var requestedURL: URL?
@@ -27,7 +27,7 @@ struct QuickOpenCandidatesTests {
 
     private func collect(
         root: URL,
-        anchorFile: URL? = nil,
+        anchorDirectory: URL? = nil,
         tracked: [URL]?,
         recent: [URL] = [],
         bookmarks: [URL] = [],
@@ -36,7 +36,7 @@ struct QuickOpenCandidatesTests {
     ) -> QuickOpenCandidateSet {
         QuickOpenCandidates.collect(
             root: root,
-            anchorFile: anchorFile ?? root.appendingPathComponent("anchor.md"),
+            anchorDirectory: anchorDirectory ?? root,
             gitIndex: StubGitIndex(tracked: tracked),
             scanner: scanner,
             recentURLs: recent,
@@ -45,12 +45,12 @@ struct QuickOpenCandidatesTests {
         )
     }
 
-    @Test("git 索引にはルートのディレクトリではなく開いているファイルを渡す")
-    func passesAnchorFileToGitIndex() {
+    @Test("git 索引には起点のフォルダーの中を問い合わせる(フォルダーの親で解決しない)")
+    func queriesInsideAnchorDirectory() {
         let stub = StubGitIndex(tracked: [url("/repo/a.md")])
         _ = QuickOpenCandidates.collect(
             root: url("/repo"),
-            anchorFile: url("/repo/docs/x.md"),
+            anchorDirectory: url("/repo/docs"),
             gitIndex: stub,
             scanner: DirectoryFileScanner(),
             recentURLs: [],
@@ -58,9 +58,7 @@ struct QuickOpenCandidatesTests {
             includingHiddenFiles: false
         )
 
-        #expect(stub.requestedURL == url("/repo/docs/x.md"))
-        // ルートのディレクトリを渡す誤用(修正前の挙動)を検知する。
-        #expect(stub.requestedURL != url("/repo"))
+        #expect(stub.requestedURL?.deletingLastPathComponent().standardizedFileURL.path == "/repo/docs")
     }
 
     @Test("git 索引があれば追跡ファイルを候補にする")

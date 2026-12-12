@@ -156,8 +156,10 @@ struct GitCommandFileIndexTests {
         URL(fileURLWithPath: path)
     }
 
-    @Test("Quick Open の候補は追跡ファイル索引由来になる(ルートのディレクトリではなくファイルで解決する)")
-    func quickOpenCollectsFromTrackedIndexForFileInRepo() {
+    /// リポジトリのルートそのものを起点にしても、索引がルートの親で解決して取りこぼさない。
+    /// 起点がファイル URL だったころは、ルートを渡すと .notARepository になり走査へ落ちていた。
+    @Test("Quick Open の候補は、リポジトリのルートを起点にしても追跡ファイル索引由来になる")
+    func quickOpenCollectsFromTrackedIndexAtRepositoryRoot() {
         let root = url("/repo")
         let repo = RootScopedRepository(
             root: root,
@@ -165,12 +167,9 @@ struct GitCommandFileIndexTests {
         )
         let index = GitCommandFileIndex(repository: repo)
 
-        // collect には開いているファイル(ルート配下)を anchorFile として渡す。
-        // ルートのディレクトリを渡していた修正前は、索引がルートの親でルート解決して
-        // .notARepository → nil となり、ディレクトリ走査へフォールバックしていた。
         let set = QuickOpenCandidates.collect(
             root: root,
-            anchorFile: url("/repo/docs/x.md"),
+            anchorDirectory: root,
             gitIndex: index,
             scanner: DirectoryFileScanner(),
             recentURLs: [],

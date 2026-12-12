@@ -74,7 +74,7 @@ struct AppQuickOpenEnvironmentTests {
 
     private func makeEnvironment(
         gitIndex: any GitFileIndexing,
-        currentFileURL: URL?,
+        originDirectory: URL?,
         fileReader: any FileReading = DefaultFileReader()
     ) -> AppQuickOpenEnvironment {
         let defaults = makeIsolatedDefaults(prefix: "AppQuickOpenEnvironmentTests")
@@ -83,7 +83,7 @@ struct AppQuickOpenEnvironmentTests {
             recentDocumentsStore: RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in }),
             bookmarkStore: BookmarkStore(defaults: defaults),
             includesHiddenFiles: false,
-            currentFileURL: currentFileURL,
+            originDirectory: originDirectory,
             fileReader: fileReader
         )
     }
@@ -93,7 +93,7 @@ struct AppQuickOpenEnvironmentTests {
         let temporary = try TempDir()
         let file = try temporary.file(named: "note.md", contents: "# note")
         let gitIndex = ThreadRecordingGitIndex()
-        let environment = makeEnvironment(gitIndex: gitIndex, currentFileURL: file)
+        let environment = makeEnvironment(gitIndex: gitIndex, originDirectory: file.deletingLastPathComponent())
 
         _ = await environment.candidateSet()
 
@@ -102,11 +102,24 @@ struct AppQuickOpenEnvironmentTests {
         #expect(observations.allSatisfy { $0 == false })
     }
 
+    /// 文書の無い窓はサイドバーのフォルダーを起点に渡す。git 管理外でもその中を走査して候補にする。
+    @Test("起点のフォルダーの中のファイルが候補になる")
+    func candidatesComeFromOriginDirectory() async throws {
+        let temporary = try TempDir()
+        _ = try temporary.file(named: "note.md", contents: "# note")
+        let environment = makeEnvironment(gitIndex: DisabledGitFileIndex(), originDirectory: temporary.url)
+
+        let set = await environment.candidateSet()
+
+        #expect(set.candidates.map(\.displayPath) == ["note.md"])
+        #expect(environment.baseDirectory == temporary.url)
+    }
+
     @Test("ディレクトリ列挙は await を挟む(メインスレッドを占有しない)")
     func directoryEntriesAreEnumeratedAsynchronously() async throws {
         let temporary = try TempDir()
         _ = try temporary.file(named: "a.md", contents: "a")
-        let environment = makeEnvironment(gitIndex: DisabledGitFileIndex(), currentFileURL: nil)
+        let environment = makeEnvironment(gitIndex: DisabledGitFileIndex(), originDirectory: nil)
 
         let entries = try #require(await environment.directoryEntries(in: temporary.url))
 
@@ -118,7 +131,7 @@ struct AppQuickOpenEnvironmentTests {
         let temporary = try TempDir()
         let fileReader = ThreadRecordingFileReader()
         let environment = makeEnvironment(
-            gitIndex: DisabledGitFileIndex(), currentFileURL: nil, fileReader: fileReader
+            gitIndex: DisabledGitFileIndex(), originDirectory: nil, fileReader: fileReader
         )
 
         let result = await environment.isDirectory(temporary.url)
@@ -135,7 +148,7 @@ struct AppQuickOpenEnvironmentTests {
         _ = try temporary.file(named: "a.md", contents: "a")
         let fileReader = ThreadRecordingFileReader()
         let environment = makeEnvironment(
-            gitIndex: DisabledGitFileIndex(), currentFileURL: nil, fileReader: fileReader
+            gitIndex: DisabledGitFileIndex(), originDirectory: nil, fileReader: fileReader
         )
 
         let resolved = await environment.resolveFileToOpen(at: temporary.url)
