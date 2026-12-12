@@ -44,9 +44,12 @@ enum ViewerRendererMessageStubs {
         /// `callScript` が返す値。既定は nil。
         var callScriptResult: Any?
 
-        func evaluateScript(_ script: String, completion: ((Error?) -> Void)?) {
+        /// `evaluateScript` が completion へ返す結果。既定は値なしの成功。
+        var evaluateResult: Result<Any?, Error> = .success(nil)
+
+        func evaluateScript(_ script: String, completion: @escaping (Result<Any?, Error>) -> Void) {
             evaluatedScripts.append(script)
-            completion?(nil)
+            completion(evaluateResult)
         }
 
         func callScript(_ script: String) async throws -> Any? {

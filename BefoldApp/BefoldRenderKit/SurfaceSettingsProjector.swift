@@ -45,15 +45,18 @@ public final class SurfaceSettingsProjector {
     public func applyCodeFont(family: String?, points: Double?) {
         settings?.codeFontFamily = family
         settings?.codeFontSizePoints = points
-        evaluateWhenReady(ViewerBridge.applyCodeFontScript(family: family, points: points))
+        renderer.scripts.send(
+            ViewerBridge.applyCodeFontScript(family: family, points: points), label: "applyCodeFont"
+        )
     }
 
     /// CSV/TSV の数値表示を変え、viewer.js へ反映する（現在の文書を描き直す）。
     public func applyCsvNumberFormat(grouping: Bool, negativeStyle: CsvNegativeStyle) {
         settings?.csvGrouping = grouping
         settings?.csvNegativeStyle = negativeStyle
-        evaluateWhenReady(
-            ViewerCsvBridge.applyCsvNumberFormatScript(grouping: grouping, negativeStyle: negativeStyle)
+        renderer.scripts.send(
+            ViewerCsvBridge.applyCsvNumberFormatScript(grouping: grouping, negativeStyle: negativeStyle),
+            label: "applyCsvNumberFormat"
         )
     }
 
@@ -74,11 +77,5 @@ public final class SurfaceSettingsProjector {
             initialZoom: renderer.pageZoom.desired, settings: settings,
             features: renderer.rendererFeatures
         ))
-    }
-
-    private func evaluateWhenReady(_ script: String) {
-        renderer.runWhenReady { [weak renderer] in
-            renderer?.surface?.evaluateScript(script, completion: nil)
-        }
     }
 }

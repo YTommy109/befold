@@ -1,6 +1,5 @@
 import BefoldKit
 import Foundation
-import os
 
 /// 描画のために viewer.js へスクリプトを発行する経路。
 ///
@@ -14,28 +13,10 @@ final class ViewerScriptDispatcher {
         self.renderer = renderer
     }
 
-    /// JS 評価の失敗を残す口（TASK-548）。
-    ///
-    /// これまで描画スクリプトは `completionHandler: nil` で投げっぱなしにしており、
-    /// JS 側で例外が出ても Swift 側は成功と区別できなかった（本文が空白のまま返らない
-    /// 不具合が「開くのが遅い」としか見えなかったのはこのため）。ここを通せば
-    /// `log stream --predicate 'subsystem == "com.degino.befold"'` で拾える。
-    ///
-    /// なお JS が**返らない**（無限ループ・破滅的バックトラック）場合は completionHandler
-    /// 自体が呼ばれないので、ここでは検出できない。その形は
-    /// scripts/webview-smoke.swift の所要時間アサートが受け持つ。
-    private static let log = Logger(subsystem: "com.degino.befold", category: "viewer-script")
-
-    /// evaluateJavaScript の共通口。失敗したスクリプトの用途（label）とエラーを残す。
-    /// この型からの評価は必ずここを通すこと（nil の completionHandler を直接渡さない）。
+    /// 評価は `ViewerScriptPort.evaluate(_:label:on:)` へ渡す（ログはそちらが残す）。
+    /// この経路は既に準備完了のゲートの内側にいるので、保留させずに同期で送る。
     private func evaluate(_ script: String, on surface: any RenderSurface, label: String) {
-        surface.evaluateScript(script) { error in
-            guard let error else { return }
-            Self.log
-                .error(
-                    "viewer script failed (\(label, privacy: .public)): \(error.localizedDescription, privacy: .public)"
-                )
-        }
+        renderer.scripts.evaluate(script, label: label, on: surface)
     }
 
     /// content の埋め込み加工(markdown ローカル画像の data URI 差し替え)を MainActor 外へ逃がす。

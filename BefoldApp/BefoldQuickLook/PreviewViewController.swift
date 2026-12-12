@@ -29,7 +29,7 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             fill(with: makeMessageView(rejectReason.localizedMessage))
         } else {
             fill(with: result.webView)
-            showRenderingIndicatorUntilIdle(of: result.webView)
+            showRenderingIndicatorUntilIdle()
         }
         // バッジは最後に載せて、描画中表示より前面に来るようにする。
         addBadge()
@@ -39,10 +39,9 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
     /// 空白のまま数秒放置される。ユーザーが「表示できていない」と誤解するため、
     /// 描画中であることを明示し、完了したら取り除く。
     ///
-    /// 完了判定に evaluateJavaScript を使う: markdown-it / mermaid の描画は JS の
-    /// メインスレッドを占有するため、投げた評価が返ってきた時点で描画は終わっている。
-    /// 既に描画が終わっていれば即座に返るため、軽いファイルでは事実上表示されない。
-    private func showRenderingIndicatorUntilIdle(of webView: WKWebView) {
+    /// 完了の判定は `OneShotRenderer.waitUntilIdle` に任せる。既に描画が終わっていれば
+    /// 即座に返るため、軽いファイルでは事実上表示されない。
+    private func showRenderingIndicatorUntilIdle() {
         let indicator = makeMessageView(
             String(localized: "quicklook.rendering", bundle: .befoldKitResources)
         )
@@ -54,8 +53,8 @@ final class PreviewViewController: NSViewController, QLPreviewingController {
             indicator.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
 
-        Task { @MainActor [weak indicator] in
-            _ = try? await webView.evaluateJavaScript("1")
+        Task { @MainActor [weak indicator, renderer] in
+            await renderer.waitUntilIdle()
             indicator?.removeFromSuperview()
         }
     }

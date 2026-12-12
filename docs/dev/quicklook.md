@@ -176,8 +176,8 @@ WKNavigationDelegate, WKScriptMessageHandler`。責務は「WKWebView の構成�
 
 `PreviewViewController.showRenderingIndicatorUntilIdle` は別レイヤーの保険で、
 `loadOneShot` のタイムアウト内に終わらず空白放置される場合に「描画中」表示を出し、
-`await webView.evaluateJavaScript("1")` が返った時点（JS メインスレッドが空いた
-＝描画終了）でインジケータを外す。
+`OneShotRenderer.waitUntilIdle` が返った時点でインジケータを外す。何もしない評価が返る
+＝JS メインスレッドが空いた＝描画終了とみなす。
 
 ```mermaid
 sequenceDiagram

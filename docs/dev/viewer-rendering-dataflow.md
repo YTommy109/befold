@@ -192,6 +192,17 @@ viewer.html の読み込み前に user script（atDocumentStart）で `window._m
 - ズームの範囲と刻みの情報源は Swift の `ZoomLimits` だけにある。`zoom.ts` は注入された
   `window._mmdZoomLimits` を読み、数値を持たない。
 
+## JS 評価の口
+
+Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRenderer.scripts`）を通す。
+
+- `send` は viewer.html の準備完了（`ViewerReadinessGate`）まで保留し、失敗を用途ラベル付きでログに残す。
+  アプリ側の操作（ズーム・検索・ジャンプ・スクロール位置の取得）、行の表示、rename、
+  参照解決の応答、倍率と設定の投影がこれを使う。
+- 描画の dispatcher と QuickLook の 1 回描画は準備完了を待った後に呼ばれるので、保留しない
+  `evaluate(_:label:on:)` と完了を待つ `call(_:label:on:)` を使う。
+- 迂回は `ViewerScriptPortGuardTests` がソースを走査して検出する。
+
 ## JS 契約の単一情報源: ViewerBridge
 
 `BefoldApp/BefoldKit/ViewerBridge.swift` が Swift → JS の関数名・メッセージ名を

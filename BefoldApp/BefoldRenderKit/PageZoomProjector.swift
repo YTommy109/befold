@@ -53,9 +53,11 @@ final class PageZoomProjector {
     /// - Parameter assumingReady: didFinish の中からは ready 確定前に呼ぶため true を渡す。
     func applyIfReady(assumingReady: Bool = false) {
         guard assumingReady || renderer.readiness.isReady else { return }
-        guard !renderer.directHTML.isActive, let surface = renderer.surface else { return }
+        guard !renderer.directHTML.isActive, renderer.surface != nil else { return }
         guard applied != desired else { return }
         applied = desired
-        surface.evaluateScript(ViewerBridge.applyZoomScript(desired), completion: nil)
+        // didFinish の中（assumingReady）では準備完了の直前なので、ゲートに積まれて
+        // 直後の markReady で流れる。
+        renderer.scripts.send(ViewerBridge.applyZoomScript(desired), label: "applyZoom")
     }
 }

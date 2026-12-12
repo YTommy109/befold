@@ -15,18 +15,18 @@ import Foundation
 /// Sendable の考慮は要らない。
 @MainActor
 public protocol RenderSurface: AnyObject {
-    /// 描画コマンドを送る。**返り値は返さない。**
+    /// 描画コマンドを送る。**await しない。** 呼ぶのは `ViewerScriptPort` だけ。
     ///
-    /// この層の送出 5 箇所は 1 つも JS の返り値を使っていない（実測）。返り値を
+    /// 返り値は completion で受ける（使うのはスクロール位置の取得だけ）。async で
     /// 返す形にすると呼び出し側が `await` したくなるが、それは避けなければならない——
     /// `ViewerScriptDispatcher.applyRender` は await の後を **await 無しの一続き**に
     /// 保っており、そこへ suspension point が入ると「送ったのにミラーが確定しない」
     /// 状態が生まれる。TASK-320 / 334 / 336 で 3 回連続して起きた形で、
     /// 部分更新の経路を畳んでようやく終息したもの。
     ///
-    /// - Parameter completion: 失敗を記録するための口。JS が**返らない**場合
+    /// - Parameter completion: 結果と失敗を受ける口。JS が**返らない**場合
     ///   （無限ループ等）は呼ばれないので、それは別の手段で見る。
-    func evaluateScript(_ script: String, completion: ((Error?) -> Void)?)
+    func evaluateScript(_ script: String, completion: @escaping (Result<Any?, Error>) -> Void)
 
     /// 次の読み込みから注入する user script（atDocumentStart）をまるごと差し替える。
     /// viewer.html を読み直す直前に、その時点の設定値で作り直すために使う（#813）。
