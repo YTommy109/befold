@@ -25,9 +25,9 @@ final class BlankTabWindowController: NSWindowController, NSWindowDelegate {
     /// サイドバーの git 状態の比較基準。新しいタブと同じく既定値から始める。
     var comparisonTarget = GitComparisonTarget.windowDefault
 
-    /// 本文に何を出すか(ADR 0013)。`.file` は空タブの画面、`.folder(D)` は D の一覧。
+    /// 本文に何を出すか(ADR 0013)。`.empty` は空タブの画面、`.folder(D)` は D の一覧。
     /// 書くのはこの窓の入口(フォルダー行の選択・フォルダーへの移動・`befold <ディレクトリ>`)だけ。
-    let presentationIntent = PresentationIntent()
+    let presentationIntent = PresentationIntent(.empty) { false }
 
     /// - Parameter folder: 本文に一覧を出すフォルダー(`befold <ディレクトリ>` など、ディレクトリを
     ///   開く入口)。nil なら空タブの画面から始める。一覧はサイドバーの部品を使うので、
@@ -38,7 +38,7 @@ final class BlankTabWindowController: NSWindowController, NSWindowDelegate {
     ) {
         self.onClose = onClose
         self.sidebarContext = sidebarContext
-        let window = ViewerWindowChrome.makeWindow(fileURL: nil)
+        let window = ViewerWindowChrome.makeWindow(opening: .empty(sidebarAt: nil))
         super.init(window: window)
         presentationIntent.onChange = { [weak self] in self?.applyTitle() }
         if let folder, sidebarContext != nil { presentationIntent.present(.folder(folder)) }
@@ -56,7 +56,7 @@ final class BlankTabWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func makeContent() -> NSViewController {
-        guard let sidebarContext else { return NSHostingController(rootView: BlankTabView()) }
+        guard let sidebarContext else { return NSHostingController(rootView: EmptyTabView()) }
         let navigator = sidebarContext.navigator
         let sidebarState = sidebarContext.sidebarState
         let content = BlankTabContentView(
@@ -133,26 +133,7 @@ private struct BlankTabContentView: View {
                 onNavigateToFolder: onNavigateToFolder
             )
         } else {
-            BlankTabView()
+            EmptyTabView()
         }
-    }
-}
-
-private struct BlankTabView: View {
-    var body: some View {
-        VStack(spacing: 16) {
-            Image(systemName: "doc")
-                .font(.system(size: 40))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(String(localized: "tab.empty.title", bundle: .l10n))
-                .font(.title2)
-            Text(String(localized: "tab.empty.detail", bundle: .l10n))
-                .foregroundStyle(.secondary)
-            Button(String(localized: "menu.file.open", bundle: .l10n)) {
-                NSApp.sendAction(#selector(AppDelegate.showOpenPanel), to: nil, from: nil)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

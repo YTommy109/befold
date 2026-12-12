@@ -18,15 +18,17 @@ enum ViewerCapabilitiesFactory {
     ///   `store.contentState.fileType` は非同期のコンテンツロード完了まで旧ファイルの値を保つため、
     ///   切替中に届いた取得契機（`.git/index` 変更・他ウィンドウの保存）が旧ファイルの
     ///   種別で通り、差分を描けない CSV/TSV に対して git を起こしてしまう（TASK-338）。
+    ///   文書を持たずに開いた窓では nil で、文書の操作は何もできない（TASK-944.1）。
     static func make(
         store: ViewerStore,
         isPresentingDocument: Bool,
-        fileURL: URL,
+        fileURL: URL?,
         gitDiffAvailability: GitDiffAvailability,
         isDirectHTMLMode: Bool
     ) -> ViewerCapabilities {
         // 差分・見出しジャンプ・定義ジャンプの種別判定は URL 由来の FileType から取る。
         // 切替中の contentState は旧ファイルの値を持ちうるため(上の fileURL の doc / TASK-338)。
+        guard let fileURL else { return .none }
         let urlFileType = FileType(url: fileURL)
         return ViewerCapabilities(
             isPresentingDocument: isPresentingDocument,

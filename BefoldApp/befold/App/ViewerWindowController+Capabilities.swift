@@ -22,7 +22,7 @@ extension ViewerWindowController {
     /// 導出そのものは ViewerCapabilitiesFactory(ウィンドウを知らない純関数)に置く。
     var capabilities: ViewerCapabilities {
         ViewerCapabilitiesFactory.make(
-            store: store, isPresentingDocument: !isPreviewingFolder,
+            store: store, isPresentingDocument: presentationIntent.target.presentsDocument,
             fileURL: fileURL, gitDiffAvailability: gitDiffAvailability,
             isDirectHTMLMode: surfaces.isDirectHTMLMode
         )

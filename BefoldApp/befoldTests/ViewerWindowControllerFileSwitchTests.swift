@@ -78,7 +78,7 @@ struct ViewerWindowControllerFileSwitchTests {
         #expect(controller.isSourceMode)
         let renamed = URL(fileURLWithPath: "/mock/\(renamedFilename)")
 
-        controller.handleRename(from: controller.fileURL, to: renamed)
+        controller.handleRename(from: file, to: renamed)
 
         #expect(controller.isSourceMode == expectedSourceMode)
     }

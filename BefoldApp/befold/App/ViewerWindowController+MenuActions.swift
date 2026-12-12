@@ -104,14 +104,14 @@ extension ViewerWindowController {
 
     /// View > Bookmark / ツールバーのブックマークボタン。現在ファイルのブックマーク状態を切り替える。
     @objc func toggleBookmark(_ sender: Any?) {
-        guard capabilities.canBookmark else { return }
+        guard capabilities.canBookmark, let fileURL else { return }
         bookmarkStore.toggle(fileURL)
         refreshUIState()
     }
 
     /// 現在ファイルがブックマーク済みかどうか。ツールバー・View メニューの表示に使う。
     var isBookmarked: Bool {
-        bookmarkStore.isBookmarked(fileURL)
+        fileURL.map(bookmarkStore.isBookmarked) ?? false
     }
 
     /// View > Back。ファイル履歴を 1 つ戻る。

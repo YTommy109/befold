@@ -30,9 +30,10 @@ enum ViewerWindowAssembler {
     /// 1. 起点の窓が同じフォルダを列挙済みなら、その結果を出発点にする(TASK-532)
     /// 2. サイドバー一覧を埋める(列挙はメインアクター外で走る)。引き継ぎが効いて
     ///    いれば同じ結果が返り、applyRows のガードが反映ごと畳む
-    /// 3. ストアのコールバックを配線してから開く(開いた直後の通知を取り落とさない)
+    /// 3. ストアのコールバックを配線してから開く(開いた直後の通知を取り落とさない)。
+    ///    文書を持たずに開いた窓は、配線だけ済ませて開かない(最初の切替が `openFile` を呼ぶ)
     static func openInitialDocument(
-        for controller: ViewerWindowController, at fileURL: URL,
+        for controller: ViewerWindowController, at fileURL: URL?,
         adopting initialListing: SidebarListingSeed?,
         expanding initialExpansion: [String: URL]
     ) {
@@ -41,7 +42,7 @@ enum ViewerWindowAssembler {
         )
         controller.sidebar.refreshFileList()
         wireStoreCallbacks(for: controller)
-        controller.store.openFile(fileURL)
+        if let fileURL { controller.store.openFile(fileURL) }
     }
 
     /// ツールバーを作って取り付ける。**種別が持たないなら作らない**(TASK-593.2)。
@@ -58,18 +59,19 @@ enum ViewerWindowAssembler {
         return ViewerToolbarController(window: window, host: controller, hasSidebar: controller.kind.allowsSidebar)
     }
 
-    /// - Parameter position: 空タブを置き換えるときの位置。nil ならファイルの親フォルダから始める。
+    /// - Parameter position: 空タブを置き換えるときの位置。nil なら開き方が決める起点
+    ///   (`ViewerWindowOpening.sidebarDirectory`)から始める。
     /// - Parameter shared: 上位フォルダー移動の上限(`home`)と表示 4 値の既定値を読む。
     static func makeSidebarNavigator(
-        fileURL: URL, position: SidebarPosition?, shared: ViewerWindowDependencies,
+        opening: ViewerWindowOpening, position: SidebarPosition?, shared: ViewerWindowDependencies,
         git: any SidebarGitReading, overrides: SidebarDisplayOverrides
     ) -> SidebarNavigator {
         // 初期一覧は空で始め、attach 直後の refreshFileList()（非同期の DirectoryLister.listingAsync）に
         // 埋めさせる。ウィンドウ生成時だけ同期列挙する経路を持たないことで、ネットワーク
         // ボリューム上のフォルダでもウィンドウ表示がディレクトリ列挙を待たない。
         let navigator = SidebarNavigator(
-            currentDirectory: position?.currentDirectory ?? fileURL.deletingLastPathComponent(),
-            entries: [], selection: fileURL, home: shared.home,
+            currentDirectory: position?.currentDirectory ?? opening.sidebarDirectory(home: shared.home),
+            entries: [], selection: opening.documentURL, home: shared.home,
             displayDefaults: shared.displayDefaults, overrides: overrides, git: git
         )
         if let position { navigator.updateRootDirectory(with: position.rootDirectory) }
@@ -126,7 +128,8 @@ enum ViewerWindowAssembler {
         let content: AnyView = contentOverride?() ?? AnyView(ViewerContentView(
             store: controller.store,
             // 開く対象の種別。PDF なら WKWebView を作らずに始める(TASK-564.7)。
-            openingFileType: FileType(url: controller.fileURL),
+            // 文書を持たずに開いた窓は nil で、最初の文書が着地するまで作らない(TASK-944.1)。
+            openingFileType: controller.fileURL.map(FileType.init(url:)),
             findOptionsPreference: controller.findOptionsPreference,
             headingJump: controller.headingJump,
             codeFontFamily: controller.codeFontPreference.fontFamily,
@@ -146,8 +149,8 @@ enum ViewerWindowAssembler {
                 // 面の中で完結する倍率操作の受け口。届いた倍率の扱い(ライブ値と保存値)は
                 // JS 由来の倍率通知と同じ 1 箇所へ寄せる。
                 onZoomChanged: { [weak controller] zoom in
-                    guard let controller else { return }
-                    controller.documentPresenter.recordZoomChange(zoom, for: controller.currentDocument.url)
+                    guard let controller, let url = controller.fileURL else { return }
+                    controller.documentPresenter.recordZoomChange(zoom, for: url)
                 },
                 // 回転はコマンド経路を通す(可否の判断は capabilities が持つ)。
                 // ライブ値への追随まで presenter が持つ(#742)。

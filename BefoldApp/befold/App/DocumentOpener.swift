@@ -123,7 +123,7 @@ final class DocumentOpener {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.directoryURL = OpenPanelDirectoryResolver.resolve(
-            currentFileDirectory: controller?.fileURL.deletingLastPathComponent() ?? blank?.sidebarDirectory,
+            currentFileDirectory: controller?.fileURL?.deletingLastPathComponent() ?? blank?.sidebarDirectory,
             homeDirectory: FileManager.default.homeDirectoryForCurrentUser
         )
         panel.begin { [weak self] response in

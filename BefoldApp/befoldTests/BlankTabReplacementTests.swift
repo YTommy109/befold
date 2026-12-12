@@ -136,7 +136,7 @@ struct BlankTabReplacementTests {
         await navigator.awaitSettled()
 
         #expect(!blank.isClosed)
-        #expect(!fixture.manager.allControllers.contains { $0.fileURL.lastPathComponent == "inner.md" })
+        #expect(!fixture.manager.allControllers.contains { $0.fileURL?.lastPathComponent == "inner.md" })
         #expect(navigator.fileListModel.entries.map(\.url.lastPathComponent) == ["inner.md"])
     }
 

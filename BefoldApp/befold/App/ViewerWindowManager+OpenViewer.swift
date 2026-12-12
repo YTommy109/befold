@@ -127,7 +127,7 @@ extension ViewerWindowManager {
         let initialFrameDescriptor = windowFrame.lastUserAdjustedFrameDescriptor(for: kind)
 
         return ViewerWindowController(
-            fileURL: url,
+            opening: .document(url),
             shared: shared,
             diffLoader: diffLoader,
             gitFileIndex: gitFileIndex,

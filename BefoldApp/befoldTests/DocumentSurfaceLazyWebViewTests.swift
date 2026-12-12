@@ -69,8 +69,10 @@ struct DocumentSurfaceLazyWebViewTests {
         "面が要るかは、作成済みか・着地した種別（未着地なら開く対象）が PDF 以外かで決まる",
         arguments: [
             // 未着地: 開く対象の種別で判断する。
-            (false, FileType?.none, FileType.pdf, false),
+            (false, FileType?.none, FileType.pdf as FileType?, false),
             (false, nil, .markdown, true),
+            // 文書の無い窓(TASK-944.1): 開く対象も着地した内容も無ければ作らない。
+            (false, nil, nil, false),
             // 着地後は着地した種別が唯一の情報源（開く対象が古くても影響しない）。
             (false, .markdown, .pdf, true),
             (false, .pdf, .markdown, false),
@@ -79,7 +81,7 @@ struct DocumentSurfaceLazyWebViewTests {
             (true, nil, .pdf, true),
         ]
     )
-    func needsWebSurface(hasWebSurface: Bool, landed: FileType?, opening: FileType, expected: Bool) {
+    func needsWebSurface(hasWebSurface: Bool, landed: FileType?, opening: FileType?, expected: Bool) {
         #expect(
             DocumentSurfaceStack.needsWebSurface(
                 hasWebSurface: hasWebSurface, landedFileType: landed, openingFileType: opening

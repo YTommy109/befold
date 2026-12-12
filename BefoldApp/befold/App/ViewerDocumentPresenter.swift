@@ -75,13 +75,16 @@ final class ViewerDocumentPresenter {
     /// 保存されるため、必ず書き換え前に呼ぶこと。この save-before-mutate の順序制約を
     /// 負う入口はここだけで、呼び出し点はファイル切替（performFileSwitch）と
     /// モード切替（setDisplayMode）の 2 つ。
+    ///
+    /// 文書を持たずに開いた窓の最初の切替では、退場する文書が無いので何もしない。
     func saveScrollPositionBeforeTransition() {
+        guard let url = currentDocument.url else { return }
         documentCommands.saveCurrentScrollPosition(
-            for: currentDocument.url, mode: ViewerBridge.ViewMode(isSourceMode: store.isSourceMode)
+            for: url, mode: ViewerBridge.ViewMode(isSourceMode: store.isSourceMode)
         )
         // 回転は面から同期で読めるので、位置と同じ契機・同じキーで記憶する
         // (通知を待たない分、押し出される心配が無い)。回転を持たない面は 0 を返す。
-        presentationMemory.setRotation(documentCommands.currentRotation, for: currentDocument.url)
+        presentationMemory.setRotation(documentCommands.currentRotation, for: url)
     }
 
     /// **窓がその文書を提示し始めるとき**に、ファイル単位の保存値・記憶をこの窓のライブ値へ読み込む。
@@ -120,7 +123,7 @@ final class ViewerDocumentPresenter {
         _ position: Double, for url: URL, mode: ViewerBridge.ViewMode
     ) {
         recordScrollPosition(position, for: url, mode: mode)
-        guard url.normalizedPathKey == currentDocument.url.normalizedPathKey else { return }
+        guard url.normalizedPathKey == currentDocument.url?.normalizedPathKey else { return }
         guard mode == ViewerBridge.ViewMode(isSourceMode: store.isSourceMode) else { return }
         store.scrollPositionToRestore = position
     }
@@ -140,7 +143,7 @@ final class ViewerDocumentPresenter {
     /// 遅延通知(切替直後に届いた切替前の文書の通知)では更新しない。保存だけを
     /// 出所のキーへ行う(TASK-391 と同じ作法)。
     func recordZoomChange(_ zoom: Double, for url: URL) {
-        if url.normalizedPathKey == currentDocument.url.normalizedPathKey {
+        if url.normalizedPathKey == currentDocument.url?.normalizedPathKey {
             store.zoom = zoom
         }
         zoomStore.setZoom(zoom, for: url)
@@ -202,8 +205,7 @@ final class ViewerDocumentPresenter {
     func setDisplayMode(_ newValue: ViewerDisplayMode) {
         // validate を通らない経路（ツールバーのセグメント・オーバーフローメニュー）も
         // ここへ来るため、能力の確認は実行側にも置く（ADR 0002）。
-        let url = currentDocument.url
-        guard canSelect(newValue) else { return }
+        guard let url = currentDocument.url, canSelect(newValue) else { return }
         // 比較対象は記憶値（displayMode）ではなく、いま実際に出しているモード
         // （effectiveDisplayMode）。プレビューを持たない種別（.code）は保存値が .rendered の
         // ままソースを出しているため、保存値と比べると「選択済みの source セグメント」への
@@ -275,19 +277,22 @@ final class ViewerDocumentPresenter {
     ///
     /// 行の指定(`--line`)は要求として store に置くだけで、スクロールは描画面側が満たす。
     /// モードを降格した結果ソース表示にならない種別(画像・PDF)では JS が要求を捨てる。
+    ///
+    /// 文書を持たない窓には当てるものが無い(表示モードも行も文書の状態)。
     func applyCLIDisplay(_ overrides: CLIDisplayOverrides) {
+        guard let url = currentDocument.url else { return }
         if let target = overrides.comparisonTarget { setComparisonTarget(target) }
         if let mode = overrides.mode {
             // 差分の有無は窓の値として書く(`--diff` で開いてファイルを渡り歩けるように /
             // TASK-941)。降格前の指定で書くので、差分を描けない種別を `--diff` で開いても残る。
             // 表示の側はこの起動限りの上書きなので、記憶へは書かない。
             presentationMemory.showsDiff = mode.showsDiff
-            applyDisplayMode(mode.supported(for: currentDocument.url))
+            applyDisplayMode(mode.supported(for: url))
         }
         if let line = overrides.line {
             store.revealLineRequest = LineRevealRequest(
                 serial: (store.revealLineRequest?.serial ?? 0) + 1,
-                path: currentDocument.url.normalizedPathKey, line: line
+                path: url.normalizedPathKey, line: line
             )
         }
     }
@@ -302,7 +307,8 @@ final class ViewerDocumentPresenter {
     /// 記憶（sourceToggleReturn）と消費がこのメソッドに閉じるため、
     /// 他の入口（⌘1〜⌘3・ツールバー）は関与しない。
     func toggleSourceView() {
-        let leaving = (pathKey: currentDocument.url.normalizedPathKey, mode: store.effectiveDisplayMode)
+        guard let pathKey = currentDocument.url?.normalizedPathKey else { return }
+        let leaving = (pathKey: pathKey, mode: store.effectiveDisplayMode)
         let target = sourceToggleTarget
         setDisplayMode(target)
         // 実際に移れたときだけ、離れたモードを戻り先として覚える。
@@ -322,7 +328,7 @@ final class ViewerDocumentPresenter {
 
     /// cmd+U の戻り先の記憶のうち、いま使えるもの。別ファイル・同じ側・選べないモードは使わない。
     private func rememberedToggleTarget(toSource: Bool) -> ViewerDisplayMode? {
-        guard let last = sourceToggleReturn, last.pathKey == currentDocument.url.normalizedPathKey else { return nil }
+        guard let last = sourceToggleReturn, last.pathKey == currentDocument.url?.normalizedPathKey else { return nil }
         guard last.mode.isSourceMode == toSource, canSelect(last.mode) else { return nil }
         return last.mode
     }

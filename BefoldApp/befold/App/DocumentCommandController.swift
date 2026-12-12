@@ -83,10 +83,11 @@ final class DocumentCommandController {
     /// 倍率を 1 段変える。直接 HTML モードは viewer.js を経由しないため、適用後の倍率が返り、
     /// 窓のライブ値の更新と保存をここで行う(通常モードは JS からの通知が同じ 2 つを行う)。
     private func changeZoom(_ change: ZoomChange) {
-        guard capabilities().canZoom else { return }
+        // 文書が無ければ capabilities が .none なので、URL の確認は可否と同じ guard に置く。
+        guard capabilities().canZoom, let url = currentDocument.url else { return }
         guard let newZoom = renderer.changeZoom(change) else { return }
         onZoomChanged(newZoom)
-        zoomStore.setZoom(newZoom, for: currentDocument.url)
+        zoomStore.setZoom(newZoom, for: url)
     }
 
     func zoomIn() {
@@ -104,9 +105,9 @@ final class DocumentCommandController {
     // MARK: - Print
 
     func printDocument(over window: NSWindow?) {
-        guard capabilities().canPrint else { return }
+        guard capabilities().canPrint, let url = currentDocument.url else { return }
         renderer.printDocument(
-            over: window, jobTitle: currentDocument.url.deletingPathExtension().lastPathComponent
+            over: window, jobTitle: url.deletingPathExtension().lastPathComponent
         )
     }
 

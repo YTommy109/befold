@@ -56,14 +56,20 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
     ///
     /// 順序の制約: `sessionStore.noteRenamed` はアクティブ記録を旧パスから新パスへ書き換える。
     /// 旧パスと一致するアクティブ記録を消す `noteClosedIfNoWindowRemains` より**前**に置く。
+    ///
+    /// 文書を持たずに開いた窓の最初の切替(`oldURL` が nil)は、外す旧キーも閉じた記録も無く、
+    /// 登録と「開いた」記録だけになる(TASK-944.1)。
     private func remapController(
         _ controller: ViewerWindowController,
-        from oldURL: URL,
+        from oldURL: URL?,
         to newURL: URL,
         isRename: Bool
     ) {
-        manager.detach(controller, fromKey: oldURL.normalizedPathKey)
+        // 外してから登録する(旧と新が同じキーに正規化されても台帳から消えない)。
+        if let oldURL { manager.detach(controller, fromKey: oldURL.normalizedPathKey) }
         manager.register(controller, forKey: newURL.normalizedPathKey)
+        defer { noteOpened(newURL, in: controller) }
+        guard let oldURL else { return }
         if isRename {
             if controller.kind.isRestorable {
                 manager.sessionStore.noteRenamed(from: oldURL, to: newURL)
@@ -74,15 +80,16 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
             manager.shared.bookmarkStore.noteRenamed(from: oldURL, to: newURL)
         }
         noteClosedIfNoWindowRemains(for: oldURL)
-        noteOpened(newURL, in: controller)
     }
 
     // MARK: - ViewerWindowControllerDelegate
 
     func viewerWindowWillClose(_ controller: ViewerWindowController) {
         manager.recentRepositories.recordTabGroup(of: controller)
-        manager.detach(controller, fromKey: controller.fileURL.normalizedPathKey)
-        noteClosedIfNoWindowRemains(for: controller.fileURL)
+        // 文書を開かないまま閉じた窓は台帳にもセッションにも載っていない。
+        guard let fileURL = controller.fileURL else { return }
+        manager.detach(controller, fromKey: fileURL.normalizedPathKey)
+        noteClosedIfNoWindowRemains(for: fileURL)
     }
 
     func viewerWindow(_ controller: ViewerWindowController, didAdjustFrameTo descriptor: String) {
@@ -92,7 +99,9 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
     func viewerWindowDidBecomeKey(_ controller: ViewerWindowController) {
         // 種別のゲートは SessionStore が持つ(TASK-616)。ここで `if` を書くと、同じストアを
         // 外から触る AppDelegate 側だけゲートを落とせてしまう。
-        manager.sessionStore.noteActivated(controller.fileURL, kind: controller.kind)
+        if let fileURL = controller.fileURL {
+            manager.sessionStore.noteActivated(fileURL, kind: controller.kind)
+        }
         // タブグループが壊れていない状態を観測できる唯一の契機。ここで記録しておかないと、
         // タブを複数開いたウィンドウの構成は close 時には既に失われている。
         manager.recentRepositories.recordTabGroup(of: controller)
@@ -108,7 +117,7 @@ final class ViewerWindowSessionSync: ViewerWindowControllerDelegate {
     }
 
     func viewerWindow(
-        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL, to newURL: URL
+        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL?, to newURL: URL
     ) {
         remapController(controller, from: oldURL, to: newURL, isRename: false)
     }

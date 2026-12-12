@@ -274,7 +274,7 @@ struct DocumentSurfaceDispatchTests {
 
         // まだ何も読み込んでいないので、確定した種別は既定のまま。
         // URL は .pdf を指しているが、そちらへは追随しない。
-        #expect(FileType(url: ref.url) == .pdf)
+        #expect(ref.url.map(FileType.init(url:)) == .pdf)
         #expect(ref.renderedFileType != FileType.pdf)
     }
 

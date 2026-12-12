@@ -24,6 +24,9 @@ struct ViewerWindowControllerFixture {
 
     init(
         file: URL,
+        // 窓が最初に出すもの。nil なら `file` を文書として開く。文書の無い窓のテストは
+        // `.empty` / `.folder` を渡す(`file` はストアの読める範囲にだけ入る)。
+        opening: ViewerWindowOpening? = nil,
         extraFiles: [URL] = [],
         contents: String = "graph TD;",
         realFileSystem: Bool = false,
@@ -60,7 +63,7 @@ struct ViewerWindowControllerFixture {
             )
 
         controller = ViewerWindowController(
-            fileURL: file,
+            opening: opening ?? .document(file),
             defaults: defaults,
             shared: makeViewerWindowDependencies(
                 defaults: defaults, displayDefaults: displayDefaults,

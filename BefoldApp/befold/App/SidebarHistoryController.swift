@@ -78,7 +78,8 @@ final class SidebarHistoryController {
             .folder(url)
         case .file:
             host.currentFileURL.map(HistoryPresentation.file) ?? .folder(nil)
-        case nil:
+        // 空タブの画面は、表示中フォルダーの選択の無い一覧として残す(文書が無いので戻り先にならない)。
+        case .empty, nil:
             .folder(nil)
         }
     }

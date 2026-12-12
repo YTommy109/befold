@@ -14,16 +14,23 @@ import Foundation
 final class CurrentDocumentRef {
     private let store: ViewerStore
     /// store がまだ URL を持たない init 直後の一瞬を型的に埋めるブートストラップ定数。
-    /// rename / switch では更新しない（更新するのは store 側だけ）。
-    private let initialURL: URL
+    /// rename / switch では更新しない（更新するのは store 側だけ）。文書を持たずに開いた窓では nil。
+    private let initialURL: URL?
 
-    init(store: ViewerStore, initialURL: URL) {
+    init(store: ViewerStore, initialURL: URL?) {
         self.store = store
         self.initialURL = initialURL
     }
 
-    var url: URL {
+    /// 提示中の文書。文書を持たずに開いた窓では、最初の切替まで nil（一度開いたら nil に戻らない）。
+    var url: URL? {
         store.currentURL ?? initialURL
+    }
+
+    /// 窓が文書を持つか。`PresentationIntent` が戻り先を決めるときに読む（TASK-944.1）。
+    /// 読み込みの着地前でも、文書を渡して開いた窓は持つ側になる（`url` と同じ判定）。
+    func hasDocument() -> Bool {
+        url != nil
     }
 
     /// **描画が確定した**種別。`url` から `FileType(url:)` で導いた値とは別物で、

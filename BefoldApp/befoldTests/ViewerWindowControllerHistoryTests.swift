@@ -22,11 +22,11 @@ struct ViewerWindowControllerHistoryTests {
         defer { controller.close() }
 
         controller.switchFile(to: fileB)
-        #expect(controller.fileURL.lastPathComponent == "b.mmd")
+        #expect(controller.fileURL?.lastPathComponent == "b.mmd")
         #expect(controller.canGoBack == true)
 
         controller.navigateHistory(by: -1)
-        #expect(controller.fileURL.lastPathComponent == "a.mmd")
+        #expect(controller.fileURL?.lastPathComponent == "a.mmd")
         #expect(controller.canGoForward == true)
         #expect(controller.canGoBack == false)
     }
@@ -45,7 +45,7 @@ struct ViewerWindowControllerHistoryTests {
         controller.navigateHistory(by: 1) // b へ進む
 
         // 破棄されずに往復できる = 戻る/進むで push されていない
-        #expect(controller.fileURL.lastPathComponent == "b.mmd")
+        #expect(controller.fileURL?.lastPathComponent == "b.mmd")
         #expect(controller.canGoForward == false)
         #expect(controller.canGoBack == true)
     }
@@ -88,12 +88,12 @@ struct ViewerWindowControllerHistoryTests {
         controller.handleOpenReference(href: "b.md", disposition: .currentTab)
         await controller.referenceCoordinator.pendingOpenReferenceTask?.value
 
-        #expect(controller.fileURL.lastPathComponent == "b.md")
+        #expect(controller.fileURL?.lastPathComponent == "b.md")
         #expect(controller.canGoBack == true)
 
         controller.navigateHistory(by: -1)
 
-        #expect(controller.fileURL.lastPathComponent == "a.md")
+        #expect(controller.fileURL?.lastPathComponent == "a.md")
         #expect(controller.canGoForward == true)
     }
 }

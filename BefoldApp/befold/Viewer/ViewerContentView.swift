@@ -15,8 +15,8 @@ struct ViewerContentView: View {
     /// 読む契機は ViewerWindowController 側の提示開始 3 箇所に限る。
     let store: ViewerStore
     /// この窓が開く対象の種別。描画面を先に用意するかどうかの判断にだけ使う
-    /// (`DocumentSurfaceStack.openingFileType`)。
-    let openingFileType: FileType
+    /// (`DocumentSurfaceStack.openingFileType`)。文書を持たずに開いた窓では nil。
+    let openingFileType: FileType?
     let findOptionsPreference: FindOptionsPreference
     /// 見出しジャンプの設定(出発点と書き戻し口)。
     let headingJump: HeadingJumpLevelBinding
@@ -54,11 +54,13 @@ struct ViewerContentView: View {
         // フォルダー表示でも描画面を階層に残す。差し替えにすると行を通過する
         // たびに WKWebView が破棄・再生成され、フォーカス移動が待たされる(TASK-266)。
         let folderURL = previewTarget.folderURL
+        // 文書を出していないとき(フォルダー一覧・空タブの画面)は描画面を隠す。
+        let showsDocument = previewTarget.presentsDocument
         ZStack {
             DocumentSurfaceStack(
                 store: store,
                 openingFileType: openingFileType,
-                isVisible: folderURL == nil,
+                isVisible: showsDocument,
                 findOptionsPreference: findOptionsPreference,
                 headingJump: headingJump,
                 codeFontFamily: codeFontFamily,
@@ -73,9 +75,9 @@ struct ViewerContentView: View {
                 pdfActions: pdfActions,
                 diffDisplayPreference: diffDisplayPreference
             )
-            .opacity(folderURL == nil ? 1 : 0)
-            .accessibilityHidden(folderURL != nil)
-            .allowsHitTesting(folderURL == nil)
+            .opacity(showsDocument ? 1 : 0)
+            .accessibilityHidden(!showsDocument)
+            .allowsHitTesting(showsDocument)
 
             if let folderURL {
                 FolderListingView(
@@ -89,6 +91,8 @@ struct ViewerContentView: View {
                     onSelectFile: onSelectFile,
                     onNavigateToFolder: onNavigateToFolder
                 )
+            } else if previewTarget == .empty {
+                EmptyTabView()
             }
         }
     }
