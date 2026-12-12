@@ -136,8 +136,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if let controller = ActiveViewerProvider.fromMainWindow() {
-            stores.sessionStore.noteActivated(controller.fileURL, kind: controller.kind)
+        // 文書を開いていない窓が前面なら、アクティブの記録は直前の値のまま残す。
+        if let controller = ActiveViewerProvider.fromMainWindow(), let fileURL = controller.fileURL {
+            stores.sessionStore.noteActivated(fileURL, kind: controller.kind)
         }
         // 終了時は windowWillClose が発火しないことがあるため、リポジトリ単位のタブ構成も
         // セッション全体のレイアウトと同じタイミングでスナップショットしておく。

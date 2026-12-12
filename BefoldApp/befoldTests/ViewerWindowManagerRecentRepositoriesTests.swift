@@ -327,7 +327,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         let controller = try #require(fixture.manager.controllers[fileA.normalizedPathKey]?.first)
         // 解決が止まっている間に別リポジトリのファイルへ切り替える。
         controller.performFileSwitch(to: fileB)
-        try #require(controller.fileURL.normalizedPathKey == fileB.normalizedPathKey)
+        try #require(controller.fileURL?.normalizedPathKey == fileB.normalizedPathKey)
         index.openGate()
 
         await waitForMainActorDelivery { index.didResumeGatedLookup.get() }

@@ -41,12 +41,13 @@ enum GitDiffAvailability: Equatable {
     /// - Parameters:
     ///   - baseDirectory: 基準ディレクトリの解決結果。nil は未解決。
     ///   - gitStatus: サイドバー 1 画面ぶんの git 状態。nil は未到着(または取得できない)。
-    ///   - fileURL: 表示中のファイル。
+    ///   - fileURL: 表示中のファイル。文書を持たずに開いた窓では nil(差分は出せない)。
     static func make(
         baseDirectory: BaseDirectoryDescriptor?,
         gitStatus: SidebarGitStatus?,
-        fileURL: URL
+        fileURL: URL?
     ) -> GitDiffAvailability {
+        guard let fileURL else { return .unavailable }
         // git を出してよいかの判定は `BaseDirectoryDescriptor` に集約してある
         // (サイドバーの「変更のあるファイルのみ」も同じ判定を見る / TASK-537)。
         // ここで種別を直接 switch すると、片方だけ条件が変わったときに気づけない。

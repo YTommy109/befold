@@ -12,7 +12,7 @@ final class MockViewerWindowControllerDelegate: ViewerWindowControllerDelegate {
     var becomeKeyCalled = false
     var closeCalled = false
     var renameArgs: (old: URL, new: URL)?
-    var switchFileArgs: (old: URL, new: URL)?
+    var switchFileArgs: (old: URL?, new: URL)?
     var toggleHiddenFilesCalled = false
     var toggleChangedFilesOnlyCalled = false
     /// 差分レイアウト切替の通知回数。全ウィンドウのツールバー再同期がこの通知に
@@ -41,7 +41,7 @@ final class MockViewerWindowControllerDelegate: ViewerWindowControllerDelegate {
     }
 
     func viewerWindow(
-        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL, to newURL: URL
+        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL?, to newURL: URL
     ) {
         switchFileArgs = (oldURL, newURL)
     }

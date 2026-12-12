@@ -26,7 +26,7 @@ struct DocumentSurfaceStack: View {
     /// この窓が開く対象の種別。**内容が着地するまでのあいだだけ**、どの面を
     /// 用意するかの判断に使う(`needsWebSurface`)。着地後は `contentState.fileType` が
     /// 唯一の情報源になるので、この値が古くなっても影響しない。
-    let openingFileType: FileType
+    let openingFileType: FileType?
     /// この文書が画面に出ているか。フォルダー一覧を重ねている間は false になる。
     /// 見えていない文書の再描画を止めるために各サーフェスへ配る（ADR 0002 段 5）。
     let isVisible: Bool
@@ -136,10 +136,14 @@ struct DocumentSurfaceStack: View {
     /// 宛先の決定(`DocumentSurfaces.operating(on:)`)が提示予定の種別を**使わない**のとは
     /// 逆の判断だが、性質が違う——あちらは fail-silent(命令が無言で捨てられる)、
     /// こちらは fail-safe(判断を外しても面が少し遅れて作られるだけ)。
+    ///
+    /// 文書を持たずに開いた窓は、開く対象も着地した内容も無いので作らない(TASK-944.1)。
+    /// 最初の文書が着地した時点で、PDF の窓から別の種別へ移ったときと同じく遅れて作られる。
     static func needsWebSurface(
-        hasWebSurface: Bool, landedFileType: FileType?, openingFileType: FileType
+        hasWebSurface: Bool, landedFileType: FileType?, openingFileType: FileType?
     ) -> Bool {
-        hasWebSurface || (landedFileType ?? openingFileType) != .pdf
+        guard let fileType = landedFileType ?? openingFileType else { return hasWebSurface }
+        return hasWebSurface || fileType != .pdf
     }
 
     var body: some View {

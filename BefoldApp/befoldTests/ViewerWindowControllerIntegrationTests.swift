@@ -105,7 +105,7 @@ struct ViewerWindowControllerIntegrationTests {
         let file = try tmp.file(named: "smoke.mmd", contents: "graph TD;")
         let defaults = makeIsolatedDefaults(prefix: "Smoke")
         let controller = ViewerWindowController(
-            fileURL: file,
+            opening: .document(file),
             shared: makeViewerWindowDependencies(defaults: defaults)
         )
         defer { controller.close() }
@@ -157,12 +157,12 @@ extension ViewerWindowControllerIntegrationTests {
         controller.handleOpenReference(href: "sub/target.md", disposition: .currentTab)
         await controller.referenceCoordinator.pendingOpenReferenceTask?.value
 
-        #expect(controller.fileURL.lastPathComponent == "target.md")
+        #expect(controller.fileURL?.lastPathComponent == "target.md")
         #expect(controller.fileListModel.currentDirectory.standardizedFileURL == subDir.standardizedFileURL)
 
         controller.navigateHistory(by: -1)
 
-        #expect(controller.fileURL.lastPathComponent == "a.md")
+        #expect(controller.fileURL?.lastPathComponent == "a.md")
         #expect(
             controller.fileListModel.currentDirectory.standardizedFileURL
                 == originalDirectory.standardizedFileURL

@@ -118,7 +118,7 @@ struct ViewerWindowHistoryPresentationTests {
         #expect(recorder.directoriesAtWrite.last?.normalizedPathKey == fixture.sub.normalizedPathKey)
         await controller.sidebar.awaitSettled()
         #expect(controller.presentationIntent.target == PreviewTarget.folder(fixture.other))
-        #expect(controller.fileURL.lastPathComponent == "a.md")
+        #expect(controller.fileURL?.lastPathComponent == "a.md")
         #expect(controller.fileListModel.currentDirectory.normalizedPathKey == fixture.other.normalizedPathKey)
     }
 
@@ -148,7 +148,7 @@ struct ViewerWindowHistoryPresentationTests {
         #expect(!controller.isPreviewingFolder, "一覧の着地前にフォルダー提示になった")
         await controller.sidebar.awaitSettled()
         #expect(!controller.isPreviewingFolder)
-        #expect(controller.fileURL.normalizedPathKey == fixture.inOther.normalizedPathKey)
+        #expect(controller.fileURL?.normalizedPathKey == fixture.inOther.normalizedPathKey)
         #expect(!recorder.passedThroughFolder, "途中でフォルダー提示を通った: \(recorder.targets)")
         #expect(recorder.directoriesAtWrite.allSatisfy { $0.normalizedPathKey != fixture.other.normalizedPathKey })
     }

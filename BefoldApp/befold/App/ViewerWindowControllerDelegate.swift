@@ -11,8 +11,9 @@ protocol ViewerWindowControllerDelegate: AnyObject {
     func viewerWindowWillClose(_ controller: ViewerWindowController)
     func viewerWindowDidBecomeKey(_ controller: ViewerWindowController)
     func viewerWindow(_ controller: ViewerWindowController, didRenameFrom oldURL: URL, to newURL: URL)
+    /// - Parameter oldURL: 切替前の文書。文書を持たずに開いた窓の最初の切替では nil(TASK-944.1)。
     func viewerWindow(
-        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL, to newURL: URL
+        _ controller: ViewerWindowController, didSwitchFileFrom oldURL: URL?, to newURL: URL
     )
     /// 差分レイアウトが切り替わったことを伝える。
     ///

@@ -54,7 +54,7 @@ extension ViewerWindowController {
         // 開いている文書をもう一度開いた(フォルダー一覧の表示中にその文書の行を押した・
         // CLI や Finder から開き直した等)。読み込み直しは要らないが、本文には文書を出し、
         // サイドバーも文書へ合わせる(ADR 0013)。文書を出していたなら何もしない。
-        guard newURL.normalizedPathKey != oldURL.normalizedPathKey else {
+        guard newURL.normalizedPathKey != oldURL?.normalizedPathKey else {
             guard isPreviewingFolder else { return }
             presentationIntent.present(.file)
             return sidebar.syncAfterSwitch(to: newURL)
@@ -148,7 +148,7 @@ extension ViewerWindowController {
     /// - Parameter newURL: いま提示しようとしている文書。ファイル切替の途中では
     ///   `ViewerStore` の現在 URL がまだ更新されていないため、呼び出し側から渡す。
     ///   フォルダー一覧を出しているかどうかは窓の意図(`presentationIntent`)が決める。
-    func applyURLToWindow(_ newURL: URL) {
+    func applyURLToWindow(_ newURL: URL?) {
         guard let window else { return }
         ViewerWindowChrome.applyURL(newURL, presenting: presentationIntent.target, to: window)
     }

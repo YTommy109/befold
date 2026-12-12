@@ -53,7 +53,7 @@ struct SidebarNavigatorIntegrationTests {
         // 実体は同じ sub ディレクトリだが、symlink 祖先経由の別表記パスのファイルへ切り替える。
         controller.switchFile(to: child2ViaShortcut)
 
-        #expect(controller.fileURL.lastPathComponent == "child2.mmd")
+        #expect(controller.fileURL?.lastPathComponent == "child2.mmd")
         // symlink 解決込みで同一ディレクトリと判定されるべきなので、
         // currentDirectory は shortcut 経由の表記に書き換えられず実体表記のまま保たれる。
         #expect(controller.fileListModel.currentDirectory.path == subDir.path)

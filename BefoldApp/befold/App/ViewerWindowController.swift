@@ -178,14 +178,14 @@ final class ViewerWindowController: NSWindowController {
     /// 提示中の文書 URL への共有参照。窓の子(`ViewerDocumentPresenter` /
     /// `DocumentCommandController`)へ同じ 1 個を渡し、旧 URL の捕捉を構造で防ぐ。
     let currentDocument: CurrentDocumentRef
-    /// 現在表示中ファイルの URL。保持先は store 一箇所(store.currentURL)。ここでは複製せず委譲する。
-    var fileURL: URL {
+    /// 現在表示中ファイルの URL(保持先は store.currentURL)。文書を持たずに開いた窓では最初の切替まで nil。
+    var fileURL: URL? {
         currentDocument.url
     }
 
     /// 本文に何を出すか(ADR 0013)。書くのは利用者の操作を受けた入口だけで、
     /// サイドバー(`sidebar`)へは渡さない。
-    let presentationIntent = PresentationIntent()
+    let presentationIntent: PresentationIntent
     /// サイドバー(一覧・選択同期・フォルダ移動)と戻る/進む履歴を担うナビゲータ。
     let sidebar: SidebarNavigator
     /// サイドバーのファイル一覧と選択状態。リネームやキーウィンドウ化に合わせて更新する。
@@ -265,7 +265,7 @@ final class ViewerWindowController: NSWindowController {
     /// 受け渡しではなく「git 状態を持たない縮退状態」を表す(`gitFileIndex` の既定が
     /// `DisabledGitFileIndex` なのと同じ)。
     init(
-        fileURL: URL, defaults: UserDefaults = .standard,
+        opening: ViewerWindowOpening, defaults: UserDefaults = .standard,
         shared: ViewerWindowDependencies,
         diffLoader: GitDiffLoader? = nil,
         gitFileIndex: any GitFileIndexing = DisabledGitFileIndex(),
@@ -315,13 +315,14 @@ final class ViewerWindowController: NSWindowController {
         // 空タブで変えた比較基準は、最初の git 状態と差分の取得より前、CLI の上書きより前に当てる。
         if let target = seed.replacement?.comparisonTarget { store.comparisonTarget = target }
         self.store = store
-        currentDocument = CurrentDocumentRef(store: store, initialURL: fileURL)
+        currentDocument = CurrentDocumentRef(store: store, initialURL: opening.documentURL)
+        presentationIntent = PresentationIntent(opening.initialTarget, hasDocument: currentDocument.hasDocument)
         let git = sidebarGit ?? SidebarGitReader(fileIndex: gitFileIndex, statusStore: gitStatusStore)
         sidebar = ViewerWindowAssembler.makeSidebarNavigator(
-            fileURL: fileURL, position: seed.replacement?.position, shared: shared, git: git,
+            opening: opening, position: seed.replacement?.position, shared: shared, git: git,
             overrides: SidebarDisplayOverrides(sortOrder: initialSortOrder, showHiddenFiles: initialShowHiddenFiles)
         )
-        let window = ViewerWindowChrome.makeWindow(fileURL: fileURL, kind: kind)
+        let window = ViewerWindowChrome.makeWindow(opening: opening, kind: kind)
 
         super.init(window: window)
 
@@ -346,8 +347,9 @@ final class ViewerWindowController: NSWindowController {
         ViewerWindowAssembler.wireEventMonitors(for: self, on: window)
         ViewerWindowAssembler.wirePresentationTargetChange(for: self)
         ViewerWindowAssembler.openInitialDocument(
-            for: self, at: fileURL, adopting: seed.listing, expanding: seed.expansion
+            for: self, at: opening.documentURL, adopting: seed.listing, expanding: seed.expansion
         )
+        guard let fileURL = opening.documentURL else { return } // 文書無しの窓は最初の切替で提示を始める
         // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
         referenceCoordinator.warm(forFileAt: fileURL)
         // 直接開いた場合も、切替(performFileSwitch)と同じく保存済みのソース表示モードを復元する。

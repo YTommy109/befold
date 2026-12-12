@@ -98,11 +98,11 @@ struct SlideWindowIntegrationTests {
 
         controller.moveToAdjacentFile(.next)
 
-        #expect(controller.fileURL.normalizedPathKey == second.normalizedPathKey)
+        #expect(controller.fileURL?.normalizedPathKey == second.normalizedPathKey)
 
         controller.moveToAdjacentFile(.previous)
 
-        #expect(controller.fileURL.normalizedPathKey == first.normalizedPathKey)
+        #expect(controller.fileURL?.normalizedPathKey == first.normalizedPathKey)
     }
 
     @Test("端では前後移動が何もしない（周回しない）")
@@ -121,7 +121,7 @@ struct SlideWindowIntegrationTests {
 
         controller.moveToAdjacentFile(.next)
 
-        #expect(controller.fileURL.normalizedPathKey == second.normalizedPathKey)
+        #expect(controller.fileURL?.normalizedPathKey == second.normalizedPathKey)
     }
 
     /// 種別で寸法の壺が分かれていることを、窓を実際にリサイズして測る(TASK-593.5)。

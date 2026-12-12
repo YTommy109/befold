@@ -40,7 +40,7 @@ struct ViewerWindowManagerDiffTests {
     /// 他方のウィンドウ(別ファイル)は巻き込まれない。以前はアプリ全体の設定だったため、
     /// 1 枚での切替が全ウィンドウへ波及していた(TASK-356 で粒度を揃えた)。
     @Test("片方のウィンドウの差分表示は他方のウィンドウへ波及しない")
-    func diffModeStaysWithinWindow() async {
+    func diffModeStaysWithinWindow() async throws {
         let fixture = MockedViewerWindowManager(
             files: [first, second], prefix: "DiffTests.broadcast",
             contents: "let a = 1", repositoryRoot: URL(fileURLWithPath: "/mock"),
@@ -52,8 +52,9 @@ struct ViewerWindowManagerDiffTests {
         let controllers = fixture.manager.allControllers
         #expect(controllers.count == 2)
         for controller in controllers {
-            controller.fileListModel.entries = [FileListEntry(url: controller.fileURL, kind: .file)]
-            controller.fileListModel.selection = controller.fileURL
+            let file = try #require(controller.fileURL)
+            controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+            controller.fileListModel.selection = file
             controller.store.displayMode = .source
         }
 
@@ -71,7 +72,7 @@ struct ViewerWindowManagerDiffTests {
     /// 比較基準は窓ごとのライブ値。片方の窓で変えても、もう一方の基準も差分も動かない
     /// (全窓連動やアプリ全体の設定に変わったら落ちる / TASK-353.2)。
     @Test("比較基準は窓ごとに独立している")
-    func comparisonTargetIsPerWindow() async {
+    func comparisonTargetIsPerWindow() async throws {
         let fixture = MockedViewerWindowManager(
             files: [first, second], prefix: "DiffTests.perWindowTarget",
             contents: "let a = 1", repositoryRoot: URL(fileURLWithPath: "/mock"),
@@ -85,7 +86,7 @@ struct ViewerWindowManagerDiffTests {
         // 新しい窓は常に「このブランチの変更」から始まる(永続化しない)。
         #expect(controllers.allSatisfy { $0.comparisonTarget == .parentBranch })
         for controller in controllers {
-            await presentDocument(in: controller, file: controller.fileURL)
+            try await presentDocument(in: controller, file: #require(controller.fileURL))
         }
         let before = controllers[1].store.diffContent
 
@@ -212,7 +213,7 @@ struct ViewerWindowManagerDiffTests {
         let controllers = fixture.manager.allControllers
         #expect(controllers.count == 2)
         for controller in controllers {
-            await presentDocument(in: controller, file: controller.fileURL)
+            try await presentDocument(in: controller, file: #require(controller.fileURL))
         }
         let survivor = try #require(controllers.first { $0.fileURL == second })
 

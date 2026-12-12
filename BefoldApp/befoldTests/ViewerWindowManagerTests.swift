@@ -230,7 +230,7 @@ struct ViewerWindowManagerTests {
         first.navigateHistory(by: -1)
 
         // 自ウィンドウ(first)が file1 へ戻り、別ウィンドウ(second)は前面化しない。
-        #expect(first.fileURL.normalizedPathKey == file1.normalizedPathKey)
+        #expect(first.fileURL?.normalizedPathKey == file1.normalizedPathKey)
         #expect(second.window?.isKeyWindow == false)
     }
 

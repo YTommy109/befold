@@ -17,7 +17,9 @@ enum ViewerWindowChrome {
     ///
     /// ウィンドウの実サイズは `contentViewController` の設定後に確定させるため、
     /// ここでの `contentRect` はプレースホルダ。
-    static func makeWindow(fileURL: URL?, kind: ViewerWindowKind = .viewer) -> NSWindow {
+    /// - Parameter opening: 窓が最初に出すもの。タイトルとプロキシアイコンはその文書と
+    ///   本文の意図から `applyURL` が導く(生成時は意図の変化が起きないので、ここで当てる)。
+    static func makeWindow(opening: ViewerWindowOpening, kind: ViewerWindowKind = .viewer) -> NSWindow {
         let window = ViewerDocumentWindow(
             contentRect: .zero,
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -42,13 +44,7 @@ enum ViewerWindowChrome {
         }
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.isReleasedWhenClosed = false
-        // 文書タブは必ず文書を開いて生成される(ADR 0013)。文書の無い窓のタイトルは
-        // BlankTabWindowController が意図に合わせて書き直す。
-        if let fileURL {
-            applyURL(fileURL, presenting: .file, to: window)
-        } else {
-            window.title = String(localized: "menu.file.newTab", bundle: .l10n)
-        }
+        applyURL(opening.documentURL, presenting: opening.initialTarget, to: window)
         return window
     }
 
@@ -67,8 +63,15 @@ enum ViewerWindowChrome {
     /// 現在 URL 自体は `ViewerStore` が保持するため、ここでは複製・代入せず
     /// ウィンドウの見た目だけを追従させる。`representedURL` はタイトルバーの
     /// プロキシアイコン(cmd+クリックのパス表示・タイトルバーからのドラッグ)を有効にする。
-    static func applyURL(_ fileURL: URL, presenting previewTarget: PreviewTarget, to window: NSWindow) {
-        let target = previewTarget.folderURL ?? fileURL
+    ///
+    /// 文書もフォルダー一覧も出していない窓(空タブ)は「新しいタブ」と表示し、
+    /// プロキシアイコンを持たない。
+    static func applyURL(_ fileURL: URL?, presenting previewTarget: PreviewTarget, to window: NSWindow) {
+        guard let target = previewTarget.folderURL ?? fileURL else {
+            window.title = String(localized: "menu.file.newTab", bundle: .l10n)
+            window.representedURL = nil
+            return
+        }
         window.title = target.lastPathComponent
         window.representedURL = target
     }

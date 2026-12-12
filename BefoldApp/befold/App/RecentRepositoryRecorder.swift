@@ -75,7 +75,7 @@ final class RecentRepositoryRecorder {
         resolvedFor url: URL
     ) {
         guard let controller else { return }
-        guard controller.fileURL.normalizedPathKey == url.normalizedPathKey else { return }
+        guard controller.fileURL?.normalizedPathKey == url.normalizedPathKey else { return }
         controller.repositoryRoot = root
         let isMainRepository = identity.mainRoot.normalizedPathKey == root.normalizedPathKey
         store.record(
