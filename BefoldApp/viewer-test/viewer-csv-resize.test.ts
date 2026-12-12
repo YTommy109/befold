@@ -141,18 +141,18 @@ describe('CSV/TSV の列幅', () => {
 
   test('表示モード切替とチャンク追記で保持し、文書切替でリセットする', async () => {
     const viewer = loadViewerMain();
-    viewer.main._mmdSetRenderDocPath('/a.csv');
+    viewer.main._mmdDocPath.setPending('/a.csv');
     await viewer.main.render(CSV, 'csv', ',');
     measureHeaders(tableIn(viewer));
     key(viewer, 0, 'ArrowRight');
-    viewer.main.setViewMode('source');
+    viewer.main._mmdViewOptions.setMode('source');
     await viewer.main.render(CSV, 'csv', ',');
     viewer.main.appendChunk('new,3000,extra\n', 'csv', ',');
-    viewer.main.setViewMode('rendered');
+    viewer.main._mmdViewOptions.setMode('rendered');
     await viewer.main.render(CSV + 'new,3000,extra\n', 'csv', ',');
     // 手動の 1 列目だけ保持する。残りは測り直す（jsdom は layout が無く下限 40px）。
     expect(columnWidths(viewer)).toEqual(['110px', '40px', '40px']);
-    viewer.main._mmdSetRenderDocPath('/b.csv');
+    viewer.main._mmdDocPath.setPending('/b.csv');
     await viewer.main.render(CSV, 'csv', ',');
     expect(columnWidths(viewer)).toEqual([]);
   });
@@ -160,7 +160,7 @@ describe('CSV/TSV の列幅', () => {
   // TASK-666: 保存（内容変更）のたびに手で調整した幅を失わない。
   test('同じパスの内容変更では手動の幅を保持し、列が減った分は捨て、残りは測り直す', async () => {
     const viewer = loadViewerMain();
-    viewer.main._mmdSetRenderDocPath('/a.csv');
+    viewer.main._mmdDocPath.setPending('/a.csv');
     await viewer.main.render(CSV + 'x,1,2\n', 'csv', ',');
     measureHeaders(tableIn(viewer));
     key(viewer, 1, 'ArrowRight');
@@ -430,7 +430,7 @@ describe('CSV/TSV の列幅', () => {
 test('初期幅は中央値や最大値ではなく 90 パーセンタイルを使い、追記時も手動調整を保持する', async () => {
   const viewer = loadViewerMain();
   measureCellText(viewer);
-  viewer.main._mmdSetRenderDocPath('/sizing.csv');
+  viewer.main._mmdDocPath.setPending('/sizing.csv');
   await viewer.main.render(
     'Code,Description\n' +
       [100, 20, 12, 19, 13, 18, 14, 17, 15, 16]
@@ -445,7 +445,7 @@ test('初期幅は中央値や最大値ではなく 90 パーセンタイルを�
   key(viewer, 1, 'ArrowRight');
   viewer.main.appendChunk('CD,' + 'y'.repeat(200) + '\n', 'csv', ',');
   expect(columnWidths(viewer)).toEqual(['64px', '234px']);
-  viewer.main._mmdSetRenderDocPath('/wide.tsv');
+  viewer.main._mmdDocPath.setPending('/wide.tsv');
   await viewer.main.render('A\tB\n' + 'z'.repeat(100) + '\t1', 'csv', '\t');
   expect(columnWidths(viewer)).toEqual(['360px', '40px']);
 });
@@ -506,7 +506,7 @@ describe('全列が表示領域に収まる表', () => {
   test('自動レイアウトの表でも手動で幅を変えられ、以後の再描画で保持する', async () => {
     const viewer = loadViewerMain();
     withContentWidth(viewer, NARROW_TOTAL);
-    viewer.main._mmdSetRenderDocPath('/narrow.csv');
+    viewer.main._mmdDocPath.setPending('/narrow.csv');
     await viewer.main.render(NARROW, 'csv', ',');
     measureHeaders(tableIn(viewer));
     key(viewer, 0, 'ArrowRight');
@@ -519,7 +519,7 @@ describe('全列が表示領域に収まる表', () => {
   test('手動の幅を含めても収まるなら、残りの列は上限をかけず最大幅にする', async () => {
     const viewer = loadViewerMain();
     withContentWidth(viewer, 110 + 624 + 1);
-    viewer.main._mmdSetRenderDocPath('/narrow.csv');
+    viewer.main._mmdDocPath.setPending('/narrow.csv');
     await viewer.main.render(NARROW, 'csv', ',');
     measureHeaders(tableIn(viewer));
     key(viewer, 0, 'ArrowRight');
@@ -532,7 +532,7 @@ describe('再描画での列幅の測り直し', () => {
   const widthsAfter = async (first: string, second: string): Promise<string[]> => {
     const viewer = loadViewerMain();
     measureCellText(viewer);
-    viewer.main._mmdSetRenderDocPath('/live.csv');
+    viewer.main._mmdDocPath.setPending('/live.csv');
     await viewer.main.render(first, 'csv', ',');
     await viewer.main.render(second, 'csv', ',');
     return columnWidths(viewer);
@@ -551,7 +551,7 @@ describe('再描画での列幅の測り直し', () => {
   test('桁区切りの設定を変えると、数値の列は新しい表示に合わせて広がる', async () => {
     const viewer = loadViewerMain();
     measureCellText(viewer);
-    viewer.main._mmdSetRenderDocPath('/number.csv');
+    viewer.main._mmdDocPath.setPending('/number.csv');
     viewer.window._mmdCsvGrouping = false;
     viewer.main._mmdInitCsvNumberFormat();
     await viewer.main.render('Name,N\nx,1234567890\n', 'csv', ',');
@@ -567,7 +567,7 @@ describe('再描画での列幅の測り直し', () => {
   test('チャンク追記では自動の幅も手動の幅も動かさない', async () => {
     const viewer = loadViewerMain();
     measureCellText(viewer);
-    viewer.main._mmdSetRenderDocPath('/chunk.csv');
+    viewer.main._mmdDocPath.setPending('/chunk.csv');
     await viewer.main.render('Name,Note\nab,cd\n', 'csv', ',');
     viewer.main.appendChunk(`${'x'.repeat(20)},${'y'.repeat(20)}\n`, 'csv', ',');
     expect(columnWidths(viewer)).toEqual(['64px', '64px']);
@@ -599,11 +599,11 @@ describe('再描画での列幅の測り直し', () => {
   test('手動で変えた列の幅は、別のパスへ移ると捨てる', async () => {
     const viewer = loadViewerMain();
     measureCellText(viewer);
-    viewer.main._mmdSetRenderDocPath('/a.csv');
+    viewer.main._mmdDocPath.setPending('/a.csv');
     await viewer.main.render('Name,Note\nab,cd\n', 'csv', ',');
     measureHeaders(tableIn(viewer));
     key(viewer, 0, 'ArrowRight');
-    viewer.main._mmdSetRenderDocPath('/b.csv');
+    viewer.main._mmdDocPath.setPending('/b.csv');
     await viewer.main.render('Name,Note\nab,cd\n', 'csv', ',');
     expect(columnWidths(viewer)).toEqual(['64px', '64px']);
   });
@@ -619,7 +619,7 @@ describe('切り取りと数値', () => {
     // 90% 点は 1 文字（ヘッダーの 84px が勝つ）だが、最大の 1,234,567,890（13 文字）に合わせる。
     expect(columnWidths(viewer)[1]).toBe('154px');
     const huge = '1'.repeat(50);
-    viewer.main._mmdSetRenderDocPath('/huge.csv');
+    viewer.main._mmdDocPath.setPending('/huge.csv');
     await viewer.main.render(`Name,Amount\nx,1\ny,${huge}\n`, 'csv', ',');
     // 50 桁 + 桁区切り 16 個で 66 文字。上限 360px を超えても桁を欠かさない。
     expect(columnWidths(viewer)[1]).toBe('684px');
@@ -712,7 +712,7 @@ test('横スクロールバーは幅超過時に表示され、双方向に同�
   Object.defineProperty(scroller, 'scrollWidth', { value: 600 });
   viewer.window.dispatchEvent(new viewer.window.Event('resize'));
   expect(bar.hidden).toBe(true);
-  viewer.main.setViewMode('source');
+  viewer.main._mmdViewOptions.setMode('source');
   await viewer.main.render(CSV, 'csv', ',');
   expect(viewer.document.querySelector('.csv-viewport-scrollbar')).toBeNull();
 });

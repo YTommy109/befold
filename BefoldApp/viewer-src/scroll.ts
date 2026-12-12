@@ -11,8 +11,8 @@ function _mmdScrollTarget(): Element | null {
   return document.querySelector('.viewer');
 }
 
-// 注入された復元位置を 1 つの owner に閉じる。Swift 側(ViewerWebView)が render() 呼び出しの
-// 直前に評価し、次の render() が復元すべき scrollTop を渡してくる。復元時に消費する。
+// 注入された復元位置を 1 つの owner に閉じる。Swift は render() の表示オプション
+// (restoreScroll)で復元すべき scrollTop を渡してくる。復元時に消費する。
 //
 // **位置を Swift へ継続的に送る仕掛けは持たない（TASK-574.3）。** かつては scroll イベントを
 // 200ms デバウンスして送っていたが、その目的は「アプリ終了時やウィンドウ破棄時にも最新の
@@ -44,10 +44,6 @@ function _createScrollSync() {
 
 var _mmdScroll = _createScrollSync();
 
-function _mmdSetRestoreScroll(position: number): void {
-  _mmdScroll.setRestore(position);
-}
-
 // fallbackScrollTop は Swift 由来の pending 値が無いとき(カラースキーム変更時の
 // 内部再描画など、Swift を経由しない render() 呼び出し)に使う復元位置。
 // render() が DOM を書き換える直前の scrollTop を渡すことで、内部再描画では
@@ -58,4 +54,4 @@ function _mmdRestoreScrollPosition(fallbackScrollTop: unknown): void {
   el.scrollTop = _mmdScroll.takeRestorePosition(fallbackScrollTop);
 }
 
-export { _mmdScrollTarget, _mmdScroll, _mmdSetRestoreScroll, _mmdRestoreScrollPosition };
+export { _mmdScrollTarget, _mmdScroll, _mmdRestoreScrollPosition };

@@ -26,8 +26,8 @@ function trackScrolledRows(loaded: LoadedViewer): string[] {
 }
 
 async function renderSource(loaded: LoadedViewer, content: string, path = PATH) {
-  loaded.main._mmdSetRenderDocPath(path);
-  loaded.main.setViewMode('source');
+  loaded.main._mmdDocPath.setPending(path);
+  loaded.main._mmdViewOptions.setMode('source');
   await loaded.main.render(content, 'code', 'swift');
 }
 
@@ -81,11 +81,11 @@ describe('_mmdRevealLine', () => {
     const loaded = loadViewerMain({});
     const scrolled = trackScrolledRows(loaded);
     loaded.main._mmdRevealLine(PATH, 3);
-    loaded.main._mmdSetRenderDocPath(PATH);
-    loaded.main.setViewMode('rendered');
+    loaded.main._mmdDocPath.setPending(PATH);
+    loaded.main._mmdViewOptions.setMode('rendered');
     await loaded.main.render('# title\n', 'md');
 
-    loaded.main.setViewMode('source');
+    loaded.main._mmdViewOptions.setMode('source');
     await loaded.main.render(lines(10), 'code', 'swift');
 
     expect(scrolled).toEqual([]);

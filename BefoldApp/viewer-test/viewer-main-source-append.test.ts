@@ -24,7 +24,7 @@ function renderIn(
   type: string,
   lang?: string,
 ) {
-  main.setViewMode(mode);
+  main._mmdViewOptions.setMode(mode);
   return main.render(content, type, lang);
 }
 
@@ -41,7 +41,7 @@ function lineNumbers(document: Document) {
 describe('ソース表示中のチャンク追記', () => {
   test('追記分がソース行として入り、描画済み Markdown が混ざらない', async () => {
     const { document, main } = loadViewerMain({});
-    main.setLineNumbers(true);
+    main._mmdViewOptions.setLineNumbers(true);
     await renderIn(main, 'source', '# title\n', 'md');
     const before = codeTableRows(document).length;
 
@@ -56,7 +56,7 @@ describe('ソース表示中のチャンク追記', () => {
 
   test('追記後も行番号が 1 から連続する', async () => {
     const { document, main } = loadViewerMain({});
-    main.setLineNumbers(true);
+    main._mmdViewOptions.setLineNumbers(true);
     await renderIn(main, 'source', 'one\ntwo\n', 'md');
 
     main.appendChunk('three\nfour\n', 'md');

@@ -149,9 +149,11 @@ ViewerRenderer.updateContent(...)              [BefoldRenderKit/ViewerRenderer+C
   ├ shouldEnterDirectHTMLMode → webView.load / loadFileURL   （HTML 直接ロード）
   ├ pendingAppend あり → applyAppend(...)                    （段階読込追記）
   └ needsRender(差分あり) → applyRender(...)
-ViewerRenderer.applyRender(...)                [BefoldRenderKit/ViewerRenderer+RenderHelpers.swift]
-  ├ evaluateJavaScript(lineNumbersScript / viewModeScript / truncatedScript / restoreScrollPositionScript)
-  └ evaluateJavaScript(renderScript(content, fileType))  → JS: render(content, type[, lang])
+ViewerScriptDispatcher.applyRender(...)        [BefoldRenderKit/ViewerScriptDispatcher.swift]
+  ├ ViewerRenderOptions(...)                    （表示オプションのスナップショット）
+  ├ scripts.evaluate(renderScript(content, type, lang, options))
+  │                                            → JS: render(content, type, lang, options)
+  └ recordRendered(...)                         （描画済みミラーの確定）
 ```
 
 ```mermaid
@@ -168,15 +170,28 @@ sequenceDiagram
   Note over VS,VW: @Observable 変化で SwiftUI 更新
   VW->>R: updateContent(content, contentRevision, fileType, …)
   R->>R: needsRender 差分判定
-  R->>JS: evaluateJavaScript(render(content, type[, lang]))
+  R->>JS: render(content, type, lang, options)
   JS-->>R: 描画（type ごとの分岐）
 ```
 
 段階読込（「続きを読み込む」）: JS のボタン → postMessage `loadMoreLines` →
 `ViewerRenderer.handleLoadMoreLines()` → `delegate.rendererDidRequestMoreLines`
 → `ViewerStore.loadMoreLines()`（content 追記・contentRevision++）→ 再び
-`updateContent` → `applyAppend` → `evaluateJavaScript(appendChunkScript)`
-→ JS: `appendChunk(chunk, type[, lang])`。
+`updateContent` → `applyAppend` → `appendChunkScript`
+→ JS: `appendChunk(chunk, type, lang, truncation)`。
+
+## 表示オプションの渡し方
+
+表示モード・行番号・差分・段階読み込みの状態・文書パス・復元するスクロール位置は、
+描画のたびに `ViewerRenderOptions` へまとめ、`render()` の第 4 引数で渡す（TASK-946.3）。
+JS は描く前にこの値を状態へ書き込む（`viewer-src/render-options.ts`）。
+
+- 前回と同じ値でも省かずに送る。Swift は送ったかどうかを覚えない。描画済みミラーは
+  「描き直すか」の判定（`needsRender` / `canConsumePendingAppend`）にだけ使う。
+- 追記は `appendChunk()` の第 4 引数で段階読み込みの状態だけを渡し、JS は追記の前に反映する。
+- 第 4 引数を持たない `render()` は JS 内部の再描画（カラースキームの変更など）で、
+  いまの状態のまま描き直す。
+- QuickLook の 1 回描画も同じ形で渡す（レンダリング表示・行番号なし・差分なし）。
 
 ## 設定値の注入
 
@@ -209,10 +224,9 @@ Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRend
 一元管理する（`ViewerBridgeTests` が `viewer.html` 側定義と突合する）。
 
 - 描画呼び出しの組み立て: `renderScript` / `appendChunkScript` は
-  `contentCallScript(function:content:fileType:)` に集約し、
-  `fn(<JSON化content>, '<jsValue>'[, '<lang>'])` を生成する。`lang` は
-  `FileType.renderLangArgument`（code=言語名 / csv=区切り文字 / image=MIME）のみ。
-  content は `JSONEncoder` でエスケープし JS インジェクションを防ぐ。
+  共通の `callScript` に集約し、`fn(<JSON化content>, '<type>', <JSON化lang または null>, <JSON化オプション>)`
+  を生成する。`lang` は `FileType.renderLangArgument`（code=言語名 / csv=区切り文字 / image=MIME）のみ。
+  content とオプションは `JSONEncoder` でエスケープし JS インジェクションを防ぐ。
 - JS → Swift メッセージ: `scrollPositionChanged` / `zoomChanged` /
   `referenceActivated` / `loadMoreLines` / `resolveReferences` /
   `findOptionsChanged`。ペイロードキーは `PayloadKey` 列挙で契約化する。
@@ -220,5 +234,5 @@ Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRend
   render 完了を await するために使う（[QuickLook 拡張](./quicklook.md#oneshot-描画完了検知)参照）。
 
 Markdown 内ローカル画像の data URI 化などの content 前処理は
-`ViewerRenderer.renderableContent(...)`（`MarkdownImageEmbedder`）を通してから
+`RenderableContent.make(...)`（`MarkdownImageEmbedder`）を通してから
 `renderScript` に渡される。

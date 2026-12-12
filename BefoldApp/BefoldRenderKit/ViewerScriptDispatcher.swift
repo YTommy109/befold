@@ -62,10 +62,11 @@ final class ViewerScriptDispatcher {
         // 送信と recordRendered は同じ同期区間に閉じ込める(applyRender と同じ理由)。
         // ガードより前で送ると、追い越された呼び出しが「JS へは送ったのにミラーは旧値の
         // まま」を残し、次の truncation が旧値と一致したとき再送が飛ぶ(TASK-336・417)。
-        evaluate(request.truncation.script, on: surface, label: "truncation(append)")
-        if !renderable.isEmpty,
-           let script = ViewerBridge.appendChunkScript(chunk: renderable, fileType: request.fileType)
-        {
+        // chunk が空(チャンク読込エラーのセンチネル)でも送る。JS は読み込み状態だけを
+        // 反映し、空の追記はしない。
+        if let script = ViewerBridge.appendChunkScript(
+            chunk: renderable, fileType: request.fileType, truncation: request.truncation.snapshot
+        ) {
             evaluate(script, on: surface, label: "appendChunk")
         }
         var state = renderer.rendered
@@ -76,14 +77,14 @@ final class ViewerScriptDispatcher {
         renderer.recordRendered(state)
     }
 
-    /// 描画済みミラーとの差分を見て lineNumbers / viewMode / 差分 / 切り詰めを同期し、
-    /// scrollKey 予告 + render を評価する。
+    /// 表示オプションのスナップショットを添えて render を 1 本評価し、描画済みミラーを確定する。
     ///
     /// 画像埋め込み(embeddedContent)は MainActor 外で行うため、完了後に
     /// contentUpdateGeneration が呼び出し時から変わっていないか確認してから
-    /// evaluateJavaScript/recordRendered を行う(後続の updateContent に追い越された場合は破棄)。
-    /// **表示オプションの送信・render の評価・recordRendered はこの世代ガードより後ろに
-    /// 一続きで並べ、間に await を挟まないこと**(理由は本文中のコメント)。
+    /// 評価と recordRendered を行う(後続の updateContent に追い越された場合は破棄)。
+    /// **render の評価と recordRendered はこの世代ガードより後ろに一続きで並べ、間に
+    /// await を挟まないこと。** 確定を送信前へ移すと、await 中に再入した updateContent が
+    /// incoming == rendered と判定して描画を握り潰す(TASK-334)。
     /// - Parameter restoreFromPersistedPosition: `isFileOrModeSwitch` 参照。
     func applyRender(
         surface: any RenderSurface, request: RenderRequest, restoreFromPersistedPosition: Bool
@@ -93,68 +94,29 @@ final class ViewerScriptDispatcher {
             isSourceMode: request.isSourceMode, allowsXSLT: !request.truncation.isTruncated
         )
         guard request.generation == renderer.contentUpdateGeneration else { return }
-        guard let script = ViewerBridge.renderScript(
-            content: renderable.content, type: renderable.type, lang: renderable.lang
-        ) else { return }
-
-        // 表示オプションの送信・render の評価・ミラーへの確定を、await を挟まずここへ並べる。
-        // 「送るのは変わったときだけ」なので、送信とミラー確定の間に suspension point を置くと
-        // 中断された呼び出しが「送ったが記録していない」状態を残し、以後の呼び出しが
-        // ミラーと同値と見て再送をスキップして JS 側に中断時の値が残る(TASK-336)。
-        // 逆に送信前へ確定を移すと、await 中に再入した updateContent が
-        // incoming == rendered と判定して描画を握り潰す(TASK-334)。両方を避けられるのは、
-        // 送信と確定を同じ同期区間に閉じ込めるこの位置だけ。
-        let sentDiffState = renderer.diffState
-        sendDisplayOptions(surface: surface, request: request, diffState: sentDiffState)
-        // 次の render が表示する文書パスの予告。JS は render 開始時に採用し、以後の
-        // スクロール通知の保存キー(payload の path)として位置と同じターンで読んで返す。
-        // 切替以外の再描画でも毎回送る(viewer.html 再ロードで JS 状態が飛んでも
-        // 次の render で自己修復させるため)。
-        evaluate(
-            ViewerBridge.renderDocPathScript(request.filePath), on: surface, label: "renderDocPath"
+        // 差分は request に含めず、評価の時点の値を読む(ホストが更新のたびに設定する)。
+        let diffState = renderer.diffState
+        // 表示オプションは変わったかどうかによらず毎回まとめて渡す。送ったかどうかを
+        // ミラーで覚えておく必要が無くなり、確定漏れで値を送り損ねる形(TASK-336)が消える。
+        // ミラーは「描き直すか」の判定(needsRender / canConsumePendingAppend)にだけ使う。
+        // 文書パスも毎回渡す(viewer.html を読み直して JS の状態が飛んでも次の render で直る)。
+        let options = ViewerRenderOptions(
+            isSourceMode: request.isSourceMode, showLineNumbers: request.showLineNumbers,
+            diff: diffState.text, diffLayout: diffState.layout,
+            truncation: request.truncation.snapshot, docURL: request.filePath,
+            restoreScroll: restoreFromPersistedPosition ? renderer.scrollPositionToRestore : nil
         )
-        if restoreFromPersistedPosition {
-            evaluate(
-                ViewerBridge.restoreScrollPositionScript(renderer.scrollPositionToRestore),
-                on: surface, label: "restoreScrollPosition"
-            )
-        }
+        guard let script = ViewerBridge.renderScript(
+            content: renderable.content, type: renderable.type, lang: renderable.lang, options: options
+        ) else { return }
         evaluate(script, on: surface, label: "render")
         renderer.recordRendered(
             RenderedStateMirror(
                 contentRevision: request.contentRevision, fileType: request.fileType,
                 filePath: request.filePath, showLineNumbers: request.showLineNumbers,
                 isSourceMode: request.isSourceMode, truncation: request.truncation,
-                diffState: sentDiffState
+                diffState: diffState
             )
         )
-    }
-
-    /// 描画済みミラーと違うものだけを送る。呼び出し元と同じ同期区間で実行すること。
-    private func sendDisplayOptions(
-        surface: any RenderSurface, request: RenderRequest, diffState: DiffState
-    ) {
-        let rendered = renderer.rendered
-        if request.showLineNumbers != rendered.showLineNumbers {
-            evaluate(
-                ViewerBridge.lineNumbersScript(request.showLineNumbers), on: surface,
-                label: "lineNumbers"
-            )
-        }
-        if request.isSourceMode != rendered.isSourceMode {
-            evaluate(
-                ViewerBridge.viewModeScript(.init(isSourceMode: request.isSourceMode)),
-                on: surface, label: "viewMode"
-            )
-        }
-        // 差分は本文とレイアウトを 1 つの値として比較し、変わったときだけ両方送る。
-        // 直後の render で JS 側が読み出すため、ここでは送るだけ(再描画はしない)。
-        if diffState != rendered.diffState {
-            evaluate(ViewerDiffBridge.textScript(diffState.text), on: surface, label: "diffText")
-            evaluate(ViewerDiffBridge.layoutScript(diffState.layout), on: surface, label: "diffLayout")
-        }
-        if request.truncation != rendered.truncation {
-            evaluate(request.truncation.script, on: surface, label: "truncation")
-        }
     }
 }

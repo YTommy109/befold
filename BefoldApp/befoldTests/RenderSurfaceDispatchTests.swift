@@ -34,9 +34,9 @@ struct RenderSurfaceDispatchTests {
         )
     }
 
-    @Test("描画は表示オプションを本文より先に送る")
+    @Test("描画は表示オプションを render と同じ 1 回の呼び出しで送る")
     @MainActor
-    func displayOptionsPrecedeContent() async {
+    func displayOptionsTravelWithRender() async throws {
         let surface = ViewerRendererMessageStubs.Surface()
         let renderer = Self.makeRenderer(surface)
 
@@ -45,15 +45,29 @@ struct RenderSurfaceDispatchTests {
             restoreFromPersistedPosition: false
         )
 
-        // 本文(render)より前に行番号の指定が出ていること。番号ではなく相対順で見るのは、
-        // 送る項目が増減しても意味が変わらないようにするため。
-        let lineNumbersIndex = surface.evaluatedScripts.firstIndex { $0.contains("setLineNumbers") }
-        let renderIndex = surface.evaluatedScripts.firstIndex { $0.hasPrefix("render(") }
-        #expect(lineNumbersIndex != nil)
-        #expect(renderIndex != nil)
-        if let lineNumbersIndex, let renderIndex {
-            #expect(lineNumbersIndex < renderIndex)
+        // 送る順序に頼らない形であること: 評価は render の 1 本だけで、行番号はその中に載る。
+        #expect(surface.evaluatedScripts.count == 1)
+        let script = try #require(surface.evaluatedScripts.first)
+        #expect(script.hasPrefix("render("))
+        #expect(script.contains(#""lineNumbers":true"#))
+    }
+
+    @Test("同じ表示オプションで描き直しても、オプションを省かずに送る")
+    @MainActor
+    func unchangedOptionsAreStillSent() async {
+        let surface = ViewerRendererMessageStubs.Surface()
+        let renderer = Self.makeRenderer(surface)
+
+        for _ in 0 ..< 2 {
+            await renderer.scriptDispatcher.applyRender(
+                surface: surface, request: Self.makeRequest(generation: 0),
+                restoreFromPersistedPosition: false
+            )
         }
+
+        // 2 回目もミラーとの差分ではなく全項目を送る(JS の状態が飛んでいても次の描画で直る)。
+        #expect(surface.evaluatedScripts.count == 2)
+        #expect(surface.evaluatedScripts.allSatisfy { $0.contains(#""lineNumbers":true"#) })
     }
 
     @Test("世代を追い越された描画は 1 つも送らない")

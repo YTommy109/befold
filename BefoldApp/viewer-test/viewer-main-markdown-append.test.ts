@@ -287,7 +287,7 @@ describe('Mermaid の実行が重なったときの図の枠', () => {
     ])('置き換えた先が%sでも、復元位置は最新の render が使う', async (_name, latest) => {
       const { main, finishMermaidLoad, releaseAll } = setUp();
       const stale = main.render(fence('A'), 'md');
-      main._mmdSetRestoreScroll(120);
+      main._mmdScroll.setRestore(120);
       const last = main.render(latest, 'md');
       await finishMermaidLoad();
 

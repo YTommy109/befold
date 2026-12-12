@@ -17,6 +17,8 @@ import {
   _mmdResolveReferences,
   _walkTextNodes,
 } from './path-refs.js';
+import { adoptChunkTruncation, adoptRenderOptions } from './render-options.js';
+import { renderShape } from './render-shape.js';
 import {
   _mmdSetBodyClasses,
   _renderCsv,
@@ -33,44 +35,6 @@ import { _mmdRestoreScrollPosition, _mmdScrollTarget } from './scroll.js';
 import { hljs } from './vendor.js';
 import { _mmdModeSwitch, _mmdViewOptions } from './view-options.js';
 import { _mmdApplyZoom } from './zoom.js';
-
-// 表示モードとファイル種別から「いま #diagram-wrap に描く形」を決める。
-//
-// この 1 つの値が render() の分岐と appendChunk() の追記戦略の両方の元になる。
-// 判定が 2 箇所に分かれていた頃は、ソース表示中の追記が type だけで md と
-// 判断され、行番号付きソースの下に描画済み Markdown が挟まった(TASK-414)。
-//
-// 返す値は追記戦略と 1 対 1 に対応する:
-//   'code'       行番号付きコード表(ソース表示のテキスト種別と、常にソースのコード種別)
-//   'csv-source' CSV/TSV のソース表示(列ごとのレインボー着色。独自の列構造を持つ)
-//   'csv-table'  CSV/TSV のレンダリング表示(HTML テーブル)
-//   'markdown'   Markdown のレンダリング表示
-//   その他       種別名そのまま(mmd/svg/html/image。いずれも追記の対象外)
-//
-// 画像とコード種別はソース表示を持たないため、モードで形が変わらない。
-// PDF は viewer.html を通らない(Swift 側が PDFView で描く / ADR 0009)ため、
-// ここに現れる種別ではない。
-function renderShape(type: string, mode: 'rendered' | 'source'): string {
-  // 'xslt' はモードで形が変わらない。content が {xml, xsl} の JSON なので、
-  // ソース表示にしたければ _renderXslt 側が xml を取り出して落とす必要がある
-  // (ここで 'code' へ倒すと JSON がそのまま行番号付きで並ぶ)。
-  if (type === 'xslt') {
-    return 'xslt';
-  }
-  if (mode === 'source' && type !== 'code' && type !== 'image') {
-    return type === 'csv' ? 'csv-source' : 'code';
-  }
-  if (type === 'code') {
-    return 'code';
-  }
-  if (type === 'csv') {
-    return 'csv-table';
-  }
-  if (type === 'md') {
-    return 'markdown';
-  }
-  return type;
-}
 
 // appendChunk でのハイライトに与える前方文脈の行数。ブロックコメントや
 // 複数行文字列がチャンク境界をまたいでも hljs が字句状態を再構築できる
@@ -96,10 +60,16 @@ function _mmdFindRefreshAfterRender(): boolean {
 // 待っていた側の後処理は新しい DOM に走り、新しい文書の復元位置まで消費してしまう。
 var _mmdLatestRender = 0;
 
-// Swift の ViewerBridge.callScript は、lang が無い種別(md / mmd など)では第 3 引数を
-// 省略して `render(content, 'md')` と呼ぶ。lang を省略可能にしてあるのはその呼び方を
-// そのまま型にしたもので、appendChunk も同じ経路で呼ばれる(TASK-623.4)。
-async function render(content: string, type: string, lang?: string): Promise<void> {
+// Swift の ViewerBridge.renderScript は `render(content, type, lang, options)` と 4 引数で呼ぶ
+// (lang が無い種別では null)。options が無い呼び出しは内部再描画(_mmdRerenderCurrent)で、
+// いまの表示状態のまま描き直す。
+async function render(
+  content: string,
+  type: string,
+  lang?: string | null,
+  options?: ViewerRenderOptions,
+): Promise<void> {
+  lang = adoptRenderOptions(options, lang);
   _mmdLatestRender += 1;
   var generation = _mmdLatestRender;
   // 予告されていた文書パスをここで採用する。以後の per-file な通知(倍率)は
@@ -347,8 +317,15 @@ function appendCodeChunk(
 // **追記先の分岐には使わない**。同じ type でも表示モードや差分の有無で DOM の形は
 // 変わるため、type から推し直すと render 側の判定と食い違う(TASK-414)。
 // 分岐は _mmdDocument.shape()(render が実際に描いた形)だけを見ること。
-// lang を省略可能にしている理由は render と同じ(Swift が第 3 引数を省略して呼ぶ)。
-function appendChunk(text: string, type: string, lang?: string): void {
+// Swift は `appendChunk(text, type, lang, truncation)` と呼ぶ(lang が無い種別では null)。
+// 読み込み状態は追記の前に反映する(空チャンク = 読込エラーのときも反映だけは行う)。
+function appendChunk(
+  text: string,
+  type: string,
+  lang?: string | null,
+  truncation?: ViewerTruncation,
+): void {
+  lang = adoptChunkTruncation(truncation, lang);
   // 空チャンク(チャンク読込エラー時のセンチネル)は追記する内容がない。
   // buildLineNumberRows('') は初回描画(空ファイル1行目)用に空行1つを返す契約のため、
   // ここで弾かないと既存テーブルの末尾に幻の空行が増えてしまう。
@@ -397,4 +374,4 @@ function appendChunk(text: string, type: string, lang?: string): void {
   _mmdLineReveal.afterAppend();
 }
 
-export { renderShape, render, appendChunk, _mmdRerenderCurrent, _mmdInitCsvNumberFormat };
+export { render, appendChunk, _mmdRerenderCurrent, _mmdInitCsvNumberFormat };

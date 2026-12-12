@@ -35,25 +35,3 @@ struct DiffDisplayPreferenceTests {
         #expect(DiffDisplayPreference(defaults: defaults).layout == .inline)
     }
 }
-
-struct ViewerBridgeDiffScriptTests {
-    @Test("差分本文をエスケープして setDiff へ渡す")
-    func escapesDiffText() {
-        let script = ViewerDiffBridge.textScript("+let s = \"</script>\"\n")
-
-        #expect(script.hasPrefix("setDiff("))
-        #expect(!script.contains("</script>"))
-        #expect(script.contains("\\n"))
-    }
-
-    @Test("差分が無ければ null を渡して解除する")
-    func passesNullWhenNoDiff() {
-        #expect(ViewerDiffBridge.textScript(nil) == "setDiff(null)")
-    }
-
-    @Test("レイアウトを JS のレイアウト名で渡す")
-    func passesLayoutName() {
-        #expect(ViewerDiffBridge.layoutScript(.inline) == "setDiffLayout('inline')")
-        #expect(ViewerDiffBridge.layoutScript(.sideBySide) == "setDiffLayout('side-by-side')")
-    }
-}

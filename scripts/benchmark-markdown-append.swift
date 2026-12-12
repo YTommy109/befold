@@ -119,7 +119,7 @@ final class Benchmark: NSObject, WKNavigationDelegate {
             do {
                 let result = try await webView.callAsyncJavaScript(
                     #"""
-                    setViewMode('rendered');
+                    _mmdViewOptions.setMode('rendered');
                     await render(initial, 'md');
                     const wrap = document.getElementById('diagram-wrap');
                     const first = scenario === 'mermaid' ? wrap.querySelector('.diagram-zoom-wrap') : wrap.firstChild;

@@ -109,7 +109,7 @@ struct ViewerRendererContentUpdateTests {
             $0.contentRevision = 6
             $0.showLineNumbers = false
         }, expected: false),
-        // 追記経路は setDiff / setDiffLayout を送らないため、差分の変化を吸収させてはいけない。
+        // 追記経路は差分を送らないため、差分の変化を吸収させてはいけない。
         AppendCase(label: "差分トグルが同じサイクルに合体したら全文 render", pendingRevision: 6, mutate: {
             $0.contentRevision = 6
             $0.diffState = ViewerRenderer.DiffState(text: "@@ -1 +1 @@", layout: .inline)

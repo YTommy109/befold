@@ -1,10 +1,9 @@
-// 表示モード・行番号・差分の設定を保持する。どれも Swift 側(ViewerWebView)が
-// 変更直後に必ず render を送るため、ここは状態を持つだけで再描画はしない。
+// 表示モード・行番号・差分の設定を保持する。値は render() が第 4 引数の表示オプション
+// (ViewerRenderOptions)から描く直前に書き込む。ここは状態を持つだけで再描画はしない。
 
-// モード切替の持ち越し。setViewMode() が mark() で立て、直後の描画後処理
+// モード切替の持ち越し。setMode() が mark() で立て、同じ render の描画後処理
 // (_mmdFindRefreshAfterRender)が consume() で 1 度だけ取り出して検索位置の
-// 先頭リセットに使う。書き手と読み手をこの 2 メソッドに限定することで、
-// 「setViewMode → render」という順序前提を型で示す。
+// 先頭リセットに使う。書き手と読み手をこの 2 メソッドに限定する。
 var _mmdModeSwitch = (function () {
   var pending = false;
   return {
@@ -68,25 +67,4 @@ function _createViewOptions() {
 
 var _mmdViewOptions = _createViewOptions();
 
-// 以下は Swift(evaluateJavaScript)から名前で呼ばれる入口。いずれも状態を持つだけで
-// 再描画はしない: 呼び出し側(Swift)が常にこの直後に render() を送るため、
-// ここで再描画すると古い内容による二重描画が発生する。
-
-function setViewMode(mode: string): void {
-  _mmdViewOptions.setMode(mode);
-}
-
-// 行番号表示状態を更新する。ここで再描画すると全文再ハイライトが二重に走る。
-function setLineNumbers(show: boolean): void {
-  _mmdViewOptions.setLineNumbers(show);
-}
-
-function setDiff(text: unknown): void {
-  _mmdViewOptions.setDiff(text);
-}
-
-function setDiffLayout(layout: string): void {
-  _mmdViewOptions.setDiffLayout(layout);
-}
-
-export { _mmdModeSwitch, _mmdViewOptions, setViewMode, setLineNumbers, setDiff, setDiffLayout };
+export { _mmdModeSwitch, _mmdViewOptions };

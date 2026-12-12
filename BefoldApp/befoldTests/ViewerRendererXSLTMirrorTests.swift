@@ -48,7 +48,7 @@ struct ViewerRendererXSLTMirrorTests {
 
         // 昇格が実際に起きていることを先に確かめる(起きていなければ下の検証は空振りする)。
         let renderScript = try #require(surface.evaluatedScripts.first { $0.hasPrefix("render(") })
-        #expect(renderScript.hasSuffix(", '\(ViewerXSLTBridge.renderType)')"))
+        #expect(renderScript.contains(", '\(ViewerXSLTBridge.renderType)', null, {"))
         #expect(renderScript.contains("xsl:stylesheet"))
 
         #expect(renderer.rendered.fileType == fileType)

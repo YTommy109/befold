@@ -5,8 +5,8 @@ import Foundation
 /// `ViewerBridge` の extension ではなく**兄弟の型**にしてある。extension は
 /// ファイルを分けても型グループの行数(scripts/check-type-group-size.sh)には
 /// 合算されるため、責務を分けたことにならない。逆方向のメッセージを
-/// `ViewerBridgeMessage` が、git 差分の呼び出しを `ViewerDiffBridge` が持つのと
-/// 同じ並び。
+/// `ViewerBridgeMessage` が、検索バーとジャンプバーの契約を `ViewerFindBridge` /
+/// `ViewerJumpBridge` が持つのと同じ並び。
 ///
 /// 負の数の表記の rawValue は `CsvNegativeStyle` が唯一の情報源で、JS 側の
 /// 受理リストとの一致は `ViewerBridgeContractTests` が検証する。

@@ -46,8 +46,8 @@ extension ViewerRenderer {
     }
 
     /// 呼び出し前に `DirectHTMLModeController.exit` が空のミラーを確定させて一括破棄済みで
-    /// ある前提。再ロードで viewer.html の JS 状態(_mmdViewOptions: 行番号 false, モード rendered)が
-    /// 初期化されるのに合わせ、次回更新時に setLineNumbers / setViewMode を再注入させる。
+    /// ある前提。空のミラーとは一致しないため、再ロード後の次回更新は必ず全文 render になり、
+    /// 表示オプション一式もその render と一緒に届く。
     func reloadViewerHTML(surface: any RenderSurface, then completion: @escaping () -> Void) {
         readiness.markNotReady()
         // 読み直すと JS 側の状態(参照解決の FIFO キューを含む)が捨てられる。飛行中の

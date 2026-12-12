@@ -181,8 +181,14 @@ public final class OneShotRenderer {
             embedImages: renderer.rendererFeatures.embedImages,
             allowsSiblingFileReads: renderer.rendererFeatures.allowsSiblingFileReads
         )
+        // 1 回描画は常にレンダリング表示・行番号なし・差分なしで描く。文書パスは渡さない
+        // (QuickLook は位置や倍率を保存しない)。
+        let options = ViewerRenderOptions(
+            isSourceMode: false, showLineNumbers: false, diff: nil, diffLayout: .inline,
+            truncation: render.truncation.snapshot, docURL: nil, restoreScroll: nil
+        )
         guard let script = ViewerBridge.awaitRenderScript(
-            content: renderable.content, type: renderable.type, lang: renderable.lang
+            content: renderable.content, type: renderable.type, lang: renderable.lang, options: options
         ) else { return }
 
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
@@ -205,9 +211,6 @@ public final class OneShotRenderer {
                     guard let surface else {
                         completion.finish()
                         return
-                    }
-                    if render.truncation.isTruncated {
-                        scripts.evaluate(render.truncation.script, label: "truncation", on: surface)
                     }
                     await scripts.call(script, label: "render", on: surface)
                     completion.finish()

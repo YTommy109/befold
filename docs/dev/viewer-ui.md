@@ -523,7 +523,7 @@ CSV/TSV・HTML・SVG・定義ジャンプ未対応の言語など）には、目
   1 つも分割しない。`jump-providers.ts` が「その行はコメント・文字列の中か」を
   `hljs-comment` / `hljs-string` の**存在**で決めているため、分割すると誤判定になる
 - **計算する場所**: Swift ではなく `viewer-src/diff-words.ts`。ブリッジは生の unified diff
-  文字列を渡す契約（`BefoldKit/ViewerDiffBridge.swift`）で、構造化データへ変えると
+  文字列を渡す契約（`BefoldKit/ViewerRenderOptions.swift` の `diff`）で、構造化データへ変えると
   `BefoldRenderKit` 経由で QuickLook 拡張まで波及する。同梱の libgit2 に word-diff は無く
   （ADR 0006）、`git_diff_buffers` を使っても単語分割は結局こちらで用意することになる
 

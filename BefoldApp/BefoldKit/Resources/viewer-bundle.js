@@ -14152,6 +14152,7 @@
     _mmdApplyDiagramZoom: () => _mmdApplyDiagramZoom,
     _mmdApplyJumpAvailability: () => _mmdApplyJumpAvailability,
     _mmdApplyResolvedReferences: () => _mmdApplyResolvedReferences,
+    _mmdApplyTruncation: () => _mmdApplyTruncation,
     _mmdApplyZoom: () => _mmdApplyZoom,
     _mmdBarNextIfOpen: () => _mmdBarNextIfOpen,
     _mmdBarPrevIfOpen: () => _mmdBarPrevIfOpen,
@@ -14205,8 +14206,6 @@
     _mmdScroll: () => _mmdScroll,
     _mmdScrollTarget: () => _mmdScrollTarget,
     _mmdSetBodyClasses: () => _mmdSetBodyClasses,
-    _mmdSetRenderDocPath: () => _mmdSetRenderDocPath,
-    _mmdSetRestoreScroll: () => _mmdSetRestoreScroll,
     _mmdSetTruncated: () => _mmdSetTruncated,
     _mmdToggleBarMode: () => _mmdToggleBarMode,
     _mmdViewOptions: () => _mmdViewOptions,
@@ -14314,12 +14313,8 @@
     sanitizeRenderedHtml: () => sanitizeRenderedHtml,
     segmentWords: () => segmentWords,
     selectedHeadingLevels: () => selectedHeadingLevels,
-    setDiff: () => setDiff,
-    setDiffLayout: () => setDiffLayout,
-    setLineNumbers: () => setLineNumbers,
     setOnAvailabilityChange: () => setOnAvailabilityChange,
     setOnBarChange: () => setOnBarChange,
-    setViewMode: () => setViewMode,
     slugifyHeading: () => slugifyHeading,
     stepZoom: () => stepZoom,
     svgDataURI: () => svgDataURI,
@@ -14442,9 +14437,6 @@
     };
   }
   var _mmdScroll = _createScrollSync();
-  function _mmdSetRestoreScroll(position) {
-    _mmdScroll.setRestore(position);
-  }
   function _mmdRestoreScrollPosition(fallbackScrollTop) {
     var el = _mmdScrollTarget();
     if (!el) return;
@@ -15468,9 +15460,6 @@
     };
   }
   var _mmdDocPath = _createDocPathTracker();
-  function _mmdSetRenderDocPath(path2) {
-    _mmdDocPath.setPending(path2);
-  }
   function _mmdRenameDocPath(from, to) {
     _mmdDocPath.rename(from, to);
   }
@@ -15531,18 +15520,6 @@
     };
   }
   var _mmdViewOptions = _createViewOptions();
-  function setViewMode(mode) {
-    _mmdViewOptions.setMode(mode);
-  }
-  function setLineNumbers(show) {
-    _mmdViewOptions.setLineNumbers(show);
-  }
-  function setDiff(text3) {
-    _mmdViewOptions.setDiff(text3);
-  }
-  function setDiffLayout(layout) {
-    _mmdViewOptions.setDiffLayout(layout);
-  }
 
   // viewer-src/document-state.ts
   function _createDocumentState() {
@@ -24550,7 +24527,7 @@
   var changeBlockJumpProvider = {
     id: "changeBlock",
     collect: collectChangeBlocks,
-    // 差分表示中は appendChunk が追記をスキップし、差分の表は setDiff で渡った
+    // 差分表示中は appendChunk が追記をスキップし、差分の表は render の表示オプションで渡った
     // 全文から組まれる。本文が段階読み込み中でも変更ブロックは全数そろっている。
     ignoresTruncation: true
   };
@@ -25289,6 +25266,26 @@
     }
   }
 
+  // viewer-src/render-shape.ts
+  function renderShape(type, mode) {
+    if (type === "xslt") {
+      return "xslt";
+    }
+    if (mode === "source" && type !== "code" && type !== "image") {
+      return type === "csv" ? "csv-source" : "code";
+    }
+    if (type === "code") {
+      return "code";
+    }
+    if (type === "csv") {
+      return "csv-table";
+    }
+    if (type === "md") {
+      return "markdown";
+    }
+    return type;
+  }
+
   // viewer-src/csv-scrollbar.ts
   var cleanup;
   var activeTable;
@@ -25623,25 +25620,81 @@
     installCsvScrollbar(table2);
   }
 
-  // viewer-src/render.ts
-  function renderShape(type, mode) {
-    if (type === "xslt") {
-      return "xslt";
+  // viewer-src/truncation.ts
+  var appliedTruncation = null;
+  function _mmdApplyTruncation(truncation, onlyIfChanged) {
+    var key = JSON.stringify([truncation.isTruncated, truncation.lineCount, truncation.failed]);
+    if (onlyIfChanged && key === appliedTruncation) {
+      return;
     }
-    if (mode === "source" && type !== "code" && type !== "image") {
-      return type === "csv" ? "csv-source" : "code";
-    }
-    if (type === "code") {
-      return "code";
-    }
-    if (type === "csv") {
-      return "csv-table";
-    }
-    if (type === "md") {
-      return "markdown";
-    }
-    return type;
+    _mmdSetTruncated(truncation.isTruncated, truncation.lineCount, truncation.failed);
   }
+  function _mmdSetTruncated(isTruncated, lineCount, failed) {
+    appliedTruncation = JSON.stringify([isTruncated, lineCount, failed]);
+    _mmdFind.setTruncated(isTruncated);
+    _mmdJump.setTruncated(isTruncated);
+    _mmdLineReveal.truncationChanged(isTruncated, failed);
+    var banner = document.getElementById("mmd-truncated-banner");
+    if (!isTruncated) {
+      banner.style.display = "none";
+      return;
+    }
+    banner.style.display = "flex";
+    var strings = window._mmdBannerStrings || {};
+    var textEl = document.getElementById("mmd-truncated-text");
+    var btn = document.getElementById("mmd-load-more-btn");
+    if (failed) {
+      textEl.textContent = strings.loadError || "Failed to load the rest of the file";
+      btn.style.display = "none";
+    } else if (typeof lineCount === "number") {
+      textEl.textContent = (strings.showing || "Showing {count} lines").replace(
+        "{count}",
+        String(lineCount)
+      );
+      if (isHostFeatureEnabled(window._mmdHostFeatures, "loadMore")) {
+        btn.textContent = strings.loadMore || "Load More";
+        btn.style.display = "inline-block";
+      } else {
+        btn.style.display = "none";
+      }
+    } else {
+      textEl.textContent = strings.showing ? strings.showing.replace("{count}", "?") : "Showing partial content";
+      btn.style.display = "none";
+    }
+  }
+  function _mmdLoadMore() {
+    _mmdRequestMoreLines();
+  }
+  function _mmdInitLoadMore() {
+    document.getElementById("mmd-load-more-btn").addEventListener("click", function(e) {
+      if (!e.isTrusted) return;
+      _mmdLoadMore();
+    });
+  }
+
+  // viewer-src/render-options.ts
+  function adoptRenderOptions(options, lang) {
+    if (options) {
+      _mmdViewOptions.setLineNumbers(options.lineNumbers);
+      _mmdViewOptions.setMode(options.mode);
+      _mmdViewOptions.setDiff(options.diff ?? null);
+      _mmdViewOptions.setDiffLayout(options.diffLayout);
+      _mmdApplyTruncation(options.truncation, true);
+      _mmdDocPath.setPending(options.docPath ?? null);
+      if (typeof options.restoreScroll === "number") {
+        _mmdScroll.setRestore(options.restoreScroll);
+      }
+    }
+    return lang ?? void 0;
+  }
+  function adoptChunkTruncation(truncation, lang) {
+    if (truncation) {
+      _mmdApplyTruncation(truncation, false);
+    }
+    return lang ?? void 0;
+  }
+
+  // viewer-src/render.ts
   var CODE_CHUNK_CONTEXT_LINES = 200;
   function _mmdFindRefreshAfterRender() {
     var modeJustSwitched = _mmdModeSwitch.consume();
@@ -25651,7 +25704,8 @@
     return modeJustSwitched;
   }
   var _mmdLatestRender = 0;
-  async function render(content, type, lang) {
+  async function render(content, type, lang, options) {
+    lang = adoptRenderOptions(options, lang);
     _mmdLatestRender += 1;
     var generation = _mmdLatestRender;
     _mmdDocPath.adoptPending();
@@ -25812,7 +25866,8 @@
     }
     return true;
   }
-  function appendChunk(text3, type, lang) {
+  function appendChunk(text3, type, lang, truncation) {
+    lang = adoptChunkTruncation(truncation, lang);
     if (!text3) {
       return;
     }
@@ -25835,49 +25890,6 @@
     _mmdResolveReferences();
     _mmdJump.refresh(_mmdFindRefreshAfterRender());
     _mmdLineReveal.afterAppend();
-  }
-
-  // viewer-src/truncation.ts
-  function _mmdSetTruncated(isTruncated, lineCount, failed) {
-    _mmdFind.setTruncated(isTruncated);
-    _mmdJump.setTruncated(isTruncated);
-    _mmdLineReveal.truncationChanged(isTruncated, failed);
-    var banner = document.getElementById("mmd-truncated-banner");
-    if (!isTruncated) {
-      banner.style.display = "none";
-      return;
-    }
-    banner.style.display = "flex";
-    var strings = window._mmdBannerStrings || {};
-    var textEl = document.getElementById("mmd-truncated-text");
-    var btn = document.getElementById("mmd-load-more-btn");
-    if (failed) {
-      textEl.textContent = strings.loadError || "Failed to load the rest of the file";
-      btn.style.display = "none";
-    } else if (typeof lineCount === "number") {
-      textEl.textContent = (strings.showing || "Showing {count} lines").replace(
-        "{count}",
-        String(lineCount)
-      );
-      if (isHostFeatureEnabled(window._mmdHostFeatures, "loadMore")) {
-        btn.textContent = strings.loadMore || "Load More";
-        btn.style.display = "inline-block";
-      } else {
-        btn.style.display = "none";
-      }
-    } else {
-      textEl.textContent = strings.showing ? strings.showing.replace("{count}", "?") : "Showing partial content";
-      btn.style.display = "none";
-    }
-  }
-  function _mmdLoadMore() {
-    _mmdRequestMoreLines();
-  }
-  function _mmdInitLoadMore() {
-    document.getElementById("mmd-load-more-btn").addEventListener("click", function(e) {
-      if (!e.isTrusted) return;
-      _mmdLoadMore();
-    });
   }
 
   // viewer-src/init.ts

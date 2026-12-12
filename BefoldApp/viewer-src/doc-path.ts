@@ -55,12 +55,8 @@ function _createDocPathTracker() {
 
 var _mmdDocPath = _createDocPathTracker();
 
-function _mmdSetRenderDocPath(path: string | null): void {
-  _mmdDocPath.setPending(path);
-}
-
 function _mmdRenameDocPath(from: string, to: string): void {
   _mmdDocPath.rename(from, to);
 }
 
-export { _mmdDocPath, _mmdSetRenderDocPath, _mmdRenameDocPath };
+export { _mmdDocPath, _mmdRenameDocPath };

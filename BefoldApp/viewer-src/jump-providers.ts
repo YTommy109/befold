@@ -182,7 +182,7 @@ function leadingCell(row: HTMLElement): HTMLElement[] {
 var changeBlockJumpProvider: JumpProvider = {
   id: 'changeBlock',
   collect: collectChangeBlocks,
-  // 差分表示中は appendChunk が追記をスキップし、差分の表は setDiff で渡った
+  // 差分表示中は appendChunk が追記をスキップし、差分の表は render の表示オプションで渡った
   // 全文から組まれる。本文が段階読み込み中でも変更ブロックは全数そろっている。
   ignoresTruncation: true,
 };
