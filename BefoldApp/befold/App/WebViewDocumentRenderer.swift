@@ -35,7 +35,7 @@ final class WebViewDocumentRenderer: DocumentRendering {
     }
 
     func applyZoom(_ zoom: Double) {
-        evaluate(ViewerBridge.applyZoomScript(zoom))
+        send(ViewerBridge.applyZoomScript(zoom), label: "applyZoom")
     }
 
     /// 窓のライブ値を更新してから JS へ送る（読み直し時の注入値もこれで追従する = #813）。
@@ -53,7 +53,7 @@ final class WebViewDocumentRenderer: DocumentRendering {
     func changeZoom(_ change: ZoomChange) -> Double? {
         guard let webView = webViewProxy.webView else { return nil }
         guard isDirectHTMLMode else {
-            webView.evaluateJavaScript(script(for: change))
+            send(script(for: change), label: "changeZoom")
             return nil
         }
         let newZoom = directHTMLZoom(for: change, current: webView.pageZoom)
@@ -66,19 +66,19 @@ final class WebViewDocumentRenderer: DocumentRendering {
     }
 
     func toggleFind() {
-        evaluate(ViewerJumpBridge.toggleBarModeScript(mode: "search"))
+        send(ViewerJumpBridge.toggleBarModeScript(mode: "search"), label: "toggleFind")
     }
 
     func findNext() {
-        evaluate(ViewerFindBridge.findNextScript)
+        send(ViewerFindBridge.findNextScript, label: "findNext")
     }
 
     func findPrevious() {
-        evaluate(ViewerFindBridge.findPrevScript)
+        send(ViewerFindBridge.findPrevScript, label: "findPrevious")
     }
 
     func toggleJump(kind: DocumentJumpKind) {
-        evaluate(ViewerJumpBridge.toggleBarModeScript(mode: kind.rawValue))
+        send(ViewerJumpBridge.toggleBarModeScript(mode: kind.rawValue), label: "toggleJump")
     }
 
     /// 文字列へ落とすのは `toggleJump(kind:)` と同じくこの JS 境界だけ。順序を安定させるため
@@ -86,7 +86,7 @@ final class WebViewDocumentRenderer: DocumentRendering {
     /// 送信スクリプトの比較やログが読みにくくなる)。
     func applyJumpAvailability(_ kinds: Set<DocumentJumpKind>) {
         let ordered = DocumentJumpKind.allCases.filter { kinds.contains($0) }.map(\.rawValue)
-        evaluate(ViewerJumpBridge.jumpAvailabilityScript(kinds: ordered))
+        send(ViewerJumpBridge.jumpAvailabilityScript(kinds: ordered), label: "applyJumpAvailability")
     }
 
     func printDocument(over window: NSWindow?, jobTitle: String) {
@@ -105,8 +105,7 @@ final class WebViewDocumentRenderer: DocumentRendering {
     }
 
     func currentScrollPosition(_ completion: @escaping (Double) -> Void) {
-        guard let webView = webViewProxy.webView else { return }
-        webView.evaluateJavaScript(ViewerBridge.currentScrollPositionScript) { result, _ in
+        send(ViewerBridge.currentScrollPositionScript, label: "currentScrollPosition") { result in
             guard let position = (result as? NSNumber)?.doubleValue else { return }
             completion(position)
         }
@@ -130,10 +129,10 @@ final class WebViewDocumentRenderer: DocumentRendering {
 
     // MARK: - Private
 
-    /// WebView が生存していれば script を評価する。生存前・破棄後は無視する。
-    private func evaluate(_ script: String) {
-        guard let webView = webViewProxy.webView else { return }
-        webView.evaluateJavaScript(script)
+    /// 評価の唯一の口（`ViewerScriptPort`）へ渡す。viewer.html の準備前は準備完了まで保留し、
+    /// 失敗はログに残す。WebView の生成前・破棄後は renderer が無いので無視する。
+    private func send(_ script: String, label: String, onResult: ((Any?) -> Void)? = nil) {
+        webViewProxy.renderer?.scripts.send(script, label: label, onResult: onResult)
     }
 
     private func script(for change: ZoomChange) -> String {

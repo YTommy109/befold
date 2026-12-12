@@ -108,6 +108,8 @@ public final class ViewerRenderer {
     private(set) lazy var directHTML = DirectHTMLModeController(renderer: self)
     /// viewer.html のロード完了ゲート。
     let readiness = ViewerReadinessGate()
+    /// Swift → JS の評価の唯一の口（ゲートとログ）。
+    public private(set) lazy var scripts = ViewerScriptPort(renderer: self)
     /// 描画のための evaluateJavaScript 発行点。
     private(set) lazy var scriptDispatcher = ViewerScriptDispatcher(renderer: self)
     /// この文書が画面に出ているか。ホスト(ViewerWebView)が毎回の更新で流し込む。
@@ -203,9 +205,7 @@ public final class ViewerRenderer {
         guard let request, request.serial != deliveredRevealID else { return }
         deliveredRevealID = request.serial
         guard let script = ViewerBridge.revealLineScript(request) else { return }
-        runWhenReady { [weak self] in
-            self?.surface?.evaluateScript(script) { _ in }
-        }
+        scripts.send(script, label: "revealLine")
     }
 
     /// viewer.html の準備ができていれば即実行し、まだなら準備完了まで保留する。

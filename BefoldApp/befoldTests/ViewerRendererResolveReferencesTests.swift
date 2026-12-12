@@ -17,6 +17,8 @@ struct ViewerRendererResolveReferencesTests {
         let renderer = ViewerRenderer()
         let surface = Stubs.Surface()
         renderer.surface = surface
+        // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+        renderer.readiness.markReady()
         let delegate = Stubs.Delegate()
         renderer.delegate = delegate
         var receivedPaths: [String]?
@@ -46,6 +48,8 @@ struct ViewerRendererResolveReferencesTests {
         let renderer = ViewerRenderer()
         let surface = Stubs.Surface()
         renderer.surface = surface
+        // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+        renderer.readiness.markReady()
         let delegate = Stubs.Delegate()
         renderer.delegate = delegate
         let firstResult = ["./slow.md": "/repo/slow.md"]
@@ -96,6 +100,8 @@ struct ViewerRendererResolveReferencesTests {
             let renderer = ViewerRenderer()
             let surface = Stubs.Surface()
             renderer.surface = surface
+            // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+            renderer.readiness.markReady()
             let delegate = Stubs.Delegate()
             renderer.delegate = delegate
             var called = false
@@ -123,6 +129,8 @@ struct ViewerRendererResolveReferencesTests {
         let renderer = ViewerRenderer()
         let surface = Stubs.Surface()
         renderer.surface = surface
+        // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+        renderer.readiness.markReady()
         let delegate = Stubs.Delegate()
         renderer.delegate = delegate
         let slowResolution = AsyncGate()
@@ -170,6 +178,8 @@ struct ViewerRendererResolveReferencesTests {
         do {
             let renderer = ViewerRenderer()
             renderer.surface = surface
+            // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+            renderer.readiness.markReady()
             renderer.delegate = delegate
             queue = renderer.referenceQueue
             releasedRenderer = renderer
@@ -190,11 +200,15 @@ struct ViewerRendererResolveReferencesTests {
         let renderer = ViewerRenderer()
         let surface = Stubs.Surface()
         renderer.surface = surface
+        // JS が解決を要求するのは viewer.html の読み込み後なので、準備完了の状態から始める。
+        renderer.readiness.markReady()
         let delegate = Stubs.Delegate()
         renderer.delegate = delegate
         delegate.onResolveReferences = { _ in ["./new.md": "/repo/new.md"] }
 
         renderer.directHTML.exit(surface: surface) {}
+        // 新しいページの読み込み完了（didFinish）。JS はこの後に要求を出す。
+        renderer.readiness.markReady()
         Stubs.dispatch(
             renderer, name: ViewerBridgeMessage.resolveReferences.rawValue,
             body: ["paths": ["./new.md"]]

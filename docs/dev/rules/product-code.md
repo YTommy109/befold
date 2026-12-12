@@ -312,7 +312,9 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 ### WKWebView / JavaScript ブリッジ
 
 - HTML・CSS・JS は `Resources/` に同梱し、`Bundle.main.url(forResource:)` でロードする
-- `evaluateJavaScript()` で Swift → JS の呼び出しを行う。**呼び出しスクリプトの生成は
+- Swift → JS の評価は `ViewerScriptPort`（`ViewerRenderer.scripts`）だけを通す。この口が
+  viewer.html の準備完了まで保留し、失敗をログに残す。`evaluateJavaScript` などを直接呼ぶと
+  `ViewerScriptPortGuardTests` が落ちる。**呼び出しスクリプトの生成は
   `ViewerBridge` に集約する**（文字列リテラルの直書きは違反。JS 側の関数名・メッセージ名の
   変更検知は `ViewerBridgeTests` のソース突き合わせテストが担う）
   - **`ViewerBridge` に新しいスクリプト定数（`currentScrollPositionScript` 等）を追加したら、

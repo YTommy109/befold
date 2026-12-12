@@ -64,6 +64,13 @@ public final class OneShotRenderer {
         renderer.surface
     }
 
+    /// 直近の面で、いま走っている描画が終わるまで待つ。markdown-it / mermaid の描画は
+    /// JS のメインスレッドを占有するため、何もしない評価が返った時点で描画は終わっている。
+    public func waitUntilIdle() async {
+        guard let surface else { return }
+        await renderer.scripts.call("1", label: "idleProbe", on: surface)
+    }
+
     public init(features: RendererFeatures = .allEnabled) {
         renderer.rendererFeatures = features
     }
@@ -192,6 +199,7 @@ public final class OneShotRenderer {
             // 2 回目の面へ当たる（`load` は public で、PreviewViewController は
             // コントローラを再利用しうる）。weak なのは、面が捨てられた後まで
             // 生かさないため（旧実装の `[weak webView]` と同じ意図）。
+            let scripts = renderer.scripts
             let evaluate: @MainActor () -> Void = { [weak surface] in
                 _ = Task { @MainActor in
                     guard let surface else {
@@ -199,9 +207,9 @@ public final class OneShotRenderer {
                         return
                     }
                     if render.truncation.isTruncated {
-                        surface.evaluateScript(render.truncation.script, completion: nil)
+                        scripts.evaluate(render.truncation.script, label: "truncation", on: surface)
                     }
-                    _ = try? await surface.callScript(script)
+                    await scripts.call(script, label: "render", on: surface)
                     completion.finish()
                 }
             }

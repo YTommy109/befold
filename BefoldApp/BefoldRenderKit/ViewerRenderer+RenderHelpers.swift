@@ -42,9 +42,7 @@ extension ViewerRenderer {
         var state = rendered
         state.filePath = newURL
         recordRendered(state)
-        surface?.evaluateScript(
-            ViewerBridge.renameDocPathScript(from: oldURL, to: newURL), completion: nil
-        )
+        scripts.send(ViewerBridge.renameDocPathScript(from: oldURL, to: newURL), label: "renameDocPath")
     }
 
     /// 呼び出し前に `DirectHTMLModeController.exit` が空のミラーを確定させて一括破棄済みで

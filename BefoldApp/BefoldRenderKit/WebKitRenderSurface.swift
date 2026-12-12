@@ -107,14 +107,10 @@ public final class WebKitRenderSurface: RenderSurface {
         ViewerWebViewFactory.installUserScripts(sources, into: webView.configuration.userContentController)
     }
 
-    public func evaluateScript(_ script: String, completion: ((Error?) -> Void)?) {
-        guard let completion else {
-            // completionHandler を省略すると async のオーバーロードが選ばれる文脈が
-            // あるため、nil を明示して同期版へ固定する。
-            webView.evaluateJavaScript(script, completionHandler: nil)
-            return
+    public func evaluateScript(_ script: String, completion: @escaping (Result<Any?, Error>) -> Void) {
+        webView.evaluateJavaScript(script) { value, error in
+            completion(error.map { .failure($0) } ?? .success(value))
         }
-        webView.evaluateJavaScript(script) { _, error in completion(error) }
     }
 
     public func callScript(_ script: String) async throws -> Any? {

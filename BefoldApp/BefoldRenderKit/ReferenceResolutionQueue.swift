@@ -75,8 +75,8 @@ final class ReferenceResolutionQueue {
             // 判定はここ 1 箇所。解決(索引の構築やファイルの実在確認を伴いうる)を待つ間にもページは
             // 差し替わるため、要求受付時ではなく評価の直前に見る必要がある。
             guard generation == requestGeneration else { return }
-            renderer.surface?.evaluateScript(
-                ViewerBridge.applyResolvedReferencesScript(resolutions), completion: nil
+            renderer.scripts.send(
+                ViewerBridge.applyResolvedReferencesScript(resolutions), label: "applyResolvedReferences"
             )
         }
     }
