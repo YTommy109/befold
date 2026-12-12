@@ -178,6 +178,20 @@ sequenceDiagram
 `updateContent` → `applyAppend` → `evaluateJavaScript(appendChunkScript)`
 → JS: `appendChunk(chunk, type[, lang])`。
 
+## 設定値の注入
+
+コードフォント・CSV の数値表示・検索トグル・見出しジャンプのレベル・倍率・ズームの範囲と刻みは、
+viewer.html の読み込み前に user script（atDocumentStart）で `window._mmd*` へ注入する。
+組み立ては `ViewerWebViewFactory.userScriptSources` の 1 か所にある。
+
+- **読み込みのたびに、その時点の値で作り直す。** 窓のライブ値は `SurfaceSettingsProjector` が持つ。
+  直接 HTML モードから戻って viewer.html を読み直すとき（`ViewerRenderer.reloadViewerHTML`）、
+  この値から user script を差し替えてから読み込む。生成時の値を使い回すと、その後に変えた設定が戻る（#813）。
+- 更新元は 4 つある。コードフォントと CSV の数値表示はアプリ側（`WebViewDocumentRenderer`）から
+  projector を経由して送る。検索トグルと見出しレベルは JS が持ち主で、postMessage で届いた値を写す。
+- ズームの範囲と刻みの情報源は Swift の `ZoomLimits` だけにある。`zoom.ts` は注入された
+  `window._mmdZoomLimits` を読み、数値を持たない。
+
 ## JS 契約の単一情報源: ViewerBridge
 
 `BefoldApp/BefoldKit/ViewerBridge.swift` が Swift → JS の関数名・メッセージ名を

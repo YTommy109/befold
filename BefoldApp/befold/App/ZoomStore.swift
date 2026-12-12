@@ -1,3 +1,4 @@
+import BefoldKit
 import Foundation
 
 /// ファイル毎の表示倍率を UserDefaults に永続化し、再起動後の復元に使う。
@@ -6,12 +7,11 @@ import Foundation
 final class ZoomStore {
     /// 定数はすべて nonisolated。契約テスト(ViewerBridgeContractTests)が
     /// MainActor に並ばずに参照できるように(TASK-662.3)。
-    nonisolated static let defaultZoom = 1.0
-    /// viewer.js の ZOOM_MIN / ZOOM_MAX と同値。
-    nonisolated static let minZoom = 0.5
-    nonisolated static let maxZoom = 2.0
-    /// viewer.js の ZOOM_STEP と同値。
-    nonisolated static let zoomStep = 0.25
+    /// 値の情報源は `ZoomLimits.standard`（viewer.js へも同じ値を注入する）。
+    nonisolated static let defaultZoom = ZoomLimits.standard.default
+    nonisolated static let minZoom = ZoomLimits.standard.min
+    nonisolated static let maxZoom = ZoomLimits.standard.max
+    nonisolated static let zoomStep = ZoomLimits.standard.step
 
     private let zooms: PathKeyedDictionary<Double>
 

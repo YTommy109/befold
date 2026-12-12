@@ -22,3 +22,8 @@ if (globals.DOMParser === undefined) {
 if (globals.window === undefined) {
   globals.window = dom.window;
 }
+
+// 本番では Swift(ZoomLimits.standard)が読み込み前に注入する値。zoom.ts はモジュールの
+// 評価時に読むので、viewer-src を import する前に入れておく。
+export const ZOOM_LIMITS = { min: 0.5, max: 2.0, step: 0.25, default: 1 };
+(globals.window as { _mmdZoomLimits?: typeof ZOOM_LIMITS })._mmdZoomLimits ??= ZOOM_LIMITS;

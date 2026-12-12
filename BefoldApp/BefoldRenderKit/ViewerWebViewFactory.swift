@@ -7,24 +7,13 @@ import WebKit
 /// ViewerRenderer の stored property を一切参照しないため独立した型として切り出してある
 /// (必要な値はすべて `Options` で受け取る)。
 public enum ViewerWebViewFactory {
-    /// WKWebView 生成時に JS へ焼き込む値。
+    /// viewer.html の読み込み前に JS へ注入する値。**読み込みのたびにその時点の値で
+    /// 組み立て直す**（生成時の値を使い回すと、直接 HTML から戻ったときに設定が戻る = #813）。
     struct Options {
-        /// ロード前に JS へ注入する初期倍率。
+        /// ロード前に JS へ注入する初期倍率（持ち主は `PageZoomProjector`）。
         let initialZoom: Double
-        /// 検索バー 3 トグルの永続化ストア。QuickLook 等では nil。
-        let findOptions: FindOptionsPreference?
-        /// 見出しジャンプで目印にするレベルの初期値（次に開く窓の出発点）。
-        let headingJumpLevels: HeadingJumpLevels
-        /// ソースビュー等幅フォントファミリー名。nil はシステム既定。
-        let codeFontFamily: String?
-        /// ソースビューのコードフォントサイズ(pt)。nil は未カスタマイズで、
-        /// CSS 側の calc(本文*0.75) フォールバックへ委ねてアクセシビリティ文字サイズに追従する。
-        let codeFontSizePoints: Double?
-        /// CSV/TSV の数値列に桁区切りを入れるか。設定を持たないホスト(QuickLook 等)は
-        /// 既定の true でよい(JS 側の既定と同じ意味)。
-        let csvGrouping: Bool
-        /// CSV/TSV の負の数の表記。設定を持たないホストは既定の .plain でよい。
-        let csvNegativeStyle: CsvNegativeStyle
+        /// 窓のライブ値（持ち主は `SurfaceSettingsProjector`）。
+        let settings: SurfaceSettings
         /// 直接 HTML モード・相対画像埋め込み・対話的ブリッジの有効/無効。
         let features: RendererFeatures
     }
@@ -96,11 +85,7 @@ public enum ViewerWebViewFactory {
             // 開発ビルドのみで有効にし、リリースビルドには含めない
             config.preferences.setValue(true, forKey: "developerExtrasEnabled")
         #endif
-        for source in userScriptSources(options: options) {
-            config.userContentController.addUserScript(
-                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
-            )
-        }
+        installUserScripts(userScriptSources(options: options), into: config.userContentController)
         // JS → Swift の postMessage ハンドラをまとめて登録する(同一 delegate のため一括化)。
         for name in messageHandlerNames(for: options.features) {
             config.userContentController.add(
@@ -150,6 +135,18 @@ public enum ViewerWebViewFactory {
         webView.setValue(owned, forKey: "drawsBackground")
     }
 
+    /// 注入する user script をまるごと差し替える。生成時と読み直しの両方がここを通る。
+    /// postMessage ハンドラは user script と別に管理されるので、ここでは消えない。
+    @MainActor
+    static func installUserScripts(_ sources: [String], into controller: WKUserContentController) {
+        controller.removeAllUserScripts()
+        for source in sources {
+            controller.addUserScript(
+                WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            )
+        }
+    }
+
     /// makeWebView で登録した postMessage ハンドラを解除する。
     @MainActor
     static func dismantle(_ webView: WKWebView, features: RendererFeatures) {
@@ -159,26 +156,22 @@ public enum ViewerWebViewFactory {
     }
 
     /// ロード前に注入する JS を一括で組み立てる(全て atDocumentStart / メインフレーム限定)。
+    /// 読み直しのたびに呼ばれるので、システムの文字サイズもその時点の値になる。
     /// Markdown 本文をシステム設定のテキストサイズに合わせる際は preferredFont(.body) を使う
     /// (アクセシビリティのテキストサイズ変更に追従、既定 13pt)。
     /// 実 WebView を作らずに注入内容を測れるよう internal に置く(TASK-662.2)。
     @MainActor
     static func userScriptSources(options: Options) -> [String] {
         [
+            ZoomLimits.standard.script,
             ViewerBridge.initialZoomScript(options.initialZoom),
             ViewerBridge.systemFontSizeScript(NSFont.preferredFont(forTextStyle: .body).pointSize),
-            ViewerBridge.monoFontFamilyScript(options.codeFontFamily),
-            ViewerBridge.codeFontSizeScript(options.codeFontSizePoints),
-            ViewerCsvBridge.csvNumberGroupingScript(options.csvGrouping),
-            ViewerCsvBridge.csvNegativeStyleScript(options.csvNegativeStyle),
-            ViewerFindBridge.initialFindOptionsScript(
-                ViewerFindBridge.FindOptions(
-                    caseSensitive: options.findOptions?.caseSensitive ?? false,
-                    wholeWord: options.findOptions?.wholeWord ?? false,
-                    useRegex: options.findOptions?.useRegex ?? false
-                )
-            ),
-            ViewerJumpBridge.initialJumpLevelsScript(options.headingJumpLevels),
+            ViewerBridge.monoFontFamilyScript(options.settings.codeFontFamily),
+            ViewerBridge.codeFontSizeScript(options.settings.codeFontSizePoints),
+            ViewerCsvBridge.csvNumberGroupingScript(options.settings.csvGrouping),
+            ViewerCsvBridge.csvNegativeStyleScript(options.settings.csvNegativeStyle),
+            ViewerFindBridge.initialFindOptionsScript(options.settings.findOptions),
+            ViewerJumpBridge.initialJumpLevelsScript(options.settings.headingJumpLevels),
             ViewerFindBridge.findStringsScript(),
             ViewerJumpBridge.jumpStringsScript(),
             ViewerBridge.uiStringsScript(),

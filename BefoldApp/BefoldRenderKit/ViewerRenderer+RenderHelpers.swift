@@ -55,18 +55,19 @@ extension ViewerRenderer {
         // 読み直すと JS 側の状態(参照解決の FIFO キューを含む)が捨てられる。飛行中の
         // 応答を新しいページへ適用しないよう世代を進める(TASK-421)。
         referenceQueue.invalidate()
-        // atDocumentStart の initialZoomScript はウィンドウ生成時の倍率で焼き付いているが、
-        // 呼び出し元の exit が適用済みの記録を捨てているため、ロード完了時の
-        // pageZoom.applyIfReady が現在ファイルの保存倍率を当て直す。ここで重ねて
-        // 当てない(同じ倍率を 2 度流すだけで、適用済みの記録も経由しない)。
         readiness.run(completion)
+        // user script を窓のいまの設定値で作り直す。生成時のまま読み直すと、その後に変えた
+        // コードフォント・CSV の数値表示・検索トグル・見出しレベルが生成時の値へ戻る(#813)。
+        // 倍率も入るが、ロード完了時の pageZoom.applyIfReady が当て直す経路は従来どおり残る
+        // (呼び出し元の exit が適用済みの記録を捨てている)。
+        if let sources = surfaceSettings.userScriptSources() {
+            surface.replaceUserScripts(sources)
+        }
         // viewer.html（mermaid.js）は JS 必須のため、直接ロードで無効化した JS を再有効化する。
         surface.isContentJavaScriptEnabled = true
         // canvas の所有権も同時に戻す。viewer.html を描くのは befold なので透過が既定
         // （ここへ戻る経路に外部 HTML 文書はない。ソース表示の HTML は code として描く）。
         surface.setDocumentOwnsCanvas(false)
-        // canvas の所有権も同時に戻す。viewer.html を描くのは befold なので透過が既定
-        // （ここへ戻る経路に外部 HTML 文書はない。ソース表示の HTML は code として描く）。
         ViewerWebViewFactory.loadViewerHTML(into: surface)
     }
 }

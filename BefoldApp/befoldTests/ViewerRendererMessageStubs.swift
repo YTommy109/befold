@@ -30,6 +30,13 @@ enum ViewerRendererMessageStubs {
 
         /// `loadLocalFile` / `loadHTML` の呼び出しを順に記録する。
         private(set) var loads: [URL] = []
+        /// `replaceUserScripts` で差し替えられた user script（呼ばれた順）。
+        private(set) var userScriptReplacements: [[String]] = []
+
+        func replaceUserScripts(_ sources: [String]) {
+            userScriptReplacements.append(sources)
+        }
+
         private(set) var documentOwnsCanvasHistory: [Bool] = []
         var zoom: Double = 1.0
         var currentURL: URL?

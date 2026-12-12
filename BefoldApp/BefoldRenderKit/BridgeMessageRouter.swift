@@ -73,18 +73,23 @@ final class BridgeMessageRouter: SurfaceBridgeMessageObserver {
               let wholeWord = payload[FindKey.wholeWord.rawValue] as? Bool,
               let useRegex = payload[FindKey.useRegex.rawValue] as? Bool
         else { return }
+        renderer.surfaceSettings.record(
+            findOptions: .init(caseSensitive: caseSensitive, wholeWord: wholeWord, useRegex: useRegex)
+        )
         renderer.findOptionsPreference?.caseSensitive = caseSensitive
         renderer.findOptionsPreference?.wholeWord = wholeWord
         renderer.findOptionsPreference?.useRegex = useRegex
     }
 
-    /// 見出しレベルのトグル変更を「次に開く窓の出発点」として記録する。
+    /// 見出しレベルのトグル変更を、窓のライブ値と「次に開く窓の出発点」の両方へ記録する。
     /// レンダラが持つのは書き戻し専用のプロトコルだけで、保存値を読み直す経路は無い
     /// (ADR 0002「窓の状態」)。空配列も正当な値なので、空だからと弾かない。
     private func handleJumpLevelsChanged(body: Any) {
         guard let payload = body as? [String: Any],
               let tokens = payload[JumpLevelsKey.levels.rawValue] as? [String]
         else { return }
-        renderer.headingJumpLevelRecording?.record(HeadingJumpLevels.stored(tokens))
+        let levels = HeadingJumpLevels.stored(tokens)
+        renderer.surfaceSettings.record(headingJumpLevels: levels)
+        renderer.headingJumpLevelRecording?.record(levels)
     }
 }

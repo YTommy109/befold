@@ -73,15 +73,15 @@ public final class WebKitRenderSurface: RenderSurface {
         csvNegativeStyle: CsvNegativeStyle = .plain,
         headingJumpLevels: HeadingJumpLevels = .default
     ) -> WebKitRenderSurface {
-        let surface = make(
-            options: renderer.surfaceOptions(
-                initialZoom: initialZoom, findOptionsPreference: findOptionsPreference,
-                codeFontFamily: codeFontFamily, codeFontSizePoints: codeFontSizePoints,
-                csvGrouping: csvGrouping, csvNegativeStyle: csvNegativeStyle,
-                headingJumpLevels: headingJumpLevels
-            ),
-            eventHandler: renderer.surfaceEventBridge
+        let options = renderer.surfaceOptions(
+            initialZoom: initialZoom, findOptionsPreference: findOptionsPreference,
+            codeFontFamily: codeFontFamily, codeFontSizePoints: codeFontSizePoints,
+            csvGrouping: csvGrouping, csvNegativeStyle: csvNegativeStyle,
+            headingJumpLevels: headingJumpLevels
         )
+        let surface = make(options: options, eventHandler: renderer.surfaceEventBridge)
+        // 生成時の値を窓のライブ値の出発点にする（読み直しのたびにここから注入し直す = #813）。
+        renderer.surfaceSettings.settings = options.settings
         // **順序が要点（TASK-607）。** 結びつけ → デリゲート接続 → 読み込み開始。
         // 逆にすると、`renderer.surface` が nil の間に `decidePolicyFor` が届き、
         // 初回ロードが `.cancel` されて準備完了が永久に来ない。
@@ -101,6 +101,10 @@ public final class WebKitRenderSurface: RenderSurface {
         for name in names {
             webView.configuration.userContentController.removeScriptMessageHandler(forName: name)
         }
+    }
+
+    public func replaceUserScripts(_ sources: [String]) {
+        ViewerWebViewFactory.installUserScripts(sources, into: webView.configuration.userContentController)
     }
 
     public func evaluateScript(_ script: String, completion: ((Error?) -> Void)?) {
