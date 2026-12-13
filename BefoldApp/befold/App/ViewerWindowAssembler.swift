@@ -71,7 +71,7 @@ enum ViewerWindowAssembler {
         SidebarNavigator(
             currentDirectory: opening.sidebarDirectory(home: shared.home),
             entries: [], selection: opening.documentURL, home: shared.home,
-            displayDefaults: shared.displayDefaults, overrides: overrides, git: git
+            displayDefaults: shared.displayDefaults.binding(), overrides: overrides, git: git
         )
     }
 
@@ -118,7 +118,8 @@ enum ViewerWindowAssembler {
     /// 生成した split view controller は `controller.sidebarCollapsible` にも設定する
     /// （CLI の `--sidebar` / `--no-sidebar` 適用が後から参照するため）。
     static func makeSplitViewController(
-        for controller: ViewerWindowController, sidebarState: SidebarStateStore, contentOverride: (() -> AnyView)?
+        for controller: ViewerWindowController, sidebarCollapsed: any WindowDefaultRecording<Bool>,
+        contentOverride: (() -> AnyView)?
     ) -> NSViewController {
         let onSelectFile: (URL) -> Void = { [weak controller] url in controller?.switchFile(to: url) }
         let onNavigateToFolder: (URL) -> Void = { [weak controller] url in controller?.navigateToFolder(url) }
@@ -160,7 +161,7 @@ enum ViewerWindowAssembler {
         let splitViewController = makeSidebarSplit(
             sidebar: FileListView(model: controller.fileListModel, delegate: controller), content: content,
             initialCollapsed: controller.initialSidebarCollapsed, allowsSidebar: controller.kind.allowsSidebar,
-            sidebarState: sidebarState
+            sidebarCollapsed: sidebarCollapsed
         )
         controller.sidebarCollapsible = splitViewController
         return splitViewController
@@ -179,7 +180,7 @@ enum ViewerWindowAssembler {
     /// モデルと受け手を組み合わせられてしまう。
     static func makeSidebarSplit<Content: View>(
         sidebar: FileListView, content: Content,
-        initialCollapsed: Bool, allowsSidebar: Bool, sidebarState: SidebarStateStore
+        initialCollapsed: Bool, allowsSidebar: Bool, sidebarCollapsed: any WindowDefaultRecording<Bool>
     ) -> ViewerSplitViewController<FileListView, Content> {
         let model = sidebar.model
         return ViewerSplitViewController(
@@ -187,7 +188,7 @@ enum ViewerWindowAssembler {
             content: content,
             initialCollapsed: initialCollapsed,
             allowsSidebar: allowsSidebar,
-            onCollapsedChange: { collapsed in sidebarState.recordToggle(collapsed) },
+            onCollapsedChange: { collapsed in sidebarCollapsed.record(collapsed) },
             // モデルは組み立て時に捕まえる。文書タブ・空タブとも navigator とモデルが `let` で差し替わらない前提。
             onSidebarDidReveal: { [weak model] in model?.tableFocuser.focus() },
             onSidebarDidHide: { [weak model] in model?.tableFocuser.cancelPendingFocus() }

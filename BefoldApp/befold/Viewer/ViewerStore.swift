@@ -192,15 +192,16 @@ final class ViewerStore {
     /// - Parameter watcherDebounceDelay: makeWatcher(openFile 時)へ渡す debounce 間隔。
     ///   fileGoneGracePeriod(この値の 5 倍)の導出にも使うため、実際に watcher が使う
     ///   debounce と乖離しない(WatcherFactory の引数として型で渡すため、値の不一致は起きない)。
+    /// - Parameter lineNumbers: 行番号の出発点と記録口。窓を作るたびに `WindowDefault.binding()` で作る。
     init(
-        settingsStorage: any KeyValueStorage,
+        lineNumbers: WindowDefaultBinding<Bool>,
         watcherFactory: WatcherFactory? = nil,
         watcherDebounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay,
         fileReader: any FileReading = DefaultFileReader(),
         chunkedReaderFactory: ChunkedReaderFactory? = nil,
         clock: any Clock<Duration> = ContinuousClock()
     ) {
-        lineNumbersSetting = ShowLineNumbersSetting(storage: settingsStorage)
+        lineNumbersSetting = ShowLineNumbersSetting(binding: lineNumbers)
         makeWatcher = watcherFactory ?? { url, debounceDelay, onChange, onRename in
             FileWatcher(path: url, debounceDelay: debounceDelay, onChange: onChange, onRename: onRename)
         }

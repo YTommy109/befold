@@ -27,7 +27,7 @@ struct SlideWindowIntegrationTests {
     func slideWindowProperties() throws {
         let fixture = makeFixture()
         defer { fixture.closeAll() }
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let controller = try #require(
             fixture.manager.openViewer(for: first, disposition: .slide)
@@ -41,7 +41,7 @@ struct SlideWindowIntegrationTests {
         #expect(controller.initialSidebarCollapsed)
         // 折りたたみは種別の帰結であって利用者の選択ではないので、保存値を読まず書き換えもしない
         // （ADR 0002）。上で「開く」を記録してあるので、読めば initial が false になる。
-        #expect(!fixture.sidebarState.lastToggledCollapsed)
+        #expect(!fixture.sidebarCollapseDefaults.savedValue)
         #expect(ViewerTabGrouping.viewerPath(of: window) == nil)
         #expect(ViewerTabGrouping.tabGroup(of: window) == nil)
     }
@@ -52,7 +52,7 @@ struct SlideWindowIntegrationTests {
     func viewerWindowCounterparts() throws {
         let fixture = makeFixture()
         defer { fixture.closeAll() }
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let controller = try #require(fixture.manager.openViewer(for: first))
         let window = try #require(controller.window)

@@ -7,12 +7,15 @@ set -euo pipefail
 # ストアが `defaults.bool(forKey: "X")` のように直に読むと、「未設定」と「false」の区別・
 # 既定値・知らない値の扱いが呼び手ごとにばらける(実測で 6 通り以上あった)。キー名も
 # 文字列リテラルとして散り、重複や廃止キーの再利用が grep でしか見つからない。
-# 次の 3 点を固定する。
+# 次の 5 点を固定する。
 #   (a) 本番コードで UserDefaults 流の読み書き(`bool(forKey:` / `object(forKey:` /
 #       `.set(…, forKey:` など)を使うのは、許可したファイルだけ
 #   (b) `UserDefaults.standard` / `UserDefaults(suiteName:)` を名指しするのは許可したファイルだけ
 #   (c) 宣言ファイル 2 つのキー名に重複が無く、`AppStores.retiredDisplayStateKeys` とも衝突しない
 #   (d) テスト用の `InMemoryKeyValueStorage` を本番コードが使わない(使うと設定が保存されない)
+#   (e) 窓の設定の保存値(`WindowDefault` と、それを組み合わせる `SidebarDisplayDefaults` /
+#       `WindowFrameStore`)を作るのは許可したファイルだけ(TASK-945.2)。保存値は生成時に 1 回
+#       読んで覚えるので、同じキーで 2 つ目を作ると窓に届く値が黙ってずれる
 #
 # `forKey:` 全般は禁じない。Codable の `decode(_:forKey:)`、辞書の `removeValue(forKey:)`、
 # KVC は本番で正当に使われている。
@@ -32,6 +35,9 @@ INSTANCE_ALLOWED='/(AppDelegate|AppUpdaterController|BefoldCLICommand|ViewerSpli
 
 ACCESS_PATTERN='(\.|^|[^A-Za-z_])((bool|string|stringArray|double|float|integer|dictionary|data|array|url|object|removeObject)\(forKey:|set\([^)]*,[[:space:]]*forKey:)'
 INSTANCE_PATTERN='UserDefaults(\.standard|\(suiteName:)'
+# (e) の許可。AppStores が 1 つずつ作り、組み合わせる 2 型は自分の中でだけ WindowDefault を作る。
+WINDOW_DEFAULT_ALLOWED='/(AppStores|SidebarDisplayDefaults|WindowFrameStore)\.swift:'
+WINDOW_DEFAULT_PATTERN='(WindowDefault|SidebarDisplayDefaults|WindowFrameStore)\(storage:'
 
 grep_sources() {
   local pattern="$1" base="$2"
@@ -53,6 +59,10 @@ find_instance_violations() {
 
 find_test_storage_violations() {
   grep_sources 'InMemoryKeyValueStorage' "$1" "${SOURCES[@]}" | grep -vE '/InMemoryKeyValueStorage\.swift:' || true
+}
+
+find_window_default_violations() {
+  grep_sources "$WINDOW_DEFAULT_PATTERN" "$1" "${SOURCES[@]}" | grep -vE "$WINDOW_DEFAULT_ALLOWED" || true
 }
 
 # 宣言の第 1 引数(キー名)を拾う。宣言が改行をまたぐ形(`.rawRepresentable(\n "X", …`)も拾う。
@@ -108,6 +118,15 @@ EOS
   printf 'public final class InMemoryKeyValueStorage {}\n' > "$tmp/BefoldKit/InMemoryKeyValueStorage.swift"
   [[ -z "$(find_test_storage_violations "$tmp")" ]] || fail "定義ファイルで (d) が鳴っている"
 
+  # (e) 許可ファイルの外で保存値を作る。AppStores は許可。
+  printf 'let d = WindowDefault(storage: storage, key: SettingKeys.flag)\n' > "$tmp/befold/App/Store.swift"
+  [[ -n "$(find_window_default_violations "$tmp")" ]] || fail "許可ファイルの外の WindowDefault を検知できていない"
+  printf 'let d = WindowFrameStore(storage: storage)\n' > "$tmp/befold/App/Store.swift"
+  [[ -n "$(find_window_default_violations "$tmp")" ]] || fail "許可ファイルの外の WindowFrameStore を検知できていない"
+  printf 'struct A {}\n' > "$tmp/befold/App/Store.swift"
+  printf 'let d = WindowDefault(storage: storage, key: SettingKeys.flag)\n' > "$tmp/befold/App/AppStores.swift"
+  [[ -z "$(find_window_default_violations "$tmp")" ]] || fail "AppStores で (e) が鳴っている"
+
   # (c) 重複(改行をまたぐ宣言を含む)と廃止キーとの衝突。
   cat > "$tmp/kit.swift" <<'EOS'
     public static let a = AppSetting<Bool>.bool("Alpha", default: false)
@@ -154,6 +173,12 @@ test_storage="$(find_test_storage_violations "$ROOT/$APP")"
 if [[ -n "$test_storage" ]]; then
   echo "InMemoryKeyValueStorage はテスト用(書いた設定が保存されない)。本番コードは AppStores.storage を受け取る:" >&2
   printf '%s\n' "$test_storage" >&2
+  status=1
+fi
+window_defaults="$(find_window_default_violations "$ROOT/$APP")"
+if [[ -n "$window_defaults" ]]; then
+  echo "窓の設定の保存値は AppStores で 1 つだけ作り、束から受け取る(同じキーで 2 つ作ると覚えた値がずれる):" >&2
+  printf '%s\n' "$window_defaults" >&2
   status=1
 fi
 keys="$(find_key_violations "$ROOT/$APP/BefoldKit/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" "$ROOT/$APP/befold/App/AppStores.swift")"

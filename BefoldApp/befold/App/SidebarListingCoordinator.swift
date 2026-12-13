@@ -1,3 +1,4 @@
+import BefoldKit
 import Foundation
 
 /// サイドバーのファイル一覧の**取得の発行と着地**(TASK-442.5)。
@@ -23,7 +24,7 @@ final class SidebarListingCoordinator {
     private let directoryLister: (URL, SortOrder, Bool) async -> DirectoryListing
     /// アプリ全体の既定値への書き戻し口。**読み取りを持たない**プロトコルなので、
     /// この窓が保存値を読み直す経路はコンパイル時に作れない(ADR 0002「窓の状態の規則」2)。
-    private let displayDefaults: any SidebarDisplayDefaultsRecording
+    private let displayDefaults: any WindowDefaultRecording<SidebarDisplaySettings>
     private let tree: SidebarTreePresenter
     private let gitStatus: SidebarGitStatusCoordinator
     private let baseDirectory: SidebarBaseDirectoryResolver
@@ -42,7 +43,7 @@ final class SidebarListingCoordinator {
     init(
         fileListModel: FileListModel,
         directoryLister: @escaping (URL, SortOrder, Bool) async -> DirectoryListing,
-        displayDefaults: any SidebarDisplayDefaultsRecording,
+        displayDefaults: any WindowDefaultRecording<SidebarDisplaySettings>,
         tree: SidebarTreePresenter,
         gitStatus: SidebarGitStatusCoordinator,
         baseDirectory: SidebarBaseDirectoryResolver

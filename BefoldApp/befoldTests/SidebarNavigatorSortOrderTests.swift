@@ -30,7 +30,7 @@ struct SidebarNavigatorSortOrderTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             overrides: SidebarDisplayOverrides(sortOrder: sortOrder),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: []) },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })

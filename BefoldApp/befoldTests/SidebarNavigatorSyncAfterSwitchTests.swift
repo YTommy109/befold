@@ -39,7 +39,7 @@ struct SidebarNavigatorSyncAfterSwitchTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: rootEntries) },
             childrenLister: childrenLister,
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })

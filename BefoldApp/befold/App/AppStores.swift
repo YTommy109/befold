@@ -21,11 +21,16 @@ struct AppStores {
     let displayDefaults: SidebarDisplayDefaults
     let diffDisplayPreference: DiffDisplayPreference
     let findOptionsPreference: FindOptionsPreference
-    let headingJumpLevelDefaults: HeadingJumpLevelDefaults
+    let headingJumpLevelDefaults: WindowDefault<HeadingJumpLevels>
     let codeFontPreference: CodeFontPreference
     let csvNumberFormatPreference: CsvNumberFormatPreference
     let zoomStore: ZoomStore
-    let sidebarState: SidebarStateStore
+    /// サイドバー開閉の保存値(ADR 0002「窓の状態」)。ライブ値は窓ごと(`ViewerSplitViewController`)にあり、
+    /// これは起点の窓が無い新規ウィンドウと再起動後の初期値にだけ使う。書くのは利用者の開閉操作だけで、
+    /// 窓を開いただけでは書かない(解決結果を書くと、利用者の選択ではない値が保存値を上書きする)。
+    let sidebarCollapseDefaults: WindowDefault<Bool>
+    /// 行番号表示の保存値。ライブ値は窓ごとの `ShowLineNumbersSetting`。
+    let lineNumberDefaults: WindowDefault<Bool>
     /// 新しいウィンドウの出発点になる寸法。アプリ全体で 1 個(TASK-583)。
     let windowFrame: WindowFrameStore
     /// 「最近使ったリポジトリ」メニューの階層化に使う worktree 一覧キャッシュ。
@@ -42,11 +47,12 @@ struct AppStores {
         displayDefaults = SidebarDisplayDefaults(storage: storage)
         diffDisplayPreference = DiffDisplayPreference(storage: storage)
         findOptionsPreference = FindOptionsPreference(storage: storage)
-        headingJumpLevelDefaults = HeadingJumpLevelDefaults(storage: storage)
+        headingJumpLevelDefaults = WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels)
         codeFontPreference = CodeFontPreference(storage: storage)
         csvNumberFormatPreference = CsvNumberFormatPreference(storage: storage)
         zoomStore = ZoomStore(storage: storage)
-        sidebarState = SidebarStateStore(storage: storage)
+        sidebarCollapseDefaults = WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed)
+        lineNumberDefaults = WindowDefault(storage: storage, key: SettingKeys.showLineNumbers)
         windowFrame = WindowFrameStore(storage: storage)
     }
 

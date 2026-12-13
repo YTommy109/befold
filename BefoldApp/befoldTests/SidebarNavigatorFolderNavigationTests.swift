@@ -37,7 +37,7 @@ struct SidebarNavigatorFolderNavigationTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
                 storage: InMemoryKeyValueStorage()
-            ),
+            ).binding(),
             directoryLister: { url, _, _ in listing(url) },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
         )

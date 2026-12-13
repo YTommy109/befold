@@ -10,49 +10,53 @@ import Testing
 /// ユーザーが 3 つとも OFF にした状態が次の窓で既定へ戻る。
 @Suite
 @MainActor
-struct HeadingJumpLevelDefaultsTests {
+struct HeadingJumpLevelsPersistenceTests {
+    private static func saved(_ storage: InMemoryKeyValueStorage) -> WindowDefault<HeadingJumpLevels> {
+        WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels)
+    }
+
     @Test("保存値が無ければ h1 / h2 / h3 すべてが目印になる")
     func defaultsToAllLevelsWhenUnset() {
         let storage = InMemoryKeyValueStorage()
 
-        let store = HeadingJumpLevelDefaults(storage: storage)
+        let store = Self.saved(storage)
 
-        #expect(store.levels == .default)
-        #expect(store.levels.levels == [1, 2, 3])
+        #expect(store.savedValue == .default)
+        #expect(store.savedValue.levels == [1, 2, 3])
     }
 
     @Test("3 つとも OFF にした状態は、次に読み直しても既定へ戻らない")
     func keepsEmptySelectionAcrossInstances() {
         let storage = InMemoryKeyValueStorage()
-        HeadingJumpLevelDefaults(storage: storage).record(HeadingJumpLevels(levels: []))
+        Self.saved(storage).record(HeadingJumpLevels(levels: []))
 
-        let reopened = HeadingJumpLevelDefaults(storage: storage)
+        let reopened = Self.saved(storage)
 
-        #expect(reopened.levels == HeadingJumpLevels(levels: []))
-        #expect(reopened.levels.levels.isEmpty)
+        #expect(reopened.savedValue == HeadingJumpLevels(levels: []))
+        #expect(reopened.savedValue.levels.isEmpty)
     }
 
     @Test("一部だけ ON にした状態がそのまま復元される")
     func restoresPartialSelection() {
         let storage = InMemoryKeyValueStorage()
-        HeadingJumpLevelDefaults(storage: storage).record(HeadingJumpLevels(levels: [2]))
+        Self.saved(storage).record(HeadingJumpLevels(levels: [2]))
 
-        let reopened = HeadingJumpLevelDefaults(storage: storage)
+        let reopened = Self.saved(storage)
 
-        #expect(reopened.levels.levels == [2])
-        #expect(reopened.levels.levels.contains(2))
-        #expect(!reopened.levels.levels.contains(1))
+        #expect(reopened.savedValue.levels == [2])
+        #expect(reopened.savedValue.levels.contains(2))
+        #expect(!reopened.savedValue.levels.contains(1))
     }
 
     @Test("記録は後勝ちで、最後に操作した状態が残る")
     func recordsLastWriteWins() {
         let storage = InMemoryKeyValueStorage()
-        let store = HeadingJumpLevelDefaults(storage: storage)
+        let store = Self.saved(storage)
 
         store.record(HeadingJumpLevels(levels: [1]))
         store.record(HeadingJumpLevels(levels: [1, 3]))
 
-        #expect(HeadingJumpLevelDefaults(storage: storage).levels.levels == [1, 3])
+        #expect(Self.saved(storage).savedValue.levels == [1, 3])
     }
 }
 

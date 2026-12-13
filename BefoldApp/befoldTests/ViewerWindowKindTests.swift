@@ -68,7 +68,7 @@ struct ViewerWindowKindTests {
 @MainActor
 struct SlideWindowSidebarGuardTests {
     /// `onCollapsedChange` の発火を数える入れ物。本番ではこのクロージャが
-    /// `SidebarStateStore.recordToggle` を呼ぶ唯一の経路なので、発火しないことが
+    /// サイドバー開閉の保存値(`AppStores.sidebarCollapseDefaults`)へ書く唯一の経路なので、発火しないことが
     /// 「保存値を汚さない」ことの担保になる。
     @MainActor
     final class RecordedToggles {

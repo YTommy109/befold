@@ -44,7 +44,7 @@ struct ViewerStoreIntegrationTests {
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
         let store = ViewerStore(
-            settingsStorage: InMemoryKeyValueStorage(),
+            lineNumbers: lineNumbersBinding(),
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )
@@ -83,7 +83,7 @@ struct ViewerStoreIntegrationTests {
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
         let store = ViewerStore(
-            settingsStorage: InMemoryKeyValueStorage(),
+            lineNumbers: lineNumbersBinding(),
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )

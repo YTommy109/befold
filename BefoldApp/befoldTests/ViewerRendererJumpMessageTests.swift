@@ -90,7 +90,7 @@ struct ViewerRendererJumpMessageTests {
 
 /// 見出しレベルの記録口のスパイ。記録専用（読み取り API を持たない）契約をそのまま持つ。
 @MainActor
-private final class HeadingJumpLevelRecorderSpy: HeadingJumpLevelRecording {
+private final class HeadingJumpLevelRecorderSpy: WindowDefaultRecording {
     private(set) var recorded: [HeadingJumpLevels] = []
 
     func record(_ levels: HeadingJumpLevels) {

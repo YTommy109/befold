@@ -249,7 +249,7 @@ struct GitStatusReaderIntegrationTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
                 storage: InMemoryKeyValueStorage()
-            ),
+            ).binding(),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in
                 await store.statuses(forDirectoryAt: directory, target: .defaultBranch, policy: policy)
@@ -291,7 +291,7 @@ struct GitStatusReaderIntegrationTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
                 storage: InMemoryKeyValueStorage()
-            ),
+            ).binding(),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in
                 await store.statuses(forDirectoryAt: directory, target: .defaultBranch, policy: policy)

@@ -36,7 +36,7 @@ struct SidebarNavigatorListingCoherenceTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in
                 fileListing(changed, clean)
             },
@@ -87,7 +87,7 @@ struct SidebarNavigatorListingCoherenceTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in
                 fileListing(changed, clean)
             },
@@ -146,7 +146,7 @@ struct SidebarNavigatorListingCoherenceTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in
                 fileListing(changed, clean)
             },
@@ -265,7 +265,7 @@ struct SidebarNavigatorListingCoherenceTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in
                 fileListing(changed, clean)
             },

@@ -62,7 +62,7 @@ struct ViewerWebView: NSViewRepresentable {
     let findOptionsPreference: FindOptionsPreference
     /// 見出しジャンプの設定(この窓の出発点と書き戻し口)。読み取り API を持たない
     /// 記録口なので、窓が保存値を読み直す経路は構造的に作れない(ADR 0002「窓の状態」)。
-    let headingJump: HeadingJumpLevelBinding
+    let headingJump: WindowDefaultBinding<HeadingJumpLevels>
     /// AppKit 側（メニューアクション）へ WKWebView を公開するプロキシ。
     let webViewProxy: WebViewProxy
     /// 直接 HTML モード・相対画像埋め込みの有効/無効を切り替えるフラグ。
@@ -91,7 +91,7 @@ struct ViewerWebView: NSViewRepresentable {
             initialZoom: initialZoom, findOptionsPreference: findOptionsPreference,
             codeFontFamily: codeFontFamily, codeFontSizePoints: codeFontSizePoints,
             csvGrouping: csvGrouping, csvNegativeStyle: csvNegativeStyle,
-            headingJumpLevels: headingJump.initialLevels
+            headingJumpLevels: headingJump.initialValue
         ).webView
         renderer.webViewProxy = webViewProxy
         webViewProxy.webView = webView

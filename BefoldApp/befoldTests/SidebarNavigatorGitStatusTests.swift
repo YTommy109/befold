@@ -49,7 +49,7 @@ struct SidebarNavigatorGitStatusTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
                 storage: InMemoryKeyValueStorage()
-            ),
+            ).binding(),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: loadGitStatuses),
             makeGitIndexWatcher: { url, onChange in

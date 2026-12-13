@@ -26,7 +26,7 @@ struct BlankTabSidebarTests {
         let fixture = MockedViewerWindowManager(files: [first, second])
         defer { fixture.closeAll() }
         let source = try makeSource(in: fixture, collapsed: collapsed)
-        fixture.sidebarState.recordToggle(!collapsed)
+        fixture.sidebarCollapseDefaults.record(!collapsed)
 
         let blank = fixture.manager.documentless.open(relativeTo: source.window)
         defer { blank.close() }
@@ -60,7 +60,7 @@ struct BlankTabSidebarTests {
     func noSourceStartsCollapsedAtHome() {
         let fixture = MockedViewerWindowManager(files: [])
         defer { fixture.closeAll() }
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let blank = fixture.manager.documentless.open(relativeTo: nil)
         defer { blank.close() }
@@ -115,7 +115,7 @@ struct BlankTabSidebarTests {
 
         #expect(handled)
         #expect(blank.sidebarCollapsible?.isSidebarCollapsed == false)
-        #expect(!fixture.sidebarState.lastToggledCollapsed)
+        #expect(!fixture.sidebarCollapseDefaults.savedValue)
         withExtendedLifetime(source.sidebar) {}
     }
 }

@@ -93,11 +93,12 @@ struct SharedDependencyDefaultsTests {
             "displayDefaults: SidebarDisplayDefaults",
             "diffDisplayPreference: DiffDisplayPreference",
             "findOptionsPreference: FindOptionsPreference",
-            "headingJumpLevelDefaults: HeadingJumpLevelDefaults",
+            "headingJumpLevelDefaults: WindowDefault<HeadingJumpLevels>",
             "codeFontPreference: CodeFontPreference",
             "csvNumberFormatPreference: CsvNumberFormatPreference",
             "zoomStore: ZoomStore",
-            "sidebarState: SidebarStateStore",
+            "sidebarCollapseDefaults: WindowDefault<Bool>",
+            "lineNumberDefaults: WindowDefault<Bool>",
             "bookmarkStore: BookmarkStore",
         ]
         for member in expected {

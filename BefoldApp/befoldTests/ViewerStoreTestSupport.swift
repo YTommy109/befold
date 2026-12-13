@@ -57,7 +57,7 @@ func makeStore(
     watcherDebounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay
 ) -> ViewerStore {
     ViewerStore(
-        settingsStorage: InMemoryKeyValueStorage(),
+        lineNumbers: lineNumbersBinding(),
         watcherFactory: { _, _, onChange, onRename in
             onChangeBox?.set(onChange)
             onRenameBox?.set(onRename)
@@ -81,4 +81,10 @@ func awaitLoad(_ store: ViewerStore) async {
 func openAndLoad(_ store: ViewerStore, _ url: URL) async {
     store.openFile(url)
     await awaitLoad(store)
+}
+
+/// テスト用の行番号の出発点と記録口。本番は `AppStores.lineNumberDefaults.binding()` で窓ごとに作る。
+@MainActor
+func lineNumbersBinding(_ storage: any KeyValueStorage = InMemoryKeyValueStorage()) -> WindowDefaultBinding<Bool> {
+    WindowDefault(storage: storage, key: SettingKeys.showLineNumbers).binding()
 }

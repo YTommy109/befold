@@ -105,7 +105,7 @@ struct DocumentOpenerFolderTests {
         let fixture = MockedViewerWindowManager(files: [], directories: [dir])
         defer { fixture.closeAll() }
         let expectedCollapsed = showSidebar == false
-        fixture.sidebarState.recordToggle(!expectedCollapsed)
+        fixture.sidebarCollapseDefaults.record(!expectedCollapsed)
         var options = CLIOpenOptions()
         options.showSidebar = showSidebar
 

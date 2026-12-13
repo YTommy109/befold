@@ -98,7 +98,7 @@ struct ViewerWindowControllerFixture {
             dict[url.path] = contents
         }
         return ViewerStore(
-            settingsStorage: storage,
+            lineNumbers: lineNumbersBinding(storage),
             watcherFactory: { _, _, _, _ in MockFileWatcher() },
             fileReader: InMemoryFileReader(files: dict)
         )

@@ -94,11 +94,12 @@ struct MockedViewerWindowManager {
     /// テスト用の `ViewerStore` を作る口。init の行数を上限内に収めるため外へ出してある
     /// （`function_body_length`）。
     private static func makeStoreFactory(
-        fileReader: InMemoryFileReader, storage: any KeyValueStorage
+        fileReader: InMemoryFileReader, lineNumbers: WindowDefault<Bool>
     ) -> () -> ViewerStore {
         {
+            // 本番と同じく、束の保存値から窓ごとに出発点を作る(TASK-945.2)。
             ViewerStore(
-                settingsStorage: storage,
+                lineNumbers: lineNumbers.binding(),
                 watcherFactory: { _, _, _, _ in MockFileWatcher() },
                 fileReader: fileReader
             )
@@ -134,21 +135,22 @@ struct MockedViewerWindowManager {
         self.recentRepositoriesStore = recentRepositoriesStore
         let fileNotFoundPresentations = FileNotFoundPresentationRecorder()
         self.fileNotFoundPresentations = fileNotFoundPresentations
+        let shared = makeViewerWindowDependencies(
+            storage: storage, displayDefaults: displayDefaults,
+            diffDisplayPreference: diffDisplayPreference,
+            zoomStore: zoomStore, bookmarkStore: bookmarkStore
+        )
         manager = ViewerWindowManager(
             sessionStore: sessionStore,
             recentDocumentsStore: recentDocumentsStore,
-            shared: makeViewerWindowDependencies(
-                storage: storage, displayDefaults: displayDefaults,
-                diffDisplayPreference: diffDisplayPreference,
-                zoomStore: zoomStore, bookmarkStore: bookmarkStore
-            ),
+            shared: shared,
             diffLoader: diffLoader,
             windowFrame: windowFrame,
             fileReader: fileReader,
             presentFileNotFound: { url, onRemoveBookmark in
                 fileNotFoundPresentations.record(url: url, onRemoveBookmark: onRemoveBookmark)
             },
-            makeStore: Self.makeStoreFactory(fileReader: fileReader, storage: storage),
+            makeStore: Self.makeStoreFactory(fileReader: fileReader, lineNumbers: shared.lineNumberDefaults),
             makeContentView: placeholderViewerContent,
             gitFileIndex: gitFileIndex,
             recentRepositoriesStore: recentRepositoriesStore
@@ -162,8 +164,9 @@ struct MockedViewerWindowManager {
 }
 
 extension MockedViewerWindowManager {
-    /// 窓が書き込むものと同じ storage を見る。保存値の実体は storage だけなので別インスタンスでよい。
-    var sidebarState: SidebarStateStore {
-        SidebarStateStore(storage: storage)
+    /// 窓が読み書きするものと同じ保存値。保存値は起動時に 1 回読んで覚えるので、同じ storage を
+    /// 見る別インスタンスでは窓に届かない(TASK-945.2)。
+    var sidebarCollapseDefaults: WindowDefault<Bool> {
+        manager.shared.sidebarCollapseDefaults
     }
 }

@@ -74,7 +74,7 @@ struct SidebarLayoutTransitionTests {
             entries: listing(currentDirectory).rows(),
             selection: selection,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { url, _, _ in listing(url) },
             childrenLister: { url, _, _ in listings[url.normalizedPathKey] },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })

@@ -93,7 +93,7 @@ struct ViewerStoreTests {
         reader.setFile("B", at: URL(fileURLWithPath: "/files/b.mmd"))
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(settingsStorage: InMemoryKeyValueStorage(), watcherFactory: { _, _, _, _ in
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(), watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -114,7 +114,7 @@ struct ViewerStoreTests {
         reader.setFile("A", at: file)
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(settingsStorage: InMemoryKeyValueStorage(), watcherFactory: { _, _, _, _ in
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(), watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -136,7 +136,7 @@ struct ViewerStoreTests {
     func showLineNumbersPersisted() {
         let storage = InMemoryKeyValueStorage()
         let store = ViewerStore(
-            settingsStorage: storage,
+            lineNumbers: lineNumbersBinding(storage),
             watcherFactory: { _, _, _, _ in MockFileWatcher() },
             fileReader: InMemoryFileReader()
         )
