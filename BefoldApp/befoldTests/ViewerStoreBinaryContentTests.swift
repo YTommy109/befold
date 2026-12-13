@@ -22,7 +22,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setDataFile(data, at: file)
         reader.setBinary(true, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(!store.contentState.isRejected)
@@ -41,7 +41,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setDataFile(data, at: file)
         reader.setBinary(true, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(!store.contentState.isRejected)
@@ -61,7 +61,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setDataFile(Data("%PDF-1.4".utf8), at: file)
         reader.setBinary(true, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.rejectReason == .damagedDocument)
@@ -80,7 +80,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setBinary(true, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         await openAndLoad(store, file)
         #expect(store.contentState.content == data1.base64EncodedString())
 
@@ -101,7 +101,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setBinary(true, at: file)
         reader.setSize(ContentLoader.maxFileSizeBytes + 1, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.isRejected)
@@ -119,7 +119,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setBinary(true, at: file)
         reader.setReadError(true, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.isRejected)
@@ -146,7 +146,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setBinary(true, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         await openAndLoad(store, file)
         let revisionAfterOpen = store.contentState.contentRevision
 
@@ -171,7 +171,7 @@ struct ViewerStoreBinaryContentTests {
         reader.setSize(ContentLoader.maxFileSizeBytes + 1, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         await openAndLoad(store, file)
         #expect(store.contentState.rejectReason == .fileTooLarge)
 

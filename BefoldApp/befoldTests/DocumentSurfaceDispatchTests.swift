@@ -231,10 +231,9 @@ struct DocumentSurfaceDispatchTests {
     func operationsReachThePDFSurfaceWhileShowingPDF() {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
-        let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
-        _ = store.contentState.applyDisplayState(Self.pdfDisplayState())
-        let controller = Self.makeController(web: web, pdf: pdf, store: store, storage: storage)
+        let source = makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.md"))
+        _ = source.contentState.applyDisplayState(Self.pdfDisplayState())
+        let controller = Self.makeController(web: web, pdf: pdf, source: source)
 
         controller.zoomIn()
         controller.printDocument(over: nil)
@@ -254,28 +253,25 @@ struct DocumentSurfaceDispatchTests {
     }
 
     /// 宛先の決定が**描画の確定した種別**を見ていること。
-    /// 提示予定の URL（`CurrentDocumentRef.url`）から導くと、切替直後に
+    /// 要求中の URL（`DocumentSource.requestedURL`）から導くと、切替直後に
     /// 画面と宛先がずれる（`DocumentSurfaces.operating(on:)` の doc）。
     @Test("宛先は提示予定の URL ではなく描画が確定した種別から決まる")
     func dispatchUsesRenderedFileTypeNotPendingURL() {
-        let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
-        let ref = CurrentDocumentRef(store: store, initialURL: URL(fileURLWithPath: "/mock/a.pdf"))
+        let source = makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.pdf"))
 
-        // まだ何も読み込んでいないので、確定した種別は既定のまま。
+        // 読み込みはまだ着地していないので、確定した種別は既定のまま。
         // URL は .pdf を指しているが、そちらへは追随しない。
-        #expect(ref.url.map(FileType.init(url:)) == .pdf)
-        #expect(ref.renderedFileType != FileType.pdf)
+        #expect(source.requestedURL.map(FileType.init(url:)) == .pdf)
+        #expect(source.contentState.fileType != FileType.pdf)
+        source.close()
     }
 
     private static func makeController(
         web: RecordingSurface,
         pdf: RecordingSurface,
-        store: ViewerStore? = nil,
-        storage: (any KeyValueStorage)? = nil
+        source: DocumentSource? = nil
     ) -> DocumentCommandController {
-        let storage = storage ?? InMemoryKeyValueStorage()
-        let store = store ?? ViewerStore(lineNumbers: lineNumbersBinding(storage))
+        let storage = InMemoryKeyValueStorage()
         return DocumentCommandController(
             surfaces: DocumentSurfaces(
                 webRenderer: web, pdfRenderer: pdf,
@@ -284,9 +280,7 @@ struct DocumentSurfaceDispatchTests {
                 )
             ),
             zoomStore: ZoomStore(storage: storage),
-            currentDocument: CurrentDocumentRef(
-                store: store, initialURL: URL(fileURLWithPath: "/mock/a.md")
-            ),
+            source: source ?? makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.md")),
             onZoomChanged: { _ in },
             onScrollPositionSaved: { _, _, _ in },
             capabilities: { .allEnabledForTesting }

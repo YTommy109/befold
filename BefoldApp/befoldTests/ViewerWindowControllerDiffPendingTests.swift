@@ -170,7 +170,7 @@ struct ViewerWindowControllerDiffPendingTests {
         let prepared = Task { await preparePresentedMarkdown(controller) }
         // 準備が解決以外に待つもの(ロードと差分取得)が済んでから解決を着地させる。
         // 修正が無ければ準備はこの時点で抜けており、解決は準備の後に着地する。
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         await controller.diffRefreshTask?.value
         gate.open()
         await prepared.value
@@ -192,7 +192,7 @@ struct ViewerWindowControllerDiffPendingTests {
 
     /// 取得へ到達できる差分表示用のコントローラ。
     /// TASK-941: 差分オンの窓でファイルを切り替えると、切替先の差分本文が取り直される。
-    /// 切替は `openFile` が差分本文を捨てるため、取り直しが届かなければ差分モードのまま
+    /// 切替は `ViewerDocumentPresenter.openDocument` が差分本文を捨てるため、取り直しが届かなければ差分モードのまま
     /// 本文が空になる(取り直しは提示開始が始め / TASK-942、git 状態の反映 = gitContextDidChange も運ぶ)。
     /// 切替先を別の種別にしているのは、フィクスチャが全ファイルに同じ内容を入れるため。
     /// 種別も内容も同じだと読み込みが「変化なし」で終わり、完了通知が出ない。
@@ -239,15 +239,15 @@ struct ViewerWindowControllerDiffPendingTests {
         }
         #expect(rendererState(controller).text == "DIFF-main.swift")
         var stateAtLanding: ViewerRenderer.DiffState?
-        let reloaded = controller.store.onContentReloaded
-        controller.store.onContentReloaded = {
+        let reloaded = controller.source.onContentReloaded
+        controller.source.onContentReloaded = {
             stateAtLanding = rendererState(controller)
             reloaded?()
         }
 
         controller.switchFile(to: Self.switchTarget)
         #expect(rendererState(controller) == .pending)
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         #expect(stateAtLanding == .pending)
 
         gate.open()
@@ -259,7 +259,7 @@ struct ViewerWindowControllerDiffPendingTests {
     /// TASK-942: 切替先の差分が本文より先に着地しても、旧ファイルの本文に重ねない。
     /// 取得は提示開始で始まるので、ファイルの読み込みより速く終わればこの順序になる。
     /// ここでは着地を store へ直接書いて順序を固定し、レンダラへ渡る状態を
-    /// ビューと同じ導出(`DocumentSurfaceStack.rendererDiffState(store:layout:)`)で測る。
+    /// ビューと同じ導出(`DocumentSurfaceStack.rendererDiffState(store:isContentLanded:layout:)`)で測る。
     @Test("切替先の差分が本文より先に着地しても、本文の着地までは未確定として渡す")
     func holdsEarlyDiffUntilContentLands() async {
         let gate = BlockingGate()
@@ -269,8 +269,8 @@ struct ViewerWindowControllerDiffPendingTests {
             controller.close()
         }
         var stateAtLanding: ViewerRenderer.DiffState?
-        let reloaded = controller.store.onContentReloaded
-        controller.store.onContentReloaded = {
+        let reloaded = controller.source.onContentReloaded
+        controller.source.onContentReloaded = {
             stateAtLanding = rendererState(controller)
             reloaded?()
         }
@@ -278,14 +278,16 @@ struct ViewerWindowControllerDiffPendingTests {
         controller.switchFile(to: Self.switchTarget)
         controller.store.diffContent = .diff("EARLY")
         #expect(rendererState(controller) == .pending)
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         #expect(stateAtLanding?.text == "EARLY")
     }
 
     private static let switchTarget = URL(fileURLWithPath: "/mock/other.swift")
 
     private func rendererState(_ controller: ViewerWindowController) -> ViewerRenderer.DiffState {
-        DocumentSurfaceStack.rendererDiffState(store: controller.store, layout: .sideBySide)
+        DocumentSurfaceStack.rendererDiffState(
+            store: controller.store, isContentLanded: controller.source.isRequestLanded, layout: .sideBySide
+        )
     }
 
     /// 変更のある main.swift を左右分割の差分で表示したコントローラ。切替先(`switchTarget`)の

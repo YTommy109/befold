@@ -53,7 +53,8 @@ struct ComparisonTargetTests {
 
     @Test("新しい窓の基準は常に「このブランチの変更」")
     func newWindowStartsFromParentBranch() {
-        #expect(ViewerStore(lineNumbers: lineNumbersBinding()).comparisonTarget == .parentBranch)
+        #expect(ViewerStore(lineNumbers: lineNumbersBinding(), contentState: ViewerContentState())
+            .comparisonTarget == .parentBranch)
     }
 
     @Test("スタック全体の変更は親ブランチがデフォルトと異なるときだけ選べる")

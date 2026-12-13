@@ -14,7 +14,7 @@ struct ViewerStoreLoadingTests {
         let file = URL(fileURLWithPath: "/files/reload.\(fileExtension)")
         let reader = InMemoryFileReader()
         reader.setFile("reload fixture", at: file)
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         defer { store.close() }
         store.openFile(file, documentID: 1)
         await awaitLoad(store)
@@ -42,7 +42,7 @@ struct ViewerStoreLoadingTests {
         let reader = InMemoryFileReader()
         reader.setFile("# Hello", at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         store.openFile(file, documentID: 1)
         #expect(store.contentState.isLoading)
 
@@ -58,7 +58,7 @@ struct ViewerStoreLoadingTests {
         let reader = InMemoryFileReader()
         reader.setFile("# Hello", at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         store.openFile(file, documentID: 1)
         #expect(store.contentState.isLoading)
 

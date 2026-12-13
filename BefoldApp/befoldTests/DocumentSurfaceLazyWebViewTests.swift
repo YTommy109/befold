@@ -20,6 +20,7 @@ struct DocumentSurfaceLazyWebViewTests {
         let storage = InMemoryKeyValueStorage()
         return DocumentSurfaceStack(
             store: store,
+            isRequestLanded: { true },
             openingFileType: opening,
             isVisible: true,
             findOptionsPreference: FindOptionsPreference(storage: storage),
@@ -51,7 +52,7 @@ struct DocumentSurfaceLazyWebViewTests {
     }
 
     private func makeStore() -> ViewerStore {
-        ViewerStore(lineNumbers: lineNumbersBinding())
+        ViewerStore(lineNumbers: lineNumbersBinding(), contentState: ViewerContentState())
     }
 
     /// 配線の確認は 1 件だけ実階層で見る。判定そのものは下の純関数テストが持つ

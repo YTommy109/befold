@@ -4,7 +4,7 @@ import BefoldTestSupport
 import Foundation
 import Testing
 
-/// 開いている文書の URL(store.currentURL)は、出所を問わず native 裏打ちで保持する。
+/// 開いている文書の URL(store.requestedURL)は、出所を問わず native 裏打ちで保持する。
 /// CLI 引数・セッション復元・Quick Open・フォルダー解決(resolveFileToOpen)と入口は多いが、
 /// URL の保持先は pendingURL 一箇所なので、そこで揃っていることを見る(TASK-279)。
 @Suite
@@ -20,9 +20,8 @@ struct ViewerStoreURLBackingTests {
         return try #require(listed.first { $0.lastPathComponent == name })
     }
 
-    private func makeStore(onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>) -> ViewerStore {
-        ViewerStore(
-            lineNumbers: lineNumbersBinding(),
+    private func makeStore(onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>) -> DocumentSource {
+        DocumentSource(
             watcherFactory: { _, _, _, onRename in
                 onRenameBox.set(onRename)
                 return MockFileWatcher()
@@ -40,7 +39,7 @@ struct ViewerStoreURLBackingTests {
         store.openFile(source, documentID: 1)
 
         let backing = try URLBackingSupport.observed()
-        let current = try #require(store.currentURL)
+        let current = try #require(store.requestedURL)
         #expect(current.path.isContiguousUTF8 == backing.rebuiltPathIsContiguousUTF8)
         // 裏打ちだけを差し替え、指すファイルは変えない。
         #expect(current == source)
@@ -62,7 +61,7 @@ struct ViewerStoreURLBackingTests {
         onRename(renamed)
 
         let backing = try URLBackingSupport.observed()
-        let current = try #require(store.currentURL)
+        let current = try #require(store.requestedURL)
         #expect(current.path.isContiguousUTF8 == backing.rebuiltPathIsContiguousUTF8)
         #expect(current == renamed)
         store.close()

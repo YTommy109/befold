@@ -66,8 +66,8 @@ final class DocumentSurfaces {
     /// スクロール位置取得)の宛先。
     ///
     /// - Parameter fileType: **描画が確定した**種別(`ViewerContentState.fileType`)を渡すこと。
-    ///   提示予定の URL から導いた種別(`CurrentDocumentRef` 経由)を渡してはならない。
-    ///   あちらは `ViewerStore.pendingURL` そのもので、`openFile` の入口で同期的に進む一方、
+    ///   要求中の URL から導いた種別を渡してはならない。
+    ///   あちらは `DocumentSource.requestedURL` そのもので、`openFile` の入口で同期的に進む一方、
     ///   内容の着地は後になる。渡すと、切替直後の「画面には旧ファイルが出ているのに
     ///   命令は新しい面へ飛ぶ」区間ができ、命令が無言で捨てられる。
     ///

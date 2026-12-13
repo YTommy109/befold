@@ -126,7 +126,7 @@ func preparePresentedDocument(in controller: ViewerWindowController, file: URL) 
 /// 測ってしまい、TSan ジョブでは操作の成否と無関係に切れる(TASK-437)。
 @MainActor
 func settleDiffTestController(_ controller: ViewerWindowController) async {
-    await controller.store.loadTask?.value
+    await controller.source.loadTask?.value
     await controller.sidebar.awaitSettled()
     await controller.diffRefreshTask?.value
 }

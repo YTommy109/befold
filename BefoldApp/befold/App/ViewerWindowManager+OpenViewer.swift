@@ -154,7 +154,7 @@ extension ViewerWindowManager {
             initialFrameDescriptor: initialFrameDescriptor,
             inheriting: seed,
             cliOverrides: CLIDisplayOverrides(options),
-            store: makeStore?(),
+            source: makeSource?(),
             makeContentView: makeContentView,
             openFileElsewhere: { [weak self] in
                 self?.openElsewhere($0, disposition: $1, placement: $2, relativeTo: $3)

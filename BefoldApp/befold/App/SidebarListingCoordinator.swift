@@ -31,7 +31,7 @@ final class SidebarListingCoordinator {
     private weak var host: SidebarNavigatorHost?
 
     /// 発行した一覧取得タスクの世代番号。新しい要求が来たら古い結果の反映を捨てる
-    /// (ViewerStore.loadGeneration と同型)。
+    /// (DocumentSource.loadGeneration と同型)。
     private var generation = 0
     /// 発行した一覧取得の回数。テストが「一覧を何回取り直したか」を数えるためだけに公開する
     /// (表示オプションの二重適用は一覧の取り直しとして現れる / TASK-945.3)。本番コードは読まない。

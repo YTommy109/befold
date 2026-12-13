@@ -4,7 +4,7 @@
 <!-- constrained-by ./text-loading-dataflow.md -->
 
 本文書は「読み込んだコンテンツを WKWebView 上でどう描画し分けるか」を、ファイル
-種別ごとに解説する。ファイル監視 → `ViewerStore` → WKWebView → `viewer.html` の
+種別ごとに解説する。ファイル監視 → `DocumentSource` → WKWebView → `viewer.html` の
 JS までを一気通貫で示すことを目的とする。
 
 Swift 側の**読み込み**（チャンク分割・エンコーディング・サイズ制限）の詳細は
@@ -133,7 +133,7 @@ DOMPurify は npm 依存としてこのバンドルに含まれる（取り込�
 ```text
 FileWatcher(onChange:)                         [befold/FileWatching/FileWatcher.swift]
   ▼
-ViewerStore.loadContent()  → loadGeneration++  [befold/Viewer/ViewerStore.swift]
+DocumentSource.loadContent()  → loadGeneration++  [befold/Viewer/DocumentSource+Loading.swift]
   └ Task → performLoad(...)
         └ await ViewerLoadPipeline.load(...) → Outcome
         └ guard generation == loadGeneration        （stale 破棄）
@@ -159,7 +159,7 @@ ViewerScriptDispatcher.applyRender(...)        [BefoldRenderKit/ViewerScriptDisp
 ```mermaid
 sequenceDiagram
   participant FW as FileWatcher
-  participant VS as ViewerStore
+  participant VS as DocumentSource
   participant VW as ViewerWebView
   participant R as ViewerRenderer
   participant JS as viewer.html (render)
@@ -176,7 +176,7 @@ sequenceDiagram
 
 段階読込（「続きを読み込む」）: JS のボタン → postMessage `loadMoreLines` →
 `ViewerRenderer.handleLoadMoreLines()` → `delegate.rendererDidRequestMoreLines`
-→ `ViewerStore.loadMoreLines()`（content 追記・contentRevision++）→ 再び
+→ `DocumentSource.loadMoreLines()`（content 追記・contentRevision++）→ 再び
 `updateContent` → `applyAppend` → `appendChunkScript`
 → JS: `appendChunk(chunk, type, lang, truncation)`。
 

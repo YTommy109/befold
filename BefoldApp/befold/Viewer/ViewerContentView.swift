@@ -14,6 +14,8 @@ struct ViewerContentView: View {
     /// 生きている窓が拾ってしまう(ADR 0002「文書の状態の規則」1)。
     /// 読む契機は ViewerWindowController 側の提示開始 3 箇所に限る。
     let store: ViewerStore
+    /// 本文が要求中の文書に着地したか。`DocumentSurfaceStack.isRequestLanded` へそのまま渡す。
+    let isRequestLanded: () -> Bool
     /// この窓が開く対象の種別。描画面を先に用意するかどうかの判断にだけ使う
     /// (`DocumentSurfaceStack.openingFileType`)。文書を持たずに開いた窓では nil。
     let openingFileType: FileType?
@@ -59,6 +61,7 @@ struct ViewerContentView: View {
         ZStack {
             DocumentSurfaceStack(
                 store: store,
+                isRequestLanded: isRequestLanded,
                 openingFileType: openingFileType,
                 isVisible: showsDocument,
                 findOptionsPreference: findOptionsPreference,

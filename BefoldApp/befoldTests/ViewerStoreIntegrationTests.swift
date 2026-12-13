@@ -25,7 +25,7 @@ struct ViewerStoreIntegrationTests {
     /// 実 FileWatcher を短い debounce で生成する watcherFactory。
     /// debounceDelay は ViewerStore から渡された値(watcherDebounceDelay と同一)を
     /// そのまま使う。
-    private static func fastWatcherFactory() -> ViewerStore.WatcherFactory {
+    private static func fastWatcherFactory() -> DocumentSource.WatcherFactory {
         { url, debounceDelay, onChange, onRename in
             FileWatcher(
                 path: url,
@@ -43,8 +43,7 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(
-            lineNumbers: lineNumbersBinding(),
+        let store = DocumentSource(
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )
@@ -82,8 +81,7 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(
-            lineNumbers: lineNumbersBinding(),
+        let store = DocumentSource(
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )

@@ -3,7 +3,7 @@ import Foundation
 /// 窓を生成するとき、最初に何を出すか(TASK-944.1)。
 ///
 /// 文書の有無を窓の生成時に入口が決める。文書が無い窓は、文書を一度も開いていない
-/// (`ViewerStore.currentURL` が nil の)まま、ファイル切替で初めて文書を持つ。
+/// (`DocumentSource.requestedURL` が nil の)まま、ファイル切替で初めて文書を持つ。
 /// 文書 → 文書無しの遷移は無い。
 enum ViewerWindowOpening: Equatable {
     /// 文書を開いて始める。

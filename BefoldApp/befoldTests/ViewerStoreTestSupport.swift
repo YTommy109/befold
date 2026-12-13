@@ -48,16 +48,15 @@ final class MockChunkedReader: ChunkedTextReading, @unchecked Sendable {
 ///   ViewerStoreFileGoneTests の 999ms/1ms グレース期間境界テストは
 ///   グレース期間が 1.0s になることに明示的に依存している(暗黙の既定一致に頼らない)。
 @MainActor
-func makeStore(
+func makeSource(
     reader: InMemoryFileReader,
     onChangeBox: LockedBox<(@MainActor @Sendable () -> Void)?>? = nil,
     onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>? = nil,
-    chunkedReaderFactory: ViewerStore.ChunkedReaderFactory? = nil,
+    chunkedReaderFactory: DocumentSource.ChunkedReaderFactory? = nil,
     clock: any Clock<Duration> = ContinuousClock(),
     watcherDebounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay
-) -> ViewerStore {
-    ViewerStore(
-        lineNumbers: lineNumbersBinding(),
+) -> DocumentSource {
+    DocumentSource(
         watcherFactory: { _, _, onChange, onRename in
             onChangeBox?.set(onChange)
             onRenameBox?.set(onRename)
@@ -70,15 +69,27 @@ func makeStore(
     )
 }
 
+/// url を開いた(要求中の URL を持つ)読み込み。監視は張らず、中身は空のファイルとして読む。
+/// 要求中の URL だけを要るテスト(文書への操作の宛先など)が使う。
+@MainActor
+func makeOpenedSource(at url: URL) -> DocumentSource {
+    let source = DocumentSource(
+        watcherFactory: { _, _, _, _ in MockFileWatcher() },
+        fileReader: InMemoryFileReader(files: [url.path: ""])
+    )
+    source.openFile(url, documentID: 1)
+    return source
+}
+
 /// openFile / 監視コールバックが予約した非同期読み込みの完了を待つ。
 @MainActor
-func awaitLoad(_ store: ViewerStore) async {
+func awaitLoad(_ store: DocumentSource) async {
     await store.loadTask?.value
 }
 
 /// openFile して非同期読み込みの完了まで待つ(同期読み込み時代の openFile 相当)。
 @MainActor
-func openAndLoad(_ store: ViewerStore, _ url: URL) async {
+func openAndLoad(_ store: DocumentSource, _ url: URL) async {
     store.openFile(url, documentID: 1)
     await awaitLoad(store)
 }

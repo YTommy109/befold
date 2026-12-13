@@ -112,7 +112,7 @@ final class ViewerWindowController: NSWindowController {
     /// documentCommands の生成後にしか作れないため lazy(参照はどれも init の後段以降)。
     lazy var documentPresenter = ViewerDocumentPresenter(
         store: store, zoomStore: zoomStore, documentCommands: documentCommands,
-        currentDocument: currentDocument,
+        source: source,
         canSelect: { [weak self] mode in self?.canSelect(mode) ?? false },
         refreshToolbar: { [weak self] in self?.refreshUIState() },
         refreshDiff: { [weak self] in self?.refreshDiff() },
@@ -175,12 +175,12 @@ final class ViewerWindowController: NSWindowController {
         store.isSourceMode
     }
 
-    /// 提示中の文書 URL への共有参照。窓の子(`ViewerDocumentPresenter` /
+    /// 文書の読み込みと監視(要求中の URL の唯一の保持先)。窓の子(`ViewerDocumentPresenter` /
     /// `DocumentCommandController`)へ同じ 1 個を渡し、旧 URL の捕捉を構造で防ぐ。
-    let currentDocument: CurrentDocumentRef
-    /// 現在表示中ファイルの URL(保持先は store.currentURL)。文書を持たずに開いた窓では最初の切替まで nil。
+    let source: DocumentSource
+    /// 現在表示中ファイルの URL(保持先は `source.requestedURL`)。文書を持たずに開いた窓では最初の切替まで nil。
     var fileURL: URL? {
-        currentDocument.url
+        source.requestedURL
     }
 
     /// 本文に何を出すか(ADR 0013)。書くのは利用者の操作を受けた入口だけで、
@@ -210,11 +210,11 @@ final class ViewerWindowController: NSWindowController {
     /// 注入され、全ウィンドウで共有する。
     let gitFileIndex: any GitFileIndexing
     /// パス参照の解決(索引の先読み・クリック時のオープン・表示時の一括解決)を担う。
-    /// fileReader は store と共有する(既存の fileExists/isExistingFile 共有と同じ理由で
+    /// fileReader は source と共有する(既存の fileExists 共有と同じ理由で
     /// InMemoryFileReader 注入テストと整合させる)。
     lazy var referenceCoordinator = ReferenceResolutionCoordinator(
         baseURL: { [weak self] in self?.fileURL }, actions: referenceActions,
-        fileReader: store.fileReader, gitIndex: gitFileIndex
+        fileReader: source.fileReader, gitIndex: gitFileIndex
     )
     /// 参照の右クリックメニュー(項目定義・表示・実行)。`@objc` アクションを含めて向こう側に閉じる。
     lazy var referenceMenu = ReferenceMenuPresenter(
@@ -249,7 +249,7 @@ final class ViewerWindowController: NSWindowController {
     ///   git 状態)を差し替える。既定の nil は `gitFileIndex` と `gitStatusStore` から作る本番経路。
     ///   解決を async の境界で足止めしたいテストが使う(同期の索引を塞ぐと、待ちに壁時計の
     ///   上限が要り、その上限が MainActor の混雑を測ってしまう / TASK-665)。
-    /// - Parameter store: 同上。表示状態に無関心なテストが省略できるようにする。
+    /// - Parameter source: 同上。読み込み・監視を差し替える(監視の生成・fileReader の注入)。
     /// - Parameter makeContentView: テスト専用シーム。コンテンツペイン(ViewerContentView / 実 WKWebView)を
     ///   差し替える。既定の nil は本番経路(実 WKWebView を生成する)。サイドバー(FileListView)と
     ///   分割ビュー配線は差し替え対象外。
@@ -279,7 +279,7 @@ final class ViewerWindowController: NSWindowController {
         inheriting seed: SidebarInheritance.Seed = .none,
         // CLI のこの起動限りの上書き。生成時に 1 回だけ当て、保存値は書き換えない(TASK-945.3)。
         cliOverrides: CLIDisplayOverrides = .none,
-        store: ViewerStore? = nil,
+        source: DocumentSource? = nil,
         makeContentView: (() -> AnyView)? = nil,
         documentRenderer: (any DocumentRendering)? = nil,
         openFileElsewhere: @escaping (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void = {
@@ -303,14 +303,11 @@ final class ViewerWindowController: NSWindowController {
         self.externalOpener = externalOpener
         // 後段の makeWebViewCommands と makeSplitViewController が両方これを読む。
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
-        let store = store ?? ViewerStore(lineNumbers: shared.lineNumberDefaults.binding())
-        // store が呼び出し元から明示注入された場合でも上書きが反映されるよう、
-        // store の生成元にかかわらずここで一律に適用する。
+        self.source = source ?? DocumentSource()
+        store = ViewerStore(lineNumbers: shared.lineNumberDefaults.binding(), contentState: self.source.contentState)
         if let showLineNumbers = cliOverrides
             .showLineNumbers { store.lineNumbersSetting.applyOverride(showLineNumbers) }
-        self.store = store
-        currentDocument = CurrentDocumentRef(store: store, initialURL: opening.documentURL)
-        presentationIntent = PresentationIntent(opening.initialTarget, hasDocument: currentDocument.hasDocument)
+        presentationIntent = PresentationIntent(opening.initialTarget, hasDocument: self.source.hasRequest)
         let git = sidebarGit ?? SidebarGitReader(fileIndex: gitFileIndex, statusStore: gitStatusStore)
         sidebar = ViewerWindowAssembler.makeSidebarNavigator(
             opening: opening, shared: shared, git: git,
@@ -327,7 +324,8 @@ final class ViewerWindowController: NSWindowController {
         // contentViewController の設定でウィンドウがビューのフィッティングサイズに
         // リサイズされるため、フレームの確定はその後に行う。
         window.contentViewController = ViewerWindowAssembler.makeSplitViewController(
-            for: self, sidebarCollapsed: shared.sidebarCollapseDefaults, contentOverride: makeContentView
+            for: self, openingFileType: opening.documentURL.map(FileType.init(url:)),
+            sidebarCollapsed: shared.sidebarCollapseDefaults, contentOverride: makeContentView
         )
         DocumentFileDropView.install(on: window)
         ViewerWindowChrome.applyInitialFrame(

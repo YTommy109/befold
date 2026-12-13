@@ -12,8 +12,8 @@ final class DocumentCommandController {
     /// (ADR 0002 段 2 の「条件は 1 箇所」を宛先にも適用する / TASK-564.6)。
     private let surfaces: DocumentSurfaces
     private let zoomStore: ZoomStore
-    /// 提示中の文書 URL への共有参照。rename/switch で書き換わるため値を捕捉せず都度参照する。
-    private let currentDocument: CurrentDocumentRef
+    /// 文書の読み込み。提示中の URL は rename/switch で書き換わるため値を捕捉せず都度参照する。
+    private let source: DocumentSource
     /// いま何ができるか。判断は ViewerWindowController.capabilities が唯一の導出元で、
     /// ここでは受け取った値を使うだけ(ADR 0002)。
     private let capabilities: () -> ViewerCapabilities
@@ -33,14 +33,14 @@ final class DocumentCommandController {
     init(
         surfaces: DocumentSurfaces,
         zoomStore: ZoomStore,
-        currentDocument: CurrentDocumentRef,
+        source: DocumentSource,
         onZoomChanged: @escaping (Double) -> Void,
         onScrollPositionSaved: @escaping (Double, URL, ViewerBridge.ViewMode) -> Void,
         capabilities: @escaping () -> ViewerCapabilities = { .none }
     ) {
         self.surfaces = surfaces
         self.zoomStore = zoomStore
-        self.currentDocument = currentDocument
+        self.source = source
         self.onZoomChanged = onZoomChanged
         self.onScrollPositionSaved = onScrollPositionSaved
         self.capabilities = capabilities
@@ -53,7 +53,7 @@ final class DocumentCommandController {
     /// ユーザー操作の宛先。**いま描いている面 1 枚**を、描画が確定した種別から引く。
     /// 提示予定の URL からではないこと(理由は `DocumentSurfaces.operating(on:)` の doc)。
     private var renderer: any DocumentSurfaceOperating {
-        surfaces.operating(on: currentDocument.renderedFileType)
+        surfaces.operating(on: source.contentState.fileType)
     }
 
     /// find/findNext/findPrevious の有効判定に使う。HTML 直接ロード中は viewer.html の
@@ -84,7 +84,7 @@ final class DocumentCommandController {
     /// 窓のライブ値の更新と保存をここで行う(通常モードは JS からの通知が同じ 2 つを行う)。
     private func changeZoom(_ change: ZoomChange) {
         // 文書が無ければ capabilities が .none なので、URL の確認は可否と同じ guard に置く。
-        guard capabilities().canZoom, let url = currentDocument.url else { return }
+        guard capabilities().canZoom, let url = source.requestedURL else { return }
         guard let newZoom = renderer.changeZoom(change) else { return }
         onZoomChanged(newZoom)
         zoomStore.setZoom(newZoom, for: url)
@@ -105,7 +105,7 @@ final class DocumentCommandController {
     // MARK: - Print
 
     func printDocument(over window: NSWindow?) {
-        guard capabilities().canPrint, let url = currentDocument.url else { return }
+        guard capabilities().canPrint, let url = source.requestedURL else { return }
         renderer.printDocument(
             over: window, jobTitle: url.deletingPathExtension().lastPathComponent
         )

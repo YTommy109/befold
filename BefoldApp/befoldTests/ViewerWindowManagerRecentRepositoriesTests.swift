@@ -110,9 +110,8 @@ struct ViewerWindowManagerRecentRepositoriesTests {
             shared: makeViewerWindowDependencies(storage: storage),
             windowFrame: WindowFrameStore(storage: storage),
             fileReader: fileReader,
-            makeStore: {
-                ViewerStore(
-                    lineNumbers: lineNumbersBinding(storage),
+            makeSource: {
+                DocumentSource(
                     watcherFactory: { _, _, _, _ in MockFileWatcher() },
                     fileReader: fileReader
                 )

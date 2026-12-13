@@ -87,19 +87,15 @@ struct MockedViewerWindowManager {
 
     /// - Parameters:
     ///   - files: 存在するものとして扱う URL。VWM の存在ガードと、
-    ///     生成される ViewerStore の読込の双方が同じ InMemoryFileReader を共有する。
+    ///     生成される DocumentSource の読込の双方が同じ InMemoryFileReader を共有する。
     ///   - directories: 存在するディレクトリとして扱う URL(例: フォルダーオープンのフォールバック検証)。
     ///   - diffReader: 渡すと、生成される全ウィンドウが共有する GitDiffLoader をこの取得器で作る。
     ///     既定の nil はローダー自体を持たない(差分を取りに行かない)。
-    /// テスト用の `ViewerStore` を作る口。init の行数を上限内に収めるため外へ出してある
+    /// テスト用の `DocumentSource` を作る口。init の行数を上限内に収めるため外へ出してある
     /// （`function_body_length`）。
-    private static func makeStoreFactory(
-        fileReader: InMemoryFileReader, lineNumbers: WindowDefault<Bool>
-    ) -> () -> ViewerStore {
+    private static func makeSourceFactory(fileReader: InMemoryFileReader) -> () -> DocumentSource {
         {
-            // 本番と同じく、束の保存値から窓ごとに出発点を作る(TASK-945.2)。
-            ViewerStore(
-                lineNumbers: lineNumbers.binding(),
+            DocumentSource(
                 watcherFactory: { _, _, _, _ in MockFileWatcher() },
                 fileReader: fileReader
             )
@@ -150,7 +146,7 @@ struct MockedViewerWindowManager {
             presentFileNotFound: { url, onRemoveBookmark in
                 fileNotFoundPresentations.record(url: url, onRemoveBookmark: onRemoveBookmark)
             },
-            makeStore: Self.makeStoreFactory(fileReader: fileReader, lineNumbers: shared.lineNumberDefaults),
+            makeSource: Self.makeSourceFactory(fileReader: fileReader),
             makeContentView: placeholderViewerContent,
             gitFileIndex: gitFileIndex,
             recentRepositoriesStore: recentRepositoriesStore

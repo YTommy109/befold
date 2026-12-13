@@ -20,8 +20,8 @@ struct DocumentlessViewerWindowTests {
 
         #expect(controller.fileURL == nil)
         // 一度も開いていない = 読み込みもファイル監視も始まっていない(監視は openFile が作る)。
-        #expect(controller.store.currentURL == nil)
-        #expect(controller.store.fileWatcher == nil)
+        #expect(controller.source.requestedURL == nil)
+        #expect(controller.source.fileWatcher == nil)
         #expect(controller.presentationIntent.target == .empty)
         #expect(controller.capabilities == .none)
         #expect(controller.window.flatMap(ViewerTabGrouping.viewerPath(of:)) == nil)

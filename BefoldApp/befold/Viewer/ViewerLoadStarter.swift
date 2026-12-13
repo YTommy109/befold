@@ -1,8 +1,8 @@
 import BefoldKit
 import Foundation
 
-/// 読み込みの**開始**だけを持つ。`ViewerStore` の状態に触らないので型を分けてある
-/// （`ViewerStore` グループの行数からも外れる）。
+/// 読み込みの**開始**だけを持つ。`DocumentSource` の状態に触らないので型を分けてある
+/// （`DocumentSource` グループの行数からも外れる）。
 enum ViewerLoadStarter {
     /// 読み込みを開始する。**`nonisolated` なのが要点**で、ここで作る `Task` は
     /// アクターを継承せず、協調プールで**即座に**走り出す。

@@ -76,7 +76,7 @@ extension ViewerWindowController {
     /// 状態を変更せず .failed を返し、アラートを表示する。
     @discardableResult
     func performFileSwitch(to newURL: URL) -> FileSwitchOutcome {
-        guard store.fileExists(at: newURL) else {
+        guard source.fileExists(at: newURL) else {
             presentReferenceNotFound(url: newURL)
             return .failed
         }
@@ -87,7 +87,7 @@ extension ViewerWindowController {
         // その途中の状態を本文の提示へ持ち込まない。
         presentationIntent.present(.file)
         applyURLToWindow(newURL)
-        // fileExists を確認済みなので store.openFile が予約した非同期読み込みは必ず完了に達し、
+        // fileExists を確認済みなので source.openFile が予約した非同期読み込みは必ず完了に達し、
         // その時点で onContentReloaded → refreshUIState() が発火する
         // (読み込み完了までは切替前の表示状態が残る)。ここでの明示呼び出しは不要。
         documentPresenter.openDocument(newURL)

@@ -45,13 +45,14 @@ befold.app (Swift / AppKit + SwiftUI)
   │     ├── SessionRestorer        # 前回セッションのタブ構成の保存/復元
   │     └── UpdateCheckCoordinator # 更新チェックの実行と表示ポリシー
   ├── FileWatcher        # DispatchSource によるファイル監視（0.2s デバウンス）
-  ├── ViewerStore        # @Observable 表示状態（content / rejectReason / isTruncated、FileReading + ChunkedTextReading で読込を抽象化）
+  ├── DocumentSource     # 文書の読み込みと監視（FileReading + ChunkedTextReading で読込を抽象化）
+  ├── ViewerStore        # @Observable 提示状態（表示モード・差分・倍率・行番号）
   └── ViewerWebView      # WKWebView（NSViewRepresentable）
         ├── 同梱アセット（viewer.html / viewer-bundle.js / mermaid.min.js / style.css）
         └── JS ブリッジ: ViewerBridge 経由で evaluateJavaScript("render(content, type)")
 ```
 
-ファイル変更は `FileWatcher → ViewerStore → evaluateJavaScript` の同一プロセス内伝搬で反映する。
+ファイル変更は `FileWatcher → DocumentSource → evaluateJavaScript` の同一プロセス内伝搬で反映する。
 
 ## 技術スタック
 

@@ -68,9 +68,9 @@ final class ViewerWindowManager {
     /// 提示するときの操作(nil なら提示しない)。既定は実アラートで、テストが実 NSAlert を
     /// 出さずに提示内容を検証するための唯一のシーム(SessionRestorer.presentFileNotFound と同じ形)。
     let presentFileNotFound: (URL, (() -> Void)?) -> Void
-    /// openViewer が生成するコントローラへ渡す ViewerStore の差し替え口。nil なら
+    /// openViewer が生成するコントローラへ渡す DocumentSource(読み込み・監視)の差し替え口。nil なら
     /// ViewerWindowController が従来どおり自前で生成する(本番の既定)。
-    let makeStore: (() -> ViewerStore)?
+    let makeSource: (() -> DocumentSource)?
     /// openViewer が生成するコントローラへ渡すコンテンツペインの差し替え口。nil なら
     /// ViewerWindowController が従来どおり実 ViewerContentView(実 WKWebView)を生成する(本番の既定)。
     let makeContentView: (() -> AnyView)?
@@ -103,7 +103,7 @@ final class ViewerWindowManager {
     /// - Parameter shared: 窓の生成経路を素通しする共有物の束(表示設定・ストア)。
     ///   本番では必ず AppStores が持つ単一のインスタンスから組むこと。束の init に既定値が
     ///   無いことが、束の中での渡し忘れも同時に塞いでいる(ViewerWindowDependencies の doc)。
-    /// - Parameter makeStore: 生成するコントローラの ViewerStore を差し替える。既定の nil では
+    /// - Parameter makeSource: 生成するコントローラの DocumentSource を差し替える。既定の nil では
     ///   コントローラが自前で生成するため本番挙動は変わらない。テストが実 FileWatcher と
     ///   実ファイル読込を避けて生成パイプラインごと unit 化するための唯一のシーム。
     /// - Parameter makeContentView: テスト専用シーム。生成するコントローラのコンテンツペイン
@@ -129,7 +129,7 @@ final class ViewerWindowManager {
         presentFileNotFound: @escaping (URL, (() -> Void)?) -> Void = { url, onRemoveBookmark in
             FileNotFoundUI.present(url: url, over: nil, onRemoveBookmark: onRemoveBookmark)
         },
-        makeStore: (() -> ViewerStore)? = nil,
+        makeSource: (() -> DocumentSource)? = nil,
         makeContentView: (() -> AnyView)? = nil,
         gitFileIndex: any GitFileIndexing = GitCommandFileIndex(),
         recentRepositoriesStore: RecentRepositoriesStore,
@@ -146,7 +146,7 @@ final class ViewerWindowManager {
         self.windowFrame = windowFrame
         self.fileReader = fileReader
         self.presentFileNotFound = presentFileNotFound
-        self.makeStore = makeStore
+        self.makeSource = makeSource
         self.makeContentView = makeContentView
         recentRepositories = RecentRepositoryRecorder(
             store: recentRepositoriesStore, gitFileIndex: gitFileIndex,

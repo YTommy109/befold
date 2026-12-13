@@ -56,11 +56,9 @@ struct ViewerWindowControllerFixture {
         self.zoomStore = zoomStore
         self.bookmarkStore = bookmarkStore
 
-        let store = realFileSystem
+        let source = realFileSystem
             ? nil
-            : Self.makeInMemoryStore(
-                files: [file] + extraFiles, contents: contents, storage: storage, onRenameBox: onRenameBox
-            )
+            : Self.makeInMemorySource(files: [file] + extraFiles, contents: contents, onRenameBox: onRenameBox)
 
         controller = ViewerWindowController(
             opening: opening ?? .document(file),
@@ -78,7 +76,7 @@ struct ViewerWindowControllerFixture {
                 listing: initialListing, expansion: [:], sidebarCollapsed: nil
             ),
             cliOverrides: cliOverrides,
-            store: store,
+            source: source,
             makeContentView: placeholderViewerContent,
             documentRenderer: documentRenderer,
             openFileElsewhere: openFileElsewhere,
@@ -86,18 +84,17 @@ struct ViewerWindowControllerFixture {
         )
     }
 
-    /// 実 FS を踏まないテスト用の ViewerStore。realFileSystem: true のときは
+    /// 実 FS を踏まないテスト用の DocumentSource。realFileSystem: true のときは
     /// 既定生成（実 FileWatcher + DefaultFileReader）に任せるため作らない。
-    private static func makeInMemoryStore(
-        files: [URL], contents: String, storage: any KeyValueStorage,
+    private static func makeInMemorySource(
+        files: [URL], contents: String,
         onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>
-    ) -> ViewerStore {
+    ) -> DocumentSource {
         var dict: [String: String] = [:]
         for url in files {
             dict[url.path] = contents
         }
-        return ViewerStore(
-            lineNumbers: lineNumbersBinding(storage),
+        return DocumentSource(
             watcherFactory: { _, _, _, onRename in
                 onRenameBox.set(onRename)
                 return MockFileWatcher()

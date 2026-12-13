@@ -39,7 +39,8 @@ befold.app (Swift 6 / AppKit + SwiftUI, macOS 14.2+)
   │     ├── CLIShimCoordinator       # CLI シムの陳腐化チェックと設置
   │     └── AppUpdaterController     # Sparkle アップデータの保持と起動
   ├── FileWatcher                # DispatchSource によるファイル監視（0.2s デバウンス）
-  ├── ViewerStore                # @Observable 対象ファイル・表示モード・監視の保持
+  ├── DocumentSource             # 文書の読み込みと監視（要求中の URL・削除検知）
+  ├── ViewerStore                # @Observable 提示状態（表示モード・差分・倍率・行番号）
   ├── ViewerContentState         # 読み込みが確定させた表示状態（content / fileType / rejectReason / isTruncated）
   ├── ViewerWebView               # WKWebView（NSViewRepresentable、ViewerRenderer を保持）
   └── Sparkle 2                   # 自動アップデート（appcast フィード経由）
@@ -52,7 +53,7 @@ BefoldQuickLook.appex (QuickLook 拡張)
 本体アプリの `ViewerWebView` と QuickLook 拡張の双方から共有する。
 コアロジックとレンダリングアセットは `BefoldKit` に置き、各ターゲットから参照する。
 
-ファイル変更は `FileWatcher → ViewerStore → evaluateJavaScript` という
+ファイル変更は `FileWatcher → DocumentSource → evaluateJavaScript` という
 同一プロセス内の伝搬で反映する（詳細は
 [ビューア描画データフロー](./viewer-rendering-dataflow.md#監視--store--webview--js-の一気通貫)）。
 
@@ -282,9 +283,10 @@ BefoldApp/
 
 | コンポーネント | 責務 |
 |---|---|
-| `ViewerStore` | 対象ファイル・表示モード・ファイル監視・削除検知を保持する `@Observable` の中核モデル |
+| `DocumentSource` | 窓が表示する文書の読み込みと監視。要求中の URL（`requestedURL`）の唯一の保持先で、ファイル監視・リネームの追従・削除検知を持ち、読み込みの結果を `ViewerContentState` へ書く。提示状態には触らない（ファイル切替で前のファイルの差分を捨てるのは `ViewerDocumentPresenter.openDocument`）。窓ごとに 1 つで、窓が持つ（TASK-947.4） |
+| `ViewerStore` | 窓の提示状態（表示モード・差分・倍率・スクロールの復元位置・行番号・回転）を保持する `@Observable` のモデル。読み込みと監視は持たない |
 | `ViewerLoadStarter.start` | 読み込みの**開始**。`nonisolated` なのが要点で、ここで作る `Task` はアクターを継承せず協調プールで即座に走る。`@MainActor` の文脈で `Task {}` を作ると、切り替えで積まれた他の仕事が捌けるまで読み込みが開始すらしない（実測 2026-09-01: 開始待ちの中央値 19.23ms → 0.03ms、切り替え全体でも 21.98ms → 19.07ms / TASK-571）。**`@MainActor` を付け直すと `ViewerStoreLoadStartTests` が落ちる。** `Task.detached` は使わない（pre-commit が禁止） |
-| `ViewerContentState` | 読み込みが確定させた表示状態（content / fileType / filePath / rejectReason / 段階読み込み）の単一情報源。`ViewerStore.contentState` が窓ごとに 1 つ持つ |
+| `ViewerContentState` | 読み込みが確定させた表示状態（content / fileType / filePath / rejectReason / 段階読み込み）の単一情報源。書き手は `DocumentSource` で、`ViewerStore` は同じ実体を init で受けて読む。窓ごとに 1 つ |
 | `ShowLineNumbersSetting` | 行番号表示のライブ値と CLI の起動限り上書き。記録口を呼ぶのは利用者の変更だけ。`ViewerStore` が窓ごとに 1 つ持ち、出発点と記録口は `AppStores.lineNumberDefaults`（`WindowDefault<Bool>`）から窓ごとに受け取る |
 | `ViewerWebView` | `WKWebView` を包む `NSViewRepresentable`。Mermaid/Markdown 等をレンダリング。HTML ファイルは直接ロードも可 |
 | `ViewerContentView` | プレビュー領域の SwiftUI ビュー。フォルダー一覧とファイルの描画面の出し分けだけを持つ |

@@ -18,7 +18,7 @@ struct ViewerStoreTests {
         let reader = InMemoryFileReader()
         reader.setFile(content, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.content == content)
@@ -34,31 +34,10 @@ struct ViewerStoreTests {
         let reader = InMemoryFileReader()
         reader.setFile("", at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.content == "")
-
-        store.close()
-    }
-
-    /// 差分は表示中ファイルに紐づく。取得は非同期なので、切替時に捨てておかないと
-    /// 着地までの間、前のファイルの差分が新しいファイルの内容として描画される。
-    @Test("別ファイルを開くと前のファイルの差分を捨てる")
-    func openFileClearsDiffContent() async {
-        let first = URL(fileURLWithPath: "/files/first.swift")
-        let second = URL(fileURLWithPath: "/files/second.swift")
-        let reader = InMemoryFileReader()
-        reader.setFile("let a = 1", at: first)
-        reader.setFile("let b = 2", at: second)
-
-        let store = makeStore(reader: reader)
-        await openAndLoad(store, first)
-        store.diffContent = .diff("@@ -1 +1 @@\n-let a = 0\n+let a = 1\n")
-
-        await openAndLoad(store, second)
-
-        #expect(store.diffContent == .unavailable)
 
         store.close()
     }
@@ -71,7 +50,7 @@ struct ViewerStoreTests {
         reader.setFile("graph TD; A-->B", at: file1)
         reader.setFile("# Second", at: file2)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file1)
         #expect(store.contentState.content == "graph TD; A-->B")
         #expect(store.contentState.fileType == .mmd)
@@ -93,7 +72,7 @@ struct ViewerStoreTests {
         reader.setFile("B", at: URL(fileURLWithPath: "/files/b.mmd"))
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(), watcherFactory: { _, _, _, _ in
+        let store = DocumentSource(watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -114,7 +93,7 @@ struct ViewerStoreTests {
         reader.setFile("A", at: file)
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(), watcherFactory: { _, _, _, _ in
+        let store = DocumentSource(watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -127,27 +106,20 @@ struct ViewerStoreTests {
 
     @Test("showLineNumbers のデフォルトは false")
     func showLineNumbersDefaultsToFalse() {
-        let store = makeStore(reader: InMemoryFileReader())
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(), contentState: ViewerContentState())
         #expect(!store.showLineNumbers)
-        store.close()
     }
 
     @Test("showLineNumbers のトグルが永続化される")
     func showLineNumbersPersisted() {
         let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(
-            lineNumbers: lineNumbersBinding(storage),
-            watcherFactory: { _, _, _, _ in MockFileWatcher() },
-            fileReader: InMemoryFileReader()
-        )
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage), contentState: ViewerContentState())
 
         store.showLineNumbers = true
         #expect(storage.value(SettingKeys.showLineNumbers) == true)
 
         store.showLineNumbers = false
         #expect(storage.value(SettingKeys.showLineNumbers) == false)
-
-        store.close()
     }
 
     @Test("10MB 以下のファイルは isTruncated = false")
@@ -156,7 +128,7 @@ struct ViewerStoreTests {
         let reader = InMemoryFileReader()
         reader.setFile("# Hello", at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(!store.contentState.isTruncated)

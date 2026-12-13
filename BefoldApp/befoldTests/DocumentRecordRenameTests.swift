@@ -44,7 +44,7 @@ struct DocumentRecordRenameTests {
 
         fixture.simulateRename(to: renamed)
 
-        let currentURL = controller.store.currentURL
+        let currentURL = controller.source.requestedURL
         #expect(currentURL?.normalizedPathKey == renamed.normalizedPathKey)
         #expect(record?.url.normalizedPathKey == currentURL?.normalizedPathKey)
         #expect(controller.documentPresenter.documents.record(for: renamed) === record)
@@ -76,19 +76,19 @@ struct DocumentRecordRenameTests {
         let controller = fixture.controller
         defer { fixture.close() }
         let documents = controller.documentPresenter.documents
-        await awaitLoad(controller.store)
+        await awaitLoad(controller.source)
         let original = controller.store.contentState.documentID
         #expect(original != nil)
         #expect(original == documents.record(for: mermaid)?.documentID)
 
         fixture.simulateRename(to: renamed)
-        await awaitLoad(controller.store)
+        await awaitLoad(controller.source)
         #expect(controller.store.contentState.filePath?.normalizedPathKey == renamed.normalizedPathKey)
         #expect(controller.store.contentState.documentID == original)
         #expect(documents.record(for: renamed)?.documentID == original)
 
         controller.switchFile(to: swiftFile)
-        await awaitLoad(controller.store)
+        await awaitLoad(controller.source)
         #expect(controller.store.contentState.documentID == documents.record(for: swiftFile)?.documentID)
         #expect(controller.store.contentState.documentID != original)
     }
