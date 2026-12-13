@@ -1,3 +1,4 @@
+import BefoldKit
 import Foundation
 
 /// **新しいウィンドウの出発点になる寸法**を**窓の種別ごとに 1 個**持つ
@@ -28,17 +29,17 @@ import Foundation
 final class WindowFrameStore {
     /// 種別ごとの保存キー。**通常窓は既存のキーをそのまま使う**——変えると利用者が
     /// 今まで調整してきた寸法が黙って失われる（新設はスライド窓の側だけ）。
-    private static func lastUserAdjustedKey(for kind: ViewerWindowKind) -> String {
+    private static func lastUserAdjustedKey(for kind: ViewerWindowKind) -> WindowDefaultSetting<String?> {
         switch kind {
-        case .viewer: "WindowFrameLastUserAdjusted"
-        case .slide: "WindowFrameLastUserAdjustedSlide"
+        case .viewer: SettingKeys.windowFrameLastUserAdjusted
+        case .slide: SettingKeys.windowFrameLastUserAdjustedSlide
         }
     }
 
-    private let defaults: UserDefaults
+    private let storage: any KeyValueStorage
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
     }
 
     /// ユーザーがウィンドウをリサイズし終えたときに呼ぶ。
@@ -50,7 +51,7 @@ final class WindowFrameStore {
     /// - Parameter kind: 記録先の種別。**既定値を持たせない**——渡し忘れが静かに
     ///   通常窓の壺へ倒れ、分けた意味が消える。
     func recordUserAdjustedFrame(_ descriptor: String, for kind: ViewerWindowKind) {
-        defaults.set(descriptor, forKey: Self.lastUserAdjustedKey(for: kind))
+        storage.set(descriptor, for: Self.lastUserAdjustedKey(for: kind))
     }
 
     /// その種別で最後に調整されたフレーム記述子。未調整なら nil
@@ -59,6 +60,6 @@ final class WindowFrameStore {
     /// **別の種別の値へはフォールバックしない。** スライド窓が未調整のときに通常窓の値を
     /// 借りると、まさに避けたい「文書用の寸法でプレゼンが始まる」が初回に起きる。
     func lastUserAdjustedFrameDescriptor(for kind: ViewerWindowKind) -> String? {
-        defaults.string(forKey: Self.lastUserAdjustedKey(for: kind))
+        storage.value(Self.lastUserAdjustedKey(for: kind))
     }
 }

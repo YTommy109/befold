@@ -162,7 +162,7 @@ struct ViewerWindowControllerToolbarTests {
     @Test("差分レイアウトの変更がレイアウトボタンの選択表示へ反映される")
     func diffLayoutChangeUpdatesLayoutButton() async throws {
         let file = URL(fileURLWithPath: "/mock/a.swift")
-        let preference = DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "ToolbarDiffLayoutIcon"))
+        let preference = DiffDisplayPreference(storage: InMemoryKeyValueStorage())
         let controller = makeController(file: file, contents: "let x = 1", diffDisplayPreference: preference)
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
@@ -282,7 +282,7 @@ struct ViewerWindowControllerToolbarTests {
     func refreshToolbarStateAppliesExternalBookmarkChange() throws {
         let file = URL(fileURLWithPath: "/mock/a.mmd")
         let bookmarkStore = BookmarkStore(
-            defaults: makeIsolatedDefaults(prefix: "ToolbarRefreshExternalBookmark")
+            storage: InMemoryKeyValueStorage()
         )
         let controller = makeController(file: file, bookmarkStore: bookmarkStore)
         defer { controller.close() }

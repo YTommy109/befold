@@ -35,7 +35,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
             FileListEntry(url: temp.url.appendingPathComponent("quiet"), kind: .folder),
         ]
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "GitStatusChangedFilesOnly")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let host = SidebarNavigatorStubHost(currentFileURL: temp.url)
@@ -76,7 +76,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
             FileListEntry(url: newDirectory.appendingPathComponent("c.md"), kind: .file),
         ]
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "GitStatusFoldedUntracked")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let host = SidebarNavigatorStubHost(currentFileURL: newDirectory)
@@ -112,7 +112,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
             FileListEntry(url: temp.url.appendingPathComponent("b.md"), kind: .file),
         ]
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "GitStatusCleanRepository")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let host = SidebarNavigatorStubHost(currentFileURL: temp.url)
@@ -139,7 +139,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
         _ = try temp.file(named: "a.md", contents: "graph TD;")
         let entries = [FileListEntry(url: temp.url.appendingPathComponent("a.md"), kind: .file)]
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "GitStatusChangedFilesOnlyDegrade")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let host = SidebarNavigatorStubHost(currentFileURL: temp.url)
@@ -243,7 +243,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
         host: SidebarNavigatorStubHost
     ) -> SidebarNavigator {
         let preference = preference ?? {
-            let preference = SidebarDisplayDefaults(defaults: makeIsolatedDefaults(prefix: "GitStatusTarget"))
+            let preference = SidebarDisplayDefaults(storage: InMemoryKeyValueStorage())
             preference.record { $0.showChangedFilesOnly = true }
             return preference
         }()

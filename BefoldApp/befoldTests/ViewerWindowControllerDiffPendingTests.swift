@@ -155,9 +155,9 @@ struct ViewerWindowControllerDiffPendingTests {
         let gate = AsyncGate()
         let controller = ViewerWindowControllerFixture(
             file: file, contents: "# note",
-            defaults: makeIsolatedDefaults(prefix: "DiffPendingTests.lateResolve"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: DiffDisplayPreference(
-                defaults: makeIsolatedDefaults(prefix: "DiffPendingTests.lateResolve.pref")
+                storage: InMemoryKeyValueStorage()
             ),
             diffLoader: GitDiffLoader(reader: StubDiffReader(result: .noChanges)),
             gitFileIndex: ImmediateRootGitFileIndex(),
@@ -301,11 +301,11 @@ struct ViewerWindowControllerDiffPendingTests {
             snapshot: GitStatusSnapshot(statuses: [main.path: modified, other.path: modified], indexURL: nil),
             repositoryRoot: root
         )
-        let preference = DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "\(prefix).pref"))
+        let preference = DiffDisplayPreference(storage: InMemoryKeyValueStorage())
         preference.layout = .sideBySide
         let controller = ViewerWindowControllerFixture(
             file: main, extraFiles: [other], contents: "let value = 1",
-            defaults: makeIsolatedDefaults(prefix: prefix),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: preference,
             diffLoader: GitDiffLoader(reader: FileGatedDiffReader(gated: other, gate: gate)),
             gitFileIndex: ImmediateRootGitFileIndex(),
@@ -324,9 +324,9 @@ struct ViewerWindowControllerDiffPendingTests {
     ) -> ViewerWindowController {
         ViewerWindowControllerFixture(
             file: file, extraFiles: extraFiles, contents: "# note",
-            defaults: makeIsolatedDefaults(prefix: prefix),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: DiffDisplayPreference(
-                defaults: makeIsolatedDefaults(prefix: "\(prefix).pref")
+                storage: InMemoryKeyValueStorage()
             ),
             diffLoader: GitDiffLoader(reader: StubDiffReader(result: result)),
             gitFileIndex: ImmediateRootGitFileIndex(),

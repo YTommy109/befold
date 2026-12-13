@@ -82,7 +82,7 @@ struct ViewerRendererMessageHandlingTests {
         let (renderer, delegate) = makeSUT()
         defer { withExtendedLifetime(delegate) {} } // renderer.delegate は weak
         let preference =
-            FindOptionsPreference(defaults: makeIsolatedDefaults(prefix: "ViewerRendererMessageHandlingTests"))
+            FindOptionsPreference(storage: InMemoryKeyValueStorage())
         preference.caseSensitive = false
         preference.wholeWord = false
         preference.useRegex = false
@@ -201,7 +201,7 @@ struct ViewerRendererMessageHandlingTests {
         let (renderer, delegate) = makeSUT()
         defer { withExtendedLifetime(delegate) {} } // renderer.delegate は weak
         let preference =
-            FindOptionsPreference(defaults: makeIsolatedDefaults(prefix: "ViewerRendererMessageHandlingTests"))
+            FindOptionsPreference(storage: InMemoryKeyValueStorage())
         preference.caseSensitive = false
         preference.wholeWord = true
         preference.useRegex = false

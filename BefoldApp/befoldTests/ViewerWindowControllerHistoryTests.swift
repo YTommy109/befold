@@ -17,7 +17,7 @@ struct ViewerWindowControllerHistoryTests {
         let fileA = URL(fileURLWithPath: "/mock/a.mmd")
         let fileB = URL(fileURLWithPath: "/mock/b.mmd")
         let controller = makeMockedViewerWindowController(
-            primary: fileA, others: [fileB], defaults: makeIsolatedDefaults(prefix: "History")
+            primary: fileA, others: [fileB], storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
 
@@ -36,7 +36,7 @@ struct ViewerWindowControllerHistoryTests {
         let fileA = URL(fileURLWithPath: "/mock/a.mmd")
         let fileB = URL(fileURLWithPath: "/mock/b.mmd")
         let controller = makeMockedViewerWindowController(
-            primary: fileA, others: [fileB], defaults: makeIsolatedDefaults(prefix: "History")
+            primary: fileA, others: [fileB], storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
         controller.switchFile(to: fileB)
@@ -81,7 +81,7 @@ struct ViewerWindowControllerHistoryTests {
         let fileB = URL(fileURLWithPath: "/mock/b.md")
         let controller = makeMockedViewerWindowController(
             primary: fileA, others: [fileB], contents: "# doc",
-            defaults: makeIsolatedDefaults(prefix: "OpenReference")
+            storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
 

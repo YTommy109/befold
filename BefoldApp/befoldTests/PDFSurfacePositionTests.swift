@@ -105,15 +105,15 @@ struct PDFSurfacePositionTests {
     /// PDF 専用のストアを新設すると、この規則が PDF だけ破れる形になる。
     @Test("PDF の表示位置は UserDefaults へ書かれない")
     func positionNeverReachesUserDefaults() {
-        let defaults = makeIsolatedDefaults(prefix: "PDFSurfacePositionTests")
-        let before = defaults.dictionaryRepresentation().keys.sorted()
+        let storage = InMemoryKeyValueStorage()
+        let before = storage.dictionaryRepresentation().keys.sorted()
         let memory = WindowPresentationMemory()
         let pdf = URL(fileURLWithPath: "/files/doc.pdf")
 
         memory.setScrollPosition(0.5, for: pdf, mode: .rendered)
 
         #expect(memory.scrollPosition(for: pdf, mode: .rendered) == 0.5)
-        #expect(defaults.dictionaryRepresentation().keys.sorted() == before)
+        #expect(storage.dictionaryRepresentation().keys.sorted() == before)
         // 窓が閉じれば消える(新しいインスタンスは何も覚えていない)。
         #expect(WindowPresentationMemory().scrollPosition(for: pdf, mode: .rendered) == 0)
     }

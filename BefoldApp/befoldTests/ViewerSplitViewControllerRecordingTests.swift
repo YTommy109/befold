@@ -1,5 +1,6 @@
 import AppKit
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import SwiftUI
 import Testing
@@ -61,8 +62,8 @@ struct ViewerSplitViewControllerRecordingTests {
     /// 外れたら時間切れではなくその場で落とす。
     @Test("共通の組み立ては開閉を記録し、開くとフォーカスを要求し、畳むと要求を捨てる", testTimeLimit())
     func sharedAssemblyWiresRecordingAndFocus() async {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerSplitViewControllerRecordingTests.shared")
-        let sidebarState = SidebarStateStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let sidebarState = SidebarStateStore(storage: storage)
         let model = FileListModel(currentDirectory: URL(fileURLWithPath: "/mock"), entries: [], selection: nil)
         let delegate = FileListViewDelegateSpy()
         let controller = ViewerWindowAssembler.makeSidebarSplit(

@@ -8,9 +8,7 @@ import Foundation
 /// 履歴が破棄される。メニューは自前描画のため、履歴データもアプリ側で保持する。
 @MainActor
 final class RecentDocumentsStore {
-    private static let defaultsKey = "RecentDocumentPaths"
-
-    private let recentPaths: PathListDefaults
+    private let recentPaths: PathListDefaults<SettingScopes.AppWide>
 
     /// システム管理の履歴(Dock のアプリアイコン → 最近使った項目)への通知。
     ///
@@ -23,13 +21,13 @@ final class RecentDocumentsStore {
     private let noteSystemRecent: @MainActor (URL) -> Void
 
     init(
-        defaults: UserDefaults = .standard,
+        storage: any KeyValueStorage,
         maximumCount: Int = 25,
         noteSystemRecent: @escaping @MainActor (URL) -> Void = {
             NSDocumentController.shared.noteNewRecentDocumentURL($0)
         }
     ) {
-        recentPaths = PathListDefaults(defaults: defaults, key: Self.defaultsKey, limit: maximumCount)
+        recentPaths = PathListDefaults(storage: storage, key: SettingKeys.recentDocumentPaths, limit: maximumCount)
         self.noteSystemRecent = noteSystemRecent
     }
 

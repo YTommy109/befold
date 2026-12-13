@@ -48,7 +48,7 @@ struct SidebarNavigatorGitStatusTests {
             selection: nil,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorGitStatusTests")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: loadGitStatuses),

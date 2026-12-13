@@ -34,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let mainMenu: MainMenuCoordinator
 
     override init() {
-        let stores = AppStores()
+        let stores = AppStores(storage: UserDefaults.standard)
         let windowManager = ViewerWindowManagerFactory.make(stores: stores)
         let documentOpener = DocumentOpener(
             windowManager: windowManager,

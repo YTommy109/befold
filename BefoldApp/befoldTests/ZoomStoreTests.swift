@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -8,27 +9,27 @@ import Testing
 struct ZoomStoreTests {
     @Test
     func zoomIsDefaultWhenUnsaved() {
-        let store = ZoomStore(defaults: makeIsolatedDefaults(prefix: "ZoomStoreTests"))
+        let store = ZoomStore(storage: InMemoryKeyValueStorage())
 
         #expect(store.zoom(for: URL(fileURLWithPath: "/tmp/diagram.mmd")) == 1.0)
     }
 
     @Test
     func setZoomPersistsPerFileAcrossInstances() {
-        let defaults = makeIsolatedDefaults(prefix: "ZoomStoreTests")
+        let storage = InMemoryKeyValueStorage()
         let url = URL(fileURLWithPath: "/tmp/diagram.mmd")
 
-        ZoomStore(defaults: defaults).setZoom(1.5, for: url)
+        ZoomStore(storage: storage).setZoom(1.5, for: url)
 
-        #expect(ZoomStore(defaults: defaults).zoom(for: url) == 1.5)
+        #expect(ZoomStore(storage: storage).zoom(for: url) == 1.5)
     }
 
     @Test
     func zoomsAreIndependentPerFile() {
-        let defaults = makeIsolatedDefaults(prefix: "ZoomStoreTests")
+        let storage = InMemoryKeyValueStorage()
         let first = URL(fileURLWithPath: "/tmp/first.mmd")
         let second = URL(fileURLWithPath: "/tmp/second.md")
-        let store = ZoomStore(defaults: defaults)
+        let store = ZoomStore(storage: storage)
 
         store.setZoom(0.75, for: first)
         store.setZoom(2.0, for: second)
@@ -45,9 +46,9 @@ struct ZoomStoreTests {
         (0.5, 0.5),
     ])
     func zoomIsClampedToRangeOnRead(saved: Double, expected: Double) {
-        let defaults = makeIsolatedDefaults(prefix: "ZoomStoreTests")
+        let storage = InMemoryKeyValueStorage()
         let url = URL(fileURLWithPath: "/tmp/diagram.mmd")
-        let store = ZoomStore(defaults: defaults)
+        let store = ZoomStore(storage: storage)
 
         store.setZoom(saved, for: url)
 
@@ -56,10 +57,10 @@ struct ZoomStoreTests {
 
     @Test("rename で旧パスの倍率が新パスへ引き継がれ旧キーは消える")
     func migrateZoomMovesValueToNewKey() {
-        let defaults = makeIsolatedDefaults(prefix: "ZoomStoreTests")
+        let storage = InMemoryKeyValueStorage()
         let old = URL(fileURLWithPath: "/tmp/old.mmd")
         let new = URL(fileURLWithPath: "/tmp/new.mmd")
-        let store = ZoomStore(defaults: defaults)
+        let store = ZoomStore(storage: storage)
         store.setZoom(1.75, for: old)
 
         store.migrateZoom(from: old, to: new)
@@ -71,10 +72,10 @@ struct ZoomStoreTests {
 
     @Test("保存値のないファイルの migrate は新パスに影響しない")
     func migrateZoomWithoutSavedValueIsNoop() {
-        let defaults = makeIsolatedDefaults(prefix: "ZoomStoreTests")
+        let storage = InMemoryKeyValueStorage()
         let old = URL(fileURLWithPath: "/tmp/old.mmd")
         let new = URL(fileURLWithPath: "/tmp/new.mmd")
-        let store = ZoomStore(defaults: defaults)
+        let store = ZoomStore(storage: storage)
         store.setZoom(1.5, for: new)
 
         store.migrateZoom(from: old, to: new)

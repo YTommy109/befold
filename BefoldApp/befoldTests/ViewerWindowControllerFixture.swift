@@ -17,7 +17,7 @@ func placeholderViewerContent() -> AnyView {
 /// (その場合 store は既定生成 = 実 FileWatcher + DefaultFileReader)。
 @MainActor
 struct ViewerWindowControllerFixture {
-    let defaults: UserDefaults
+    let storage: any KeyValueStorage
     let zoomStore: ZoomStore
     let bookmarkStore: BookmarkStore
     let controller: ViewerWindowController
@@ -31,7 +31,7 @@ struct ViewerWindowControllerFixture {
         contents: String = "graph TD;",
         realFileSystem: Bool = false,
         prefix: String = "ViewerWindowControllerFixture",
-        defaults: UserDefaults? = nil,
+        storage: (any KeyValueStorage)? = nil,
         zoomStore: ZoomStore? = nil,
         bookmarkStore: BookmarkStore? = nil,
         displayDefaults: SidebarDisplayDefaults? = nil,
@@ -49,24 +49,23 @@ struct ViewerWindowControllerFixture {
         openFileElsewhere: @escaping (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void = { _, _, _, _ in },
         externalOpener: @escaping (URL) -> Void = { _ in }
     ) {
-        let defaults = defaults ?? makeIsolatedDefaults(prefix: prefix)
-        let zoomStore = zoomStore ?? ZoomStore(defaults: defaults)
-        let bookmarkStore = bookmarkStore ?? BookmarkStore(defaults: defaults)
-        self.defaults = defaults
+        let storage = storage ?? InMemoryKeyValueStorage()
+        let zoomStore = zoomStore ?? ZoomStore(storage: storage)
+        let bookmarkStore = bookmarkStore ?? BookmarkStore(storage: storage)
+        self.storage = storage
         self.zoomStore = zoomStore
         self.bookmarkStore = bookmarkStore
 
         let store = realFileSystem
             ? nil
             : Self.makeInMemoryStore(
-                files: [file] + extraFiles, contents: contents, defaults: defaults
+                files: [file] + extraFiles, contents: contents, storage: storage
             )
 
         controller = ViewerWindowController(
             opening: opening ?? .document(file),
-            defaults: defaults,
             shared: makeViewerWindowDependencies(
-                defaults: defaults, displayDefaults: displayDefaults,
+                storage: storage, displayDefaults: displayDefaults,
                 diffDisplayPreference: diffDisplayPreference,
                 zoomStore: zoomStore, bookmarkStore: bookmarkStore
             ),
@@ -92,16 +91,16 @@ struct ViewerWindowControllerFixture {
     /// 実 FS を踏まないテスト用の ViewerStore。realFileSystem: true のときは
     /// 既定生成（実 FileWatcher + DefaultFileReader）に任せるため作らない。
     private static func makeInMemoryStore(
-        files: [URL], contents: String, defaults: UserDefaults
+        files: [URL], contents: String, storage: any KeyValueStorage
     ) -> ViewerStore {
         var dict: [String: String] = [:]
         for url in files {
             dict[url.path] = contents
         }
         return ViewerStore(
+            settingsStorage: storage,
             watcherFactory: { _, _, _, _ in MockFileWatcher() },
-            fileReader: InMemoryFileReader(files: dict),
-            defaults: defaults
+            fileReader: InMemoryFileReader(files: dict)
         )
     }
 

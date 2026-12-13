@@ -57,7 +57,7 @@ struct ViewerWindowControllerRefResolutionTests {
         let wasMainThread = LockedBox<Bool?>(nil)
         let controller = makeMockedViewerWindowController(
             primary: base, contents: "# doc",
-            defaults: makeIsolatedDefaults(prefix: "ResolveOffMain")
+            storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
         // 相対解決では見つからないパスを渡し、必ず git 索引フォールバックへ入らせる。
@@ -87,7 +87,7 @@ struct ViewerWindowControllerRefResolutionTests {
         let wasMainThread = LockedBox<Bool?>(nil)
         let controller = makeMockedViewerWindowController(
             primary: base, contents: "# doc",
-            defaults: makeIsolatedDefaults(prefix: "OpenReferenceOffMain")
+            storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
         // 相対解決では見つからないパスを渡し、必ず git 索引フォールバックへ入らせる。
@@ -119,7 +119,7 @@ struct ViewerWindowControllerRefResolutionTests {
         var openedInNewWindow: [URL] = []
         let controller = makeMockedViewerWindowController(
             primary: base, contents: "# doc",
-            defaults: makeIsolatedDefaults(prefix: "ResolveAgreement"),
+            storage: InMemoryKeyValueStorage(),
             openFileElsewhere: { url, _, _, _ in openedInNewWindow.append(url) }
         )
         defer { controller.close() }

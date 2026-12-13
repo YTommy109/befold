@@ -30,7 +30,7 @@ struct ViewerWindowTitleTests {
     @Test("フォルダー提示中はタイトルと representedURL がそのフォルダーを指す")
     func selectingFolderRetitlesWindowToFolder() {
         let controller = makeMockedViewerWindowController(
-            primary: file, defaults: makeIsolatedDefaults(prefix: "WindowTitleFolder")
+            primary: file, storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
         applyEntries(to: controller)
@@ -46,7 +46,7 @@ struct ViewerWindowTitleTests {
     @Test("ファイル提示へ戻るとタイトルと representedURL がそのファイルへ戻る")
     func returningToFileRestoresFileTitle() {
         let controller = makeMockedViewerWindowController(
-            primary: file, defaults: makeIsolatedDefaults(prefix: "WindowTitleFile")
+            primary: file, storage: InMemoryKeyValueStorage()
         )
         defer { controller.close() }
         applyEntries(to: controller)

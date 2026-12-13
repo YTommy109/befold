@@ -29,7 +29,7 @@ struct SidebarNavigatorBaseDirectoryTests {
             selection: nil,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorBaseDirectoryTests")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(rootLookup: { _ in rootLookup })

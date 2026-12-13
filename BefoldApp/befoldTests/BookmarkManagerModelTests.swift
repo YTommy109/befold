@@ -12,7 +12,7 @@ struct BookmarkManagerModelTests {
     private let diagram = URL(fileURLWithPath: "/mock/docs/diagram.mmd")
 
     private func makeStore() -> BookmarkStore {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkManagerModelTests"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         store.add(note)
         store.add(diagram)
         return store

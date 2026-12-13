@@ -49,12 +49,12 @@ struct ViewerWindowControllerFileSwitchTests {
     func switchFilePreservesSavedZoomForBothFiles() {
         let file1 = URL(fileURLWithPath: "/mock/first.mmd")
         let file2 = URL(fileURLWithPath: "/mock/second.mmd")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let zoomStore = ZoomStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let zoomStore = ZoomStore(storage: storage)
         zoomStore.setZoom(2.0, for: file1)
         zoomStore.setZoom(0.75, for: file2)
         let controller = makeMockedViewerWindowController(
-            primary: file1, others: [file2], zoomStore: zoomStore, defaults: defaults
+            primary: file1, others: [file2], zoomStore: zoomStore, storage: storage
         )
         defer { controller.close() }
 

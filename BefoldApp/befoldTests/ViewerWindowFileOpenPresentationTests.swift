@@ -1,5 +1,6 @@
 import AppKit
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -45,11 +46,11 @@ struct ViewerWindowFileOpenPresentationTests {
         for file in [first, deep, inOther] {
             try Data("# x".utf8).write(to: file)
         }
-        let defaults = makeIsolatedDefaults(prefix: prefix)
-        let preference = SidebarDisplayDefaults(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let preference = SidebarDisplayDefaults(storage: storage)
         preference.record { $0.layoutMode = layout }
         let controller = ViewerWindowControllerFixture(
-            file: first, realFileSystem: true, defaults: defaults, displayDefaults: preference
+            file: first, realFileSystem: true, storage: storage, displayDefaults: preference
         ).controller
         await controller.sidebar.awaitSettled()
         return Fixture(

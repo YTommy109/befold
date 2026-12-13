@@ -21,7 +21,7 @@ struct BookmarkManagerViewDropTests {
 
     @Test("ファイル URL の provider を落とすと受理され、非同期にブックマークへ追加される")
     func acceptsFileURLProviderAndAddsBookmark() async {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkManagerViewDrop.accept"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         var changes = 0
         let view = makeView(store: store) { changes += 1 }
 
@@ -37,7 +37,7 @@ struct BookmarkManagerViewDropTests {
     /// 追加の経路には入らず、並び替え(既存のエントリの移動)になる。集合は変わらないので onChange も無い。
     @Test("Bookmark Editor 内の行を落とすと追加ではなく移動になり、兄弟の直前へ入る")
     func bookmarkRowProviderMovesInsteadOfAdding() async throws {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkManagerViewDrop.reorder"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         let diagram = URL(fileURLWithPath: "/mock/docs/diagram.mmd")
         store.add(note)
         store.add(diagram)
@@ -77,7 +77,7 @@ struct BookmarkManagerViewDropTests {
     /// Finder からのファイル URL を並び替えとして扱うと、追加されずに黙って消える。
     @Test("ファイル URL の provider は並び替えとして受理しない")
     func fileURLProviderIsNotAReorder() {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkManagerViewDrop.notReorder"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         let view = makeView(store: store)
 
         #expect(!view.handleReorder([NSItemProvider(object: note as NSURL)], into: [], before: nil))
@@ -85,7 +85,7 @@ struct BookmarkManagerViewDropTests {
 
     @Test("ファイル URL を含まないドロップは受理しない")
     func rejectsProvidersWithoutFileURL() {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkManagerViewDrop.reject"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         let view = makeView(store: store)
 
         let accepted = view.handleDrop([NSItemProvider(object: "plain text" as NSString)], into: [])

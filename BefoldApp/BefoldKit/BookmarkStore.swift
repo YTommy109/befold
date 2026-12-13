@@ -14,24 +14,22 @@ import Foundation
 /// この前提が破れるので、その場合はここを毎回読む形へ戻すこと。
 @MainActor
 public final class BookmarkStore {
-    private static let defaultsKey = "Bookmarks"
-    /// 正規化パスの配列だけを持っていた旧形式のキー。`init` で一度だけ移行し、必ず消す。
-    /// 新キー `Bookmarks` も、エントリの配列順に意味を持たせた(手動の並び。TASK-620.3)ため、
-    /// 印の無い値は同じ移行で表示名順へ並べ直す。
-    private static let legacyDefaultsKey = "BookmarkedPaths"
+    // 旧形式 `SettingKeys.legacyBookmarkedPaths` は `init` で一度だけ移行し、必ず消す。
+    // `SettingKeys.bookmarks` もエントリの配列順に意味を持たせた(手動の並び。TASK-620.3)ため、
+    // 印の無い値は同じ移行で表示名順へ並べ直す。
 
-    private let defaults: UserDefaults
+    private let storage: any KeyValueStorage
     private var cached: BookmarkLibrary?
 
-    public init(defaults: UserDefaults) {
-        self.defaults = defaults
-        Self.migrateIfNeeded(defaults: defaults)
+    public init(storage: any KeyValueStorage) {
+        self.storage = storage
+        Self.migrateIfNeeded(storage: storage)
     }
 
     /// 現在のブックマーク全体。表示や一覧の組み立てはこの値から行う。
     public func library() -> BookmarkLibrary {
         if let cached { return cached }
-        let loaded = Self.load(from: defaults)
+        let loaded = storage.value(SettingKeys.bookmarks)
         cached = loaded
         return loaded
     }
@@ -131,7 +129,7 @@ public final class BookmarkStore {
         var after = before
         let result = body(&after)
         if after != before {
-            Self.save(after, to: defaults)
+            storage.set(after, for: SettingKeys.bookmarks)
             cached = after
         }
         return result
@@ -139,34 +137,17 @@ public final class BookmarkStore {
 
     /// 未保存とデコード不能はどちらも空として読む。フィールドは optional でしか足さない方針
     /// (`BookmarkEntry` の doc)なので、デコード不能は本来到達しない。
-    private static func load(from defaults: UserDefaults) -> BookmarkLibrary {
-        guard let data = defaults.data(forKey: defaultsKey),
-              let library = try? JSONDecoder().decode(BookmarkLibrary.self, from: data)
-        else { return BookmarkLibrary() }
-        return library
-    }
-
-    private static func save(_ library: BookmarkLibrary, to defaults: UserDefaults) {
-        guard let data = try? JSONEncoder().encode(library) else { return }
-        defaults.set(data, forKey: defaultsKey)
-    }
-
-    /// 一度きりの移行を 1 本で行う(CLAUDE.md「UserDefaults キーの廃止・改名」)。
-    /// 1. 新キーが無ければ旧キーの配列から変換する(新キーがあれば旧値は写さない)
-    /// 2. 手動の並びの印が無ければ、表示名順(移行前に見えていた順)へ並べて印を付けて保存する
-    /// 旧キー自体は移行の有無にかかわらず消す。読み手が居ないまま残すと、次に同名のキーを
-    /// 再利用したとき誤って読まれる。デコードできない新キーは空として読まれ(印あり)、上書きしない。
-    private static func migrateIfNeeded(defaults: UserDefaults) {
-        defer { defaults.removeObject(forKey: legacyDefaultsKey) }
+    private static func migrateIfNeeded(storage: any KeyValueStorage) {
+        defer { storage.remove(SettingKeys.legacyBookmarkedPaths) }
         let stored: BookmarkLibrary
-        if defaults.data(forKey: defaultsKey) != nil {
-            stored = load(from: defaults)
-        } else if let paths = defaults.stringArray(forKey: legacyDefaultsKey) {
+        if storage.hasValue(SettingKeys.bookmarks) {
+            stored = storage.value(SettingKeys.bookmarks)
+        } else if case let .decoded(paths) = storage.load(SettingKeys.legacyBookmarkedPaths) {
             stored = BookmarkLibrary.migrated(fromPaths: paths)
         } else {
             return
         }
         guard stored.hasManualOrder != true else { return }
-        save(stored.orderedManually(), to: defaults)
+        storage.set(stored.orderedManually(), for: SettingKeys.bookmarks)
     }
 }

@@ -22,7 +22,7 @@ struct SidebarNavigatorExpansionTests {
         // 展開はツリー表示のときだけ行に出る。ドリルダウンでは展開の材料を渡さないので、
         // このスイートは常にツリー表示で回す。
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorExpansionTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.layoutMode = .tree }
         let navigator = SidebarNavigator(
@@ -172,7 +172,7 @@ struct SidebarNavigatorExpansionTests {
         let rootEntries = LockedBox<[FileListEntry]>([FileListEntry(url: dirA, kind: .folder)])
         let counter = CallCounter()
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorExpansionTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.layoutMode = .tree }
         let navigator = SidebarNavigator(

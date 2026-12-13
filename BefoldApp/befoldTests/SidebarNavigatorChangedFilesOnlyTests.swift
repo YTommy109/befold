@@ -59,7 +59,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
         let listings = LockedBox<Int>(0)
         let gitCalls = LockedBox<Int>(0)
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: prefix)
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = testCase.initialState }
         let navigator = SidebarNavigator(
@@ -115,7 +115,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
         let base = Self.home.appendingPathComponent(prefix)
         let gitCalls = LockedBox<Int>(0)
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: prefix)
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let navigator = SidebarNavigator(

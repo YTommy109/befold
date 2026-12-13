@@ -76,7 +76,7 @@ func makeMockedViewerWindowController(
     others: [URL] = [],
     contents: String = "graph TD;",
     zoomStore: ZoomStore? = nil,
-    defaults: UserDefaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests"),
+    storage: any KeyValueStorage = InMemoryKeyValueStorage(),
     openFileElsewhere: @escaping (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void = { _, _, _, _ in },
     externalOpener: @escaping (URL) -> Void = { _ in }
 ) -> ViewerWindowController {
@@ -84,7 +84,7 @@ func makeMockedViewerWindowController(
         file: primary,
         extraFiles: others,
         contents: contents,
-        defaults: defaults,
+        storage: storage,
         zoomStore: zoomStore,
         openFileElsewhere: openFileElsewhere,
         externalOpener: externalOpener
@@ -98,7 +98,7 @@ func makeMockedViewerWindowController(
 /// 許す。**テスト補助の既定値であって、共有インスタンスの受け渡しではない。**
 @MainActor
 func makeViewerWindowDependencies(
-    defaults: UserDefaults,
+    storage: any KeyValueStorage,
     displayDefaults: SidebarDisplayDefaults? = nil,
     diffDisplayPreference: DiffDisplayPreference? = nil,
     zoomStore: ZoomStore? = nil,
@@ -106,15 +106,16 @@ func makeViewerWindowDependencies(
     home: URL = FileManager.default.temporaryDirectory
 ) -> ViewerWindowDependencies {
     ViewerWindowDependencies(
-        displayDefaults: displayDefaults ?? SidebarDisplayDefaults(defaults: defaults),
-        diffDisplayPreference: diffDisplayPreference ?? DiffDisplayPreference(defaults: defaults),
-        findOptionsPreference: FindOptionsPreference(defaults: defaults),
-        headingJumpLevelDefaults: HeadingJumpLevelDefaults(defaults: defaults),
-        codeFontPreference: CodeFontPreference(defaults: defaults),
-        csvNumberFormatPreference: CsvNumberFormatPreference(defaults: defaults),
-        zoomStore: zoomStore ?? ZoomStore(defaults: defaults),
-        sidebarState: SidebarStateStore(defaults: defaults),
-        bookmarkStore: bookmarkStore ?? BookmarkStore(defaults: defaults),
+        displayDefaults: displayDefaults ?? SidebarDisplayDefaults(storage: storage),
+        diffDisplayPreference: diffDisplayPreference ?? DiffDisplayPreference(storage: storage),
+        findOptionsPreference: FindOptionsPreference(storage: storage),
+        headingJumpLevelDefaults: HeadingJumpLevelDefaults(storage: storage),
+        codeFontPreference: CodeFontPreference(storage: storage),
+        csvNumberFormatPreference: CsvNumberFormatPreference(storage: storage),
+        zoomStore: zoomStore ?? ZoomStore(storage: storage),
+        sidebarState: SidebarStateStore(storage: storage),
+        bookmarkStore: bookmarkStore ?? BookmarkStore(storage: storage),
+        settingsStorage: storage,
         home: home
     )
 }

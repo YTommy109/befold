@@ -1,5 +1,6 @@
 import AppKit
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import SwiftUI
@@ -123,12 +124,12 @@ struct SettingsViewSnapshotTests {
     }
 
     private static func renderSettingsView(grouping: Bool = true) throws -> NSBitmapImageRep {
-        let defaults = makeIsolatedDefaults(prefix: "SettingsViewSnapshotTests")
-        let numberPreference = CsvNumberFormatPreference(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let numberPreference = CsvNumberFormatPreference(storage: storage)
         numberPreference.grouping = grouping
         let controller = HostedPanelWindowController(
             rootView: SettingsView(
-                preference: CodeFontPreference(defaults: defaults),
+                preference: CodeFontPreference(storage: storage),
                 onChange: {},
                 numberPreference: numberPreference,
                 onNumberChange: {}

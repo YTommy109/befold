@@ -17,13 +17,13 @@ struct DocumentSurfaceLazyWebViewTests {
     private static var retained: [NSView] = []
 
     private func makeStack(store: ViewerStore, opening: FileType) -> DocumentSurfaceStack {
-        let defaults = makeIsolatedDefaults(prefix: "DocumentSurfaceLazyWebViewTests")
+        let storage = InMemoryKeyValueStorage()
         return DocumentSurfaceStack(
             store: store,
             openingFileType: opening,
             isVisible: true,
-            findOptionsPreference: FindOptionsPreference(defaults: defaults),
-            headingJump: HeadingJumpLevelDefaults(defaults: defaults).binding,
+            findOptionsPreference: FindOptionsPreference(storage: storage),
+            headingJump: HeadingJumpLevelDefaults(storage: storage).binding,
             codeFontFamily: nil,
             codeFontSizePoints: nil,
             csvGrouping: true,
@@ -34,7 +34,7 @@ struct DocumentSurfaceLazyWebViewTests {
             pdfViewProxy: PDFViewProxy(),
             pdfPageIndicator: PDFPageIndicatorModel(pdfViewProxy: PDFViewProxy()),
             pdfActions: PDFSurfaceActions(onZoomChanged: { _ in }, onRotate: { _ in }),
-            diffDisplayPreference: DiffDisplayPreference(defaults: defaults)
+            diffDisplayPreference: DiffDisplayPreference(storage: storage)
         )
     }
 
@@ -51,7 +51,7 @@ struct DocumentSurfaceLazyWebViewTests {
     }
 
     private func makeStore() -> ViewerStore {
-        ViewerStore(defaults: makeIsolatedDefaults(prefix: "DocumentSurfaceLazyWebViewTests"))
+        ViewerStore(settingsStorage: InMemoryKeyValueStorage())
     }
 
     /// 配線の確認は 1 件だけ実階層で見る。判定そのものは下の純関数テストが持つ

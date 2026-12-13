@@ -5,10 +5,10 @@ import Testing
 
 @Suite
 struct PathListDefaultsTests {
-    private let defaults = makeIsolatedDefaults(prefix: "PathListDefaultsTests")
+    private let storage = InMemoryKeyValueStorage()
 
-    private func makeList(limit: Int? = nil) -> PathListDefaults {
-        PathListDefaults(defaults: defaults, key: "PathListDefaultsTestsKey", limit: limit)
+    private func makeList(limit: Int? = nil) -> PathListDefaults<SettingScopes.AppWide> {
+        PathListDefaults(storage: storage, key: .stringArray("PathListDefaultsTestsKey"), limit: limit)
     }
 
     private func url(_ name: String) -> URL {

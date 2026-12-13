@@ -74,7 +74,7 @@ struct SidebarPostSwitchSyncTests {
             DirectoryListing(rootChildren: listings[url.normalizedPathKey] ?? [])
         }
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarPostSwitchSyncTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.layoutMode = .tree }
         let navigator = SidebarNavigator(

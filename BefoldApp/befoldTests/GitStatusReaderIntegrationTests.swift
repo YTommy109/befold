@@ -248,7 +248,7 @@ struct GitStatusReaderIntegrationTests {
             selection: nil,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "GitStatusReaderIntegrationTests")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in
@@ -290,7 +290,7 @@ struct GitStatusReaderIntegrationTests {
             selection: nil,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "GitStatusIndexWatch")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in

@@ -23,9 +23,9 @@ struct ViewerWindowControllerTests {
 
     /// テスト用に隔離済み UserDefaults とモック済み store(実 WKWebView 無し)を注入したコントローラーを作る。
     private func makeController(
-        defaults: UserDefaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
+        storage: any KeyValueStorage = InMemoryKeyValueStorage()
     ) -> ViewerWindowController {
-        ViewerWindowControllerFixture(file: file, defaults: defaults).controller
+        ViewerWindowControllerFixture(file: file, storage: storage).controller
     }
 
     /// 互いに独立した(状態を共有・変更し合わない)初期状態の検証をまとめて
@@ -79,8 +79,8 @@ struct ViewerWindowControllerTests {
 
     @Test("リサイズ完了時にフレームが上位へ通知される")
     func windowFrameIsReportedOnResize() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let fixture = ViewerWindowControllerFixture(file: file, defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let fixture = ViewerWindowControllerFixture(file: file, storage: storage)
         let controller = fixture.controller
         let delegate = MockViewerWindowControllerDelegate()
         controller.delegate = delegate
@@ -97,8 +97,8 @@ struct ViewerWindowControllerTests {
     /// 制御できない。ここが通知すると、その順序依存が復活する。
     @Test("ウィンドウを閉じたときにはフレームを通知しない")
     func windowFrameIsNotReportedOnClose() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let fixture = ViewerWindowControllerFixture(file: file, defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let fixture = ViewerWindowControllerFixture(file: file, storage: storage)
         let controller = fixture.controller
         let delegate = MockViewerWindowControllerDelegate()
         controller.delegate = delegate
@@ -112,15 +112,15 @@ struct ViewerWindowControllerTests {
 
     @Test("initialFrameDescriptor を渡すとそのフレームで開く")
     func windowUsesInjectedInitialFrameDescriptor() throws {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let first = makeController(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let first = makeController(storage: storage)
         let frame = NSRect(x: 120, y: 140, width: 900, height: 700)
         first.window?.setFrame(frame, display: false)
         let descriptor = try #require(first.window?.frameDescriptor)
         first.close()
 
         let second = ViewerWindowControllerFixture(
-            file: file, defaults: defaults, initialFrameDescriptor: descriptor
+            file: file, storage: storage, initialFrameDescriptor: descriptor
         ).controller
         defer { second.close() }
 

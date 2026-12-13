@@ -1,9 +1,11 @@
 ---
 id: TASK-945
 title: 設定の永続化と「窓ごとのライブ値＋アプリ全体の保存値」を汎用の型にまとめる
-status: To Do
-assignee: []
+status: In Progress
+assignee:
+  - '@claude'
 created_date: '2026-12-12T01:31:44Z'
+updated_date: '2026-12-13T04:05:17Z'
 labels:
   - refactor
   - design-audit
@@ -44,3 +46,15 @@ ordinal: 872000
 - [ ] #5 ファイル単位で保存する値（ZoomStore）に件数の上限がある
 - [ ] #6 テストはストアが依存する小さなキー値プロトコルの辞書実装を使い、UserDefaults のサブクラスを使わない
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-13 棚卸し(Explore による調査)の要点と、説明からの訂正:
+- 適用経路は 3 本でなく 2 つの仕組み(makeController の init 引数 / ViewerDisplayOptionsApplier.apply を 3 か所から)。新しいフォルダーの窓は両方を通り二重適用になっている
+- 未設定の区別は 6 通り以上(CsvNumberFormat の as? Bool、SidebarStateStore の object != nil、HeadingJumpLevel の nil と空配列、CodeFont の as? Double、PathListDefaults.hasStoredValue、RecentRepositories の absent/corrupted)。行番号・検索オプション・サイドバーの Bool は区別しない
+- WindowFrameStore の保存値は窓の種類ごと(2 キー)。差分のオン・オフは保存値を持たない設計(TASK-941)で汎用型の対象外
+- 説明に無い保存: HostedPanelWindowController の setFrameAutosaveName(BookmarkManagerWindow / SettingsWindow)、CLI が suiteName の UserDefaults で BookmarkStore を書く、PathKeyedTable(メモリ)にも上限が無い
+- register(defaults:) 0 件、スキーマ版数なし、ZoomStore 上限なし、InMemoryUserDefaults の記述は説明どおり
+分割: 945.1(キー定義とキー値プロトコル、テストの辞書実装 = AC#1/#6)→ 945.2(汎用のライブ値＋保存値 = AC#2)→ 945.3(CLI 上書きと適用経路 = AC#3)。945.4(移行表 = AC#4)と 945.5(ズームの上限 = AC#5)は 945.1 の後なら独立。
+<!-- SECTION:NOTES:END -->

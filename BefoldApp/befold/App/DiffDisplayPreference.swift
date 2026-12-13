@@ -18,17 +18,15 @@ import Foundation
 @MainActor
 @Observable
 final class DiffDisplayPreference {
-    private let defaults: UserDefaults
-    private static let layoutKey = "SourceDiffLayout"
+    private let storage: any KeyValueStorage
 
     /// 差分のレイアウト（1 列 / 左右分割）。
     var layout: ViewerDiffLayout {
-        didSet { defaults.set(layout.rawValue, forKey: Self.layoutKey) }
+        didSet { storage.set(layout, for: SettingKeys.sourceDiffLayout) }
     }
 
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-        let stored = defaults.string(forKey: Self.layoutKey)
-        layout = stored.flatMap(ViewerDiffLayout.init(rawValue:)) ?? .inline
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        layout = storage.value(SettingKeys.sourceDiffLayout)
     }
 }

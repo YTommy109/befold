@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -8,8 +9,8 @@ struct PathKeyedDictionaryTests {
     @Test
     func valueIsNilWhenUnsaved() {
         let dict = PathKeyedDictionary<Double>(
-            defaults: makeIsolatedDefaults(prefix: "PathKeyedDictionaryTests"),
-            key: "Test"
+            storage: InMemoryKeyValueStorage(),
+            key: .pathDictionary("Test")
         )
 
         #expect(dict.value(for: URL(fileURLWithPath: "/files/a.mmd")) == nil)
@@ -18,8 +19,8 @@ struct PathKeyedDictionaryTests {
     @Test
     func setValueRoundTrips() {
         let dict = PathKeyedDictionary<Double>(
-            defaults: makeIsolatedDefaults(prefix: "PathKeyedDictionaryTests"),
-            key: "Test"
+            storage: InMemoryKeyValueStorage(),
+            key: .pathDictionary("Test")
         )
         let url = URL(fileURLWithPath: "/files/a.mmd")
 
@@ -31,8 +32,8 @@ struct PathKeyedDictionaryTests {
     @Test("rename で旧キーの値が新キーへ移り旧キーは消える")
     func migrateValueMovesValueToNewKey() {
         let dict = PathKeyedDictionary<Double>(
-            defaults: makeIsolatedDefaults(prefix: "PathKeyedDictionaryTests"),
-            key: "Test"
+            storage: InMemoryKeyValueStorage(),
+            key: .pathDictionary("Test")
         )
         let old = URL(fileURLWithPath: "/files/old.mmd")
         let new = URL(fileURLWithPath: "/files/new.mmd")
@@ -47,8 +48,8 @@ struct PathKeyedDictionaryTests {
     @Test("旧キーに保存値がない migrate は新キーの既存値を上書きしない")
     func migrateValueWithoutSavedValueIsNoop() {
         let dict = PathKeyedDictionary<Double>(
-            defaults: makeIsolatedDefaults(prefix: "PathKeyedDictionaryTests"),
-            key: "Test"
+            storage: InMemoryKeyValueStorage(),
+            key: .pathDictionary("Test")
         )
         let old = URL(fileURLWithPath: "/files/old.mmd")
         let new = URL(fileURLWithPath: "/files/new.mmd")

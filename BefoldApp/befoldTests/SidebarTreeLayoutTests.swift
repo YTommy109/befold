@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -77,13 +78,13 @@ struct SidebarTreeLayoutTests {
     @Test("表示モードは保存され、次回の読み出しで復元される")
     @MainActor
     func layoutModePersists() {
-        let defaults = makeIsolatedDefaults(prefix: "SidebarTreeLayoutTests-persist")
-        let first = SidebarDisplayDefaults(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let first = SidebarDisplayDefaults(storage: storage)
         #expect(first.settings.layoutMode == .drillDown)
 
         first.record { $0.layoutMode = .tree }
 
-        let restored = SidebarDisplayDefaults(defaults: defaults)
+        let restored = SidebarDisplayDefaults(storage: storage)
         #expect(restored.settings.layoutMode == .tree)
     }
 
@@ -91,16 +92,19 @@ struct SidebarTreeLayoutTests {
     @Test("保存値がツリーならそのままツリーとして読まれる")
     @MainActor
     func layoutModeReadsStoredTreeAsIs() {
-        let defaults = makeIsolatedDefaults(prefix: "SidebarTreeLayoutTests-stored")
-        SidebarDisplayDefaults(defaults: defaults).record { $0.layoutMode = .tree }
+        let storage = InMemoryKeyValueStorage()
+        SidebarDisplayDefaults(storage: storage).record { $0.layoutMode = .tree }
 
-        #expect(SidebarDisplayDefaults(defaults: defaults).settings.layoutMode == .tree)
+        #expect(SidebarDisplayDefaults(storage: storage).settings.layoutMode == .tree)
     }
 
     @Test("保存値が無い・壊れているときはドリルダウンへ倒す")
     func unknownStoredValueFallsBackToDrillDown() {
-        #expect(SidebarLayoutMode.stored(nil) == .drillDown)
-        #expect(SidebarLayoutMode.stored("nonsense") == .drillDown)
-        #expect(SidebarLayoutMode.stored("tree") == .tree)
+        let storage = InMemoryKeyValueStorage()
+        #expect(storage.value(SettingKeys.sidebarLayoutMode) == .drillDown)
+        storage.set("nonsense", forKey: SettingKeys.sidebarLayoutMode.name)
+        #expect(storage.value(SettingKeys.sidebarLayoutMode) == .drillDown)
+        storage.set("tree", forKey: SettingKeys.sidebarLayoutMode.name)
+        #expect(storage.value(SettingKeys.sidebarLayoutMode) == .tree)
     }
 }

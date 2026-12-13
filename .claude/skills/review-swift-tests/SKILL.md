@@ -69,7 +69,7 @@ Swift テストコードをレビューする。
       `TempDir` が UUID 付与と deinit 削除を担う）
 - [ ] `TempDir` を使う非同期テストに `defer { withExtendedLifetime(tmp) {} }` の
       ライフタイム固定があるか（無いと deinit の削除が使用中に走り得る）
-- [ ] 独立した UserDefaults は `makeIsolatedDefaults(prefix:)` を使っているか
+- [ ] 独立した設定の置き場は `InMemoryKeyValueStorage()` を使っているか
       （suiteName + removePersistentDomain の自作は違反）
 - [ ] `Sendable` クロージャからの記録・カウントは `LockedBox` を使っているか
       （`NSLock` + `@unchecked Sendable` のボックス自作は違反）

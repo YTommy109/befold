@@ -20,7 +20,7 @@ struct ViewerWindowControllerExternalURLTests {
         ViewerWindowControllerFixture(
             file: URL(fileURLWithPath: "/mock/a.md"),
             contents: "# doc",
-            defaults: makeIsolatedDefaults(prefix: prefix),
+            storage: InMemoryKeyValueStorage(),
             externalOpener: { url in opened.set(opened.get() + [url]) }
         ).controller
     }

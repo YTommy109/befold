@@ -1,5 +1,6 @@
 import AppKit
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -11,12 +12,12 @@ import Testing
 @Suite
 struct HostedPanelWindowControllerTests {
     private func makeController(placement: HostedPanelPlacement = .centered) -> HostedPanelWindowController {
-        let defaults = makeIsolatedDefaults(prefix: "HostedPanelWindowControllerTests")
+        let storage = InMemoryKeyValueStorage()
         return HostedPanelWindowController(
             rootView: SettingsView(
-                preference: CodeFontPreference(defaults: defaults),
+                preference: CodeFontPreference(storage: storage),
                 onChange: {},
-                numberPreference: CsvNumberFormatPreference(defaults: defaults),
+                numberPreference: CsvNumberFormatPreference(storage: storage),
                 onNumberChange: {}
             ),
             title: "Settings",
@@ -110,10 +111,10 @@ struct HostedPanelWindowControllerTests {
     /// 値が残らないよう、ここで同じ接頭辞の古い値を掃除する。テストはどれも @MainActor の
     /// 同期テストで互いに割り込まないため、実行中の他のテストの値を消すことはない。
     private static func uniqueAutosaveName() -> String {
-        let defaults = UserDefaults.standard
+        let storage = UserDefaults.standard
         let stalePrefix = "NSWindow Frame \(autosavePrefix)"
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(stalePrefix) {
-            defaults.removeObject(forKey: key)
+        for key in storage.dictionaryRepresentation().keys where key.hasPrefix(stalePrefix) {
+            storage.removeObject(forKey: key)
         }
         return autosavePrefix + UUID().uuidString
     }

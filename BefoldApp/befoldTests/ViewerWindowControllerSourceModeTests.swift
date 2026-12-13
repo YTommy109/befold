@@ -24,24 +24,24 @@ struct ViewerWindowControllerSourceModeTests {
     private func makeController(
         file: URL,
         extraFiles: [URL] = [],
-        defaults: UserDefaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests")
+        storage: any KeyValueStorage = InMemoryKeyValueStorage()
     ) -> ViewerWindowController {
         ViewerWindowControllerFixture(
-            file: file, extraFiles: extraFiles, contents: "# hi", defaults: defaults
+            file: file, extraFiles: extraFiles, contents: "# hi", storage: storage
         ).controller
     }
 
-    /// 記憶は窓ごと・アプリの起動限り。同じ defaults を共有していても、別の窓は
+    /// 記憶は窓ごと・アプリの起動限り。同じ storage を共有していても、別の窓は
     /// 前の窓のソース表示を引き継がない(引き継いだら永続化に戻っている)。
     @Test("新しい窓は、別の窓が選んだソース表示を引き継がない")
     func newWindowStartsRenderedRegardlessOfAnotherWindow() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.perWindow")
-        let first = makeController(file: file, defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let first = makeController(file: file, storage: storage)
         first.toggleSourceView(nil)
         #expect(first.isSourceMode)
         first.close()
 
-        let second = makeController(file: file, defaults: defaults)
+        let second = makeController(file: file, storage: storage)
         defer { second.close() }
 
         #expect(!second.isSourceMode)
@@ -146,7 +146,7 @@ struct ViewerWindowControllerSourceModeTests {
     private func makeCodeController(file: URL, extraFiles: [URL]) -> ViewerWindowController {
         ViewerWindowControllerFixture(
             file: file, extraFiles: extraFiles, contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.diff")
+            storage: InMemoryKeyValueStorage()
         ).controller
     }
 
@@ -157,9 +157,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("コード種別で選択済みの source を選び直しても遷移せず、記憶も書かれない")
     func selectingAlreadyShownSourceModeOnCodeFileIsNoOp() async {
         let code = URL(fileURLWithPath: "/mock/sample.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.code")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: code, contents: "let a = 1", defaults: defaults
+            file: code, contents: "let a = 1", storage: storage
         ).controller
         defer { controller.close() }
         // fileType はロード完了時に確定する。確定前は showsCodeContent が false で
@@ -182,9 +182,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("コード種別でも差分への遷移は従来どおり行われる")
     func selectingDiffModeOnCodeFileStillTransitions() {
         let code = URL(fileURLWithPath: "/mock/sample.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.code")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: code, contents: "let a = 1", defaults: defaults
+            file: code, contents: "let a = 1", storage: storage
         ).controller
         defer { controller.close() }
 
@@ -201,9 +201,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("差分表示中の cmd+U 往復で差分表示に戻り、記憶の .diff も残る")
     func toggleSourceViewRoundTripPreservesDiffMode() {
         let code = URL(fileURLWithPath: "/mock/sample.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.roundTrip")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: code, contents: "let a = 1", defaults: defaults
+            file: code, contents: "let a = 1", storage: storage
         ).controller
         defer { controller.close() }
 
@@ -224,9 +224,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("往復の間に source を明示選択したら、その後の cmd+U は差分へ戻らない")
     func explicitSourceSelectionClearsRememberedDiffTarget() {
         let code = URL(fileURLWithPath: "/mock/sample.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.clearTarget")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: code, contents: "let a = 1", defaults: defaults
+            file: code, contents: "let a = 1", storage: storage
         ).controller
         defer { controller.close() }
 
@@ -246,9 +246,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("レンダリング差分中の cmd+U 往復はソース差分を経てレンダリング差分に戻る")
     func toggleSourceViewRoundTripPreservesRenderedDiffMode() {
         let markdown = URL(fileURLWithPath: "/mock/note.md")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.renderedDiff")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: markdown, contents: "# a", defaults: defaults
+            file: markdown, contents: "# a", storage: storage
         ).controller
         defer { controller.close() }
 
@@ -268,9 +268,9 @@ struct ViewerWindowControllerSourceModeTests {
     @Test("⌘1 / ⌘2 は差分を保って側を替え、⌘3 はいまの側のまま差分を外す")
     func sideSelectionKeepsDiffAndDiffToggleDropsIt() {
         let markdown = URL(fileURLWithPath: "/mock/note.md")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.sideAndDiff")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: markdown, contents: "# a", defaults: defaults
+            file: markdown, contents: "# a", storage: storage
         ).controller
         defer { controller.close() }
 
@@ -291,9 +291,9 @@ struct ViewerWindowControllerSourceModeTests {
     func rememberedToggleTargetDoesNotLeakAcrossFiles() {
         let swift1 = URL(fileURLWithPath: "/mock/first.swift")
         let swift2 = URL(fileURLWithPath: "/mock/second.swift")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerSourceModeTests.leak")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: swift1, extraFiles: [swift2], contents: "let a = 1", defaults: defaults
+            file: swift1, extraFiles: [swift2], contents: "let a = 1", storage: storage
         ).controller
         defer { controller.close() }
 

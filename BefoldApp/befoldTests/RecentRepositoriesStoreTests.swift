@@ -5,41 +5,36 @@ import Foundation
 import Testing
 
 /// pruneMissing が「変更が無ければ書き込まない」ことを検証するための、
-/// 書き込み回数を数える UserDefaults ラッパー。makeIsolatedDefaults(InMemoryUserDefaults)と
-/// 同じくディスクに触れない実装(プリミティブを上書き)にした上で書き込み回数だけ記録する。
-private final class WriteCountingUserDefaults: UserDefaults {
+/// 書き込み回数を数える設定の置き場。
+private final class WriteCountingStorage: KeyValueStorage, @unchecked Sendable {
+    private let base = InMemoryKeyValueStorage()
     private let lock = NSLock()
-    private var storage: [String: Any] = [:]
-    private(set) var writeCount = 0
-
-    override func object(forKey defaultName: String) -> Any? {
-        lock.lock(); defer { lock.unlock() }
-        return storage[defaultName]
+    private var count = 0
+    var writeCount: Int {
+        lock.withLock { count }
     }
 
-    override func set(_ value: Any?, forKey defaultName: String) {
-        lock.lock(); defer { lock.unlock() }
-        writeCount += 1
-        if let value {
-            storage[defaultName] = value
-        } else {
-            storage.removeValue(forKey: defaultName)
-        }
+    func object(forKey key: String) -> Any? {
+        base.object(forKey: key)
     }
 
-    override func removeObject(forKey defaultName: String) {
-        lock.lock(); defer { lock.unlock() }
-        storage.removeValue(forKey: defaultName)
+    func set(_ value: Any?, forKey key: String) {
+        lock.withLock { count += 1 }
+        base.set(value, forKey: key)
+    }
+
+    func removeObject(forKey key: String) {
+        base.removeObject(forKey: key)
     }
 }
 
 @Suite
 @MainActor
 struct RecentRepositoriesStoreTests {
-    private let defaults = makeIsolatedDefaults(prefix: "RecentRepositoriesStoreTests")
+    private let storage = InMemoryKeyValueStorage()
 
     private func makeStore(maximumCount: Int = 10) -> RecentRepositoriesStore {
-        RecentRepositoriesStore(defaults: defaults, maximumCount: maximumCount)
+        RecentRepositoriesStore(storage: storage, maximumCount: maximumCount)
     }
 
     private func url(_ name: String) -> URL {
@@ -127,7 +122,7 @@ struct RecentRepositoriesStoreTests {
     @Test("mainRootPath を持たない旧データもデコードでき nil になる")
     func decodesLegacyEntryWithoutMainRootPath() {
         let legacy = Data(#"[{"rootPath":"/Users/test/repoA","label":"repoA"}]"#.utf8)
-        defaults.set(legacy, forKey: "RecentRepositories")
+        storage.set(legacy, forKey: "RecentRepositories")
 
         let entries = makeStore().entries()
 
@@ -246,10 +241,10 @@ struct RecentRepositoriesStoreTests {
     /// pruneMissing が見るのは fileReader.isDirectory だけなので、実ファイルシステムは
     /// 検証価値を持たない。存在するディレクトリだけを持つインメモリ実装で置き換える。
     private func makeStore(
-        defaults: UserDefaults? = nil, existingDirectories: [URL]
+        storage: (any KeyValueStorage)? = nil, existingDirectories: [URL]
     ) -> RecentRepositoriesStore {
         RecentRepositoriesStore(
-            defaults: defaults ?? self.defaults,
+            storage: storage ?? self.storage,
             fileReader: InMemoryFileReader(
                 directories: Set(existingDirectories.map(\.normalizedPathKey))
             )
@@ -273,18 +268,18 @@ struct RecentRepositoriesStoreTests {
     func pruneMissingLeavesCorruptedDataUntouched() async {
         let store = makeStore()
         let corrupted = Data("not valid json".utf8)
-        defaults.set(corrupted, forKey: "RecentRepositories")
+        storage.set(corrupted, forKey: "RecentRepositories")
 
         await store.pruneMissingAsync()
 
-        #expect(defaults.data(forKey: "RecentRepositories") == corrupted)
+        #expect((storage.object(forKey: "RecentRepositories") as? Data) == corrupted)
     }
 
-    @Test("pruneMissingAsync は取り除く対象が無ければ defaults へ書き込まない")
+    @Test("pruneMissingAsync は取り除く対象が無ければ storage へ書き込まない")
     func pruneMissingSkipsWriteWhenNothingIsMissing() async {
         let present = url("present")
-        let spyDefaults = WriteCountingUserDefaults()
-        let store = makeStore(defaults: spyDefaults, existingDirectories: [present])
+        let spyDefaults = WriteCountingStorage()
+        let store = makeStore(storage: spyDefaults, existingDirectories: [present])
         store.record(root: present, label: "kept")
         let writesAfterRecord = spyDefaults.writeCount
 

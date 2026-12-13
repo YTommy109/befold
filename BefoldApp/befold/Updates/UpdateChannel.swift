@@ -6,9 +6,8 @@ enum UpdateChannel: String, Sendable {
     case stable
     case develop
 
-    static func read(from defaults: UserDefaults = .standard) -> UpdateChannel {
-        defaults.string(forKey: "UpdateChannel")
-            .flatMap(UpdateChannel.init(rawValue:)) ?? .stable
+    static func read(from storage: any KeyValueStorage) -> UpdateChannel {
+        storage.value(SettingKeys.updateChannel)
     }
 
     /// Sparkle が参照する appcast フィード URL。

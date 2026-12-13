@@ -13,9 +13,9 @@ import Testing
 struct HeadingJumpLevelDefaultsTests {
     @Test("保存値が無ければ h1 / h2 / h3 すべてが目印になる")
     func defaultsToAllLevelsWhenUnset() {
-        let defaults = makeIsolatedDefaults(prefix: "HeadingJumpLevelDefaultsTests.unset")
+        let storage = InMemoryKeyValueStorage()
 
-        let store = HeadingJumpLevelDefaults(defaults: defaults)
+        let store = HeadingJumpLevelDefaults(storage: storage)
 
         #expect(store.levels == .default)
         #expect(store.levels.levels == [1, 2, 3])
@@ -23,10 +23,10 @@ struct HeadingJumpLevelDefaultsTests {
 
     @Test("3 つとも OFF にした状態は、次に読み直しても既定へ戻らない")
     func keepsEmptySelectionAcrossInstances() {
-        let defaults = makeIsolatedDefaults(prefix: "HeadingJumpLevelDefaultsTests.empty")
-        HeadingJumpLevelDefaults(defaults: defaults).record(HeadingJumpLevels(levels: []))
+        let storage = InMemoryKeyValueStorage()
+        HeadingJumpLevelDefaults(storage: storage).record(HeadingJumpLevels(levels: []))
 
-        let reopened = HeadingJumpLevelDefaults(defaults: defaults)
+        let reopened = HeadingJumpLevelDefaults(storage: storage)
 
         #expect(reopened.levels == HeadingJumpLevels(levels: []))
         #expect(reopened.levels.levels.isEmpty)
@@ -34,10 +34,10 @@ struct HeadingJumpLevelDefaultsTests {
 
     @Test("一部だけ ON にした状態がそのまま復元される")
     func restoresPartialSelection() {
-        let defaults = makeIsolatedDefaults(prefix: "HeadingJumpLevelDefaultsTests.partial")
-        HeadingJumpLevelDefaults(defaults: defaults).record(HeadingJumpLevels(levels: [2]))
+        let storage = InMemoryKeyValueStorage()
+        HeadingJumpLevelDefaults(storage: storage).record(HeadingJumpLevels(levels: [2]))
 
-        let reopened = HeadingJumpLevelDefaults(defaults: defaults)
+        let reopened = HeadingJumpLevelDefaults(storage: storage)
 
         #expect(reopened.levels.levels == [2])
         #expect(reopened.levels.levels.contains(2))
@@ -46,13 +46,13 @@ struct HeadingJumpLevelDefaultsTests {
 
     @Test("記録は後勝ちで、最後に操作した状態が残る")
     func recordsLastWriteWins() {
-        let defaults = makeIsolatedDefaults(prefix: "HeadingJumpLevelDefaultsTests.lastWrite")
-        let store = HeadingJumpLevelDefaults(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let store = HeadingJumpLevelDefaults(storage: storage)
 
         store.record(HeadingJumpLevels(levels: [1]))
         store.record(HeadingJumpLevels(levels: [1, 3]))
 
-        #expect(HeadingJumpLevelDefaults(defaults: defaults).levels.levels == [1, 3])
+        #expect(HeadingJumpLevelDefaults(storage: storage).levels.levels == [1, 3])
     }
 }
 

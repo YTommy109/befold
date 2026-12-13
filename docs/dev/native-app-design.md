@@ -164,6 +164,8 @@ BefoldApp/
 │   │                               # （`referenceContextMenu` 等のブリッジメッセージ名はここ）
 │   ├── ViewerDiffLayout.swift      # git 差分表示のレイアウト（inline / side-by-side）
 │   ├── ViewerRenderOptions.swift   # render() に毎回添える表示オプションのスナップショット
+│   ├── KeyValueStorage.swift / SettingKey.swift / SettingKeys.swift  # 設定の置き場の
+│   │                               # プロトコルと、型付きのキー定義（ADR 0014）
 │   ├── OpenDisposition.swift       # 修飾キー→「開き方」(現在タブ/新規タブ/新規ウィンドウ)の対応表。
 │   │                               # JS ブリッジ経由のクリック・直接 HTML モードの
 │   │                               # decidePolicyFor・サイドバーの行クリック / ⌘Return が
@@ -205,7 +207,8 @@ BefoldApp/
 | コンポーネント | 責務 |
 |---|---|
 | `AppDelegate` | アプリライフサイクルの起点と、メニュー/レスポンダチェーンから呼ばれる `@objc` アクションの受け口。依存の合成と各コーディネータへの転送だけを行い、実装は持たない |
-| `AppStores` | アプリ全体で 1 個ずつ持つ永続化ストアと表示設定の束。束ねた 1 個を配ることで「全体で共有」を構造として保つ |
+| `AppStores` | アプリ全体で 1 個ずつ持つ永続化ストアと表示設定の束。束ねた 1 個を配ることで「全体で共有」を構造として保つ。設定の置き場（`KeyValueStorage`。本番は `AppDelegate` が渡す `UserDefaults.standard`）を受け取り、全ストアへ配る |
+| `SettingKeys`（BefoldKit の `SettingKeys.swift` とアプリの `SettingKeys+App.swift`） | 保存する設定の宣言（キー名・既定値・範囲・保存形式との変換）。ストアは `storage.value(_:)` / `storage.set(_:for:)` で読み書きし、未設定・型違い・知らない値はどれも既定値として読む。直の読み書きとキー名の重複は `scripts/check-setting-keys.sh` が落とす（ADR 0014） |
 | `ActiveViewerProvider` | 「いま操作対象のビューアウィンドウ」を引く手続きの定義点（Quick Open パネル表示中も `NSApp.mainWindow` が元ウィンドウを指す前提をここだけに置く） |
 | `DocumentOpener` | URL をビューアウィンドウで開く唯一の入口。逐次化・ディレクトリ判定（実 FS）・ファイル選択パネル。ディレクトリは中のファイルへ解決せず、その一覧を出す窓（`DocumentlessWindows.openFolder`）で開く（ADR 0013 決定 5） |
 | `MainMenuCoordinator` | メインメニューの組み立てと、Recent / Bookmarks / 最近使ったリポジトリへのデータ供給（各 `NSMenuDelegate` の保持） |

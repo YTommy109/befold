@@ -7,10 +7,10 @@ import Testing
 @Suite
 @MainActor
 struct BookmarkStoreTests {
-    private let defaults = makeIsolatedDefaults(prefix: "BookmarkStoreTests")
+    private let storage = InMemoryKeyValueStorage()
 
     private func makeStore() -> BookmarkStore {
-        BookmarkStore(defaults: defaults)
+        BookmarkStore(storage: storage)
     }
 
     private func url(_ name: String) -> URL {
@@ -171,18 +171,18 @@ struct BookmarkStoreTests {
         #expect(relaunched.library().entry(for: url("a.mmd"))?.displayName == "Alpha")
     }
 
-    /// 汚染回帰ガード(TASK-175): 隔離 defaults 上のブックマーク操作一式が、本番アプリの
+    /// 汚染回帰ガード(TASK-175): 隔離 storage 上のブックマーク操作一式が、本番アプリの
     /// UserDefaults.standard("Bookmarks" と旧キー "BookmarkedPaths")を一切書き換えないことを保証する。
-    /// BookmarkStore.init(defaults:) の既定 .standard を復活させたり、注入を書き忘れて
+    /// BookmarkStore.init(storage:) の既定 .standard を復活させたり、注入を書き忘れて
     /// .standard へフォールバックする経路が再発した場合にここで検知する。
-    @Test("隔離 defaults 上のブックマーク操作は本番 standard の Bookmarks を汚染しない")
+    @Test("隔離 storage 上のブックマーク操作は本番 standard の Bookmarks を汚染しない")
     func isolatedBookmarkOperationsDoNotTouchProductionStandard() {
         let productionKey = "Bookmarks"
         let legacyKey = "BookmarkedPaths"
         let before = UserDefaults.standard.data(forKey: productionKey)
         let legacyBefore = UserDefaults.standard.stringArray(forKey: legacyKey)
 
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "ContaminationGuard"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         store.add(url("guard-a.mmd"))
         store.toggle(url("guard-b.md"))
         store.setAlias("Guard", for: url("guard-a.mmd"))

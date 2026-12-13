@@ -31,7 +31,7 @@ struct SidebarNavigatorSyncAfterSwitchTests {
         childrenLister: @escaping @Sendable (URL, befold.SortOrder, Bool) async -> [FileListEntry]? = { _, _, _ in nil }
     ) -> (SidebarNavigator, SidebarNavigatorStubHost) {
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorSyncAfterSwitchTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.layoutMode = layoutMode }
         let navigator = SidebarNavigator(

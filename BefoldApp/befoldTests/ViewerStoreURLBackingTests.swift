@@ -22,11 +22,11 @@ struct ViewerStoreURLBackingTests {
 
     private func makeStore(onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>) -> ViewerStore {
         ViewerStore(
+            settingsStorage: InMemoryKeyValueStorage(),
             watcherFactory: { _, _, _, onRename in
                 onRenameBox.set(onRename)
                 return MockFileWatcher()
-            },
-            defaults: makeIsolatedDefaults(prefix: "ViewerStoreURLBackingTests")
+            }
         )
     }
 

@@ -10,6 +10,10 @@ per-file へ移す等）変更では、**キーの読み手を消した時点で
 書き手だけを新キーへ差し替えて旧キーを放置すると、ビルドは通り、テストも通り、
 既存ユーザーの設定だけが黙って失われる。
 
+キーは `SettingKeys`（`BefoldKit/SettingKeys.swift` と `befold/App/SettingKeys+App.swift`）に
+宣言し、ストアは `storage.value(_:)` / `storage.set(_:for:)` で読み書きする（TASK-945.1）。
+キー名の重複と廃止キーとの衝突は `scripts/check-setting-keys.sh` が落とす。
+
 変更のたびに次を満たす。
 
 - **旧キーの読み手をすべて洗う。** 新キーを足したら `rg '"<旧キー名>"'` で旧キー
@@ -21,13 +25,14 @@ per-file へ移す等）変更では、**キーの読み手を消した時点で
   積が `.diff` にあたる、という関係を落とさない）。
 - **移行経路は 1 本に畳む。** 既存の一度きり移行があるならそこへ合流させ、
   キーごとに移行関数を増やさない。
-- **旧キーは `removeObject(forKey:)` で必ず削除する。** 移行がスキップされる経路
+- **旧キーは必ず削除する。** 宣言が残るキーは `storage.remove(_:)`、宣言を消したキーは
+  `removeObject(forKey:)` で消す。移行がスキップされる経路
   （新キーが既にある等の早期 return）でも消えるよう `defer` に置く。残した stale キーは
   次に同名のキーを再利用したとき誤って読まれる。
 - **ユニットテストで担保する。** 最低 3 ケース——(a) 旧値あり → 新形式へ移行される、
   (b) 旧値なし → 既定値のまま何も起きない、(c) 移行済み（新キーあり）→ 移行は
-  走らないが stale キーは消える。テストは `makeIsolatedDefaults(prefix:)` の
-  分離された `UserDefaults` 上で書く（standard を汚さない）。
+  走らないが stale キーは消える。テストは `InMemoryKeyValueStorage()` の上で
+  書く（standard を汚さない）。
 
 参考実装（移行しない側）: `AppStores.removeRetiredDisplayStateKeys` が
 「移行先が無いので移行せず、旧キーを一括削除する」形

@@ -41,6 +41,6 @@ final class AppUpdaterController: NSObject {
 
 extension AppUpdaterController: SPUUpdaterDelegate {
     func feedURLString(for updater: SPUUpdater) -> String? {
-        UpdateChannel.read(from: .standard).feedURLString
+        UpdateChannel.read(from: UserDefaults.standard).feedURLString
     }
 }

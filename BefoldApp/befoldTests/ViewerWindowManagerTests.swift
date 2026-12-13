@@ -242,7 +242,7 @@ struct ViewerWindowManagerTests {
         let controller = try #require(fixture.manager.openViewer(for: file))
 
         #expect(controller.initialSidebarCollapsed)
-        #expect(fixture.defaults.object(forKey: "SidebarLastToggledCollapsed") == nil)
+        #expect(fixture.storage.object(forKey: "SidebarLastToggledCollapsed") == nil)
     }
 
     @Test("閉じた状態で開いたことのあるファイルも、再び開くときは最後の操作に従う")

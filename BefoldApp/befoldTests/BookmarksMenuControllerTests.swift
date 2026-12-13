@@ -181,8 +181,8 @@ struct BookmarksMenuControllerTests {
     /// 「表示のたびに欠落を掃除する」実装へ逆戻りしたら落ちるようにする。
     @Test("メニュー表示はブックマークの永続化を一切書き換えない")
     func menuUpdateDoesNotMutatePersistedBookmarks() {
-        let defaults = makeIsolatedDefaults(prefix: "BookmarksMenuControllerTests")
-        let store = BookmarkStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let store = BookmarkStore(storage: storage)
         let missing = URL(fileURLWithPath: "/tmp/deleted-worktree/gone.md")
         store.add(missing)
         let controller = BookmarksMenuController(

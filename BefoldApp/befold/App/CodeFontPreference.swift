@@ -1,3 +1,4 @@
+import BefoldKit
 import Foundation
 
 /// ソースコードビューの等幅フォント設定（ファミリー・サイズ）を UserDefaults に永続化する。
@@ -9,13 +10,11 @@ final class CodeFontPreference {
     /// 既定サイズ。現状の見た目（本文16px × 0.75 = 12px）に近い値。
     static let defaultPoints: Double = 10
 
-    private let defaults: UserDefaults
-    private static let familyKey = "CodeFontFamily"
-    private static let sizeKey = "CodeFontSizePoints"
+    private let storage: any KeyValueStorage
 
     /// nil はシステム既定（ハードコード等幅スタックへフォールバック）。
     var fontFamily: String? {
-        didSet { defaults.set(fontFamily, forKey: Self.familyKey) }
+        didSet { storage.set(fontFamily, for: SettingKeys.codeFontFamily) }
     }
 
     /// nil は未カスタマイズ（CSS 側の calc(本文*0.75) フォールバックへ委ね、
@@ -23,7 +22,7 @@ final class CodeFontPreference {
     var fontSizePoints: Double? {
         didSet {
             guard let points = fontSizePoints else {
-                defaults.removeObject(forKey: Self.sizeKey)
+                storage.remove(SettingKeys.codeFontSizePoints)
                 return
             }
             let clamped = Self.clamp(points)
@@ -31,14 +30,14 @@ final class CodeFontPreference {
                 fontSizePoints = clamped
                 return
             }
-            defaults.set(clamped, forKey: Self.sizeKey)
+            storage.set(clamped, for: SettingKeys.codeFontSizePoints)
         }
     }
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        fontFamily = defaults.string(forKey: Self.familyKey)
-        fontSizePoints = (defaults.object(forKey: Self.sizeKey) as? Double).map(Self.clamp)
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        fontFamily = storage.value(SettingKeys.codeFontFamily)
+        fontSizePoints = storage.value(SettingKeys.codeFontSizePoints).map(Self.clamp)
     }
 
     private static func clamp(_ points: Double) -> Double {

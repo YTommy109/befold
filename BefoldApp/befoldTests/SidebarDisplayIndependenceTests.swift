@@ -59,17 +59,17 @@ struct SidebarDisplayIndependenceTests {
 
     private func makeDefaults(_ suffix: String) -> SidebarDisplayDefaults {
         SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarDisplayIndependenceTests-\(suffix)")
+            storage: InMemoryKeyValueStorage()
         )
     }
 
-    private func makeNavigator(defaults: SidebarDisplayDefaults) -> SidebarNavigator {
+    private func makeNavigator(storage: SidebarDisplayDefaults) -> SidebarNavigator {
         SidebarNavigator(
             currentDirectory: Self.home,
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: defaults,
+            displayDefaults: storage,
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: []) },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
         )
@@ -83,9 +83,9 @@ struct SidebarDisplayIndependenceTests {
     /// 取り直さずに読むだけでは、その回帰を素通しする。
     @Test("一方の窓で変えた表示設定は、一覧を取り直したもう一方の窓にも届かない", arguments: values)
     private func liveValuesStayPerWindow(_ value: DisplayValue) async {
-        let defaults = makeDefaults(value.change.testKey)
-        let changed = makeNavigator(defaults: defaults)
-        let untouched = makeNavigator(defaults: defaults)
+        let storage = makeDefaults(value.change.testKey)
+        let changed = makeNavigator(storage: storage)
+        let untouched = makeNavigator(storage: storage)
         let host = SidebarNavigatorStubHost(currentFileURL: Self.home.appendingPathComponent("a.md"))
         untouched.attach(to: host)
         defer { withExtendedLifetime(host) {} }
@@ -100,13 +100,13 @@ struct SidebarDisplayIndependenceTests {
 
     @Test("変えた値は保存され、その後に開いた窓の初期値になる", arguments: values)
     private func changeIsRecordedAsTheDefaultForNewWindows(_ value: DisplayValue) {
-        let defaults = makeDefaults("record-\(value.change.testKey)")
-        let changed = makeNavigator(defaults: defaults)
+        let storage = makeDefaults("record-\(value.change.testKey)")
+        let changed = makeNavigator(storage: storage)
 
         changed.applyDisplayChange(value.change)
 
-        #expect(value.stored(defaults))
-        #expect(value.live(makeNavigator(defaults: defaults)))
+        #expect(value.stored(storage))
+        #expect(value.live(makeNavigator(storage: storage)))
     }
 }
 

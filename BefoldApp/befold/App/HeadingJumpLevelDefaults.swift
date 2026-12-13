@@ -1,7 +1,7 @@
 import BefoldKit
 import Foundation
 
-/// 文書内ジャンプで目印にする見出しレベルの**アプリ全体の既定値**を UserDefaults に永続化する。
+/// 文書内ジャンプで目印にする見出しレベルの**アプリ全体の既定値**を永続化する。
 ///
 /// 保持する値の意味は「次に開くウィンドウの出発点」であって、開いている窓の現在値ではない
 /// （ADR 0002「窓の状態」。`SidebarDisplayDefaults` と同じ形）。ライブ値は窓ごとの viewer が
@@ -18,17 +18,15 @@ import Foundation
 /// TASK-485.15）。
 @MainActor
 final class HeadingJumpLevelDefaults: HeadingJumpLevelRecording {
-    private let defaults: UserDefaults
-    private static let levelsKey = "HeadingJumpLevels"
+    private let storage: any KeyValueStorage
 
     /// 新しく開くウィンドウの初期値。**読むのは窓の生成時の 1 回だけ。**
     private(set) var levels: HeadingJumpLevels
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        // stringArray はキーが無ければ nil を返す。nil（未設定）は既定へ、
-        // 空配列（3 つとも OFF）はそのまま尊重する。
-        levels = HeadingJumpLevels.stored(defaults.stringArray(forKey: Self.levelsKey))
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        // 未設定は既定へ、空配列（3 つとも OFF）はそのまま尊重する（`SettingKeys.headingJumpLevels`）。
+        levels = storage.value(SettingKeys.headingJumpLevels)
     }
 
     /// 窓へ渡す設定一式。読むのは窓の生成時の 1 回だけ。
@@ -39,6 +37,6 @@ final class HeadingJumpLevelDefaults: HeadingJumpLevelRecording {
     func record(_ levels: HeadingJumpLevels) {
         guard levels != self.levels else { return }
         self.levels = levels
-        defaults.set(levels.storedValue, forKey: Self.levelsKey)
+        storage.set(levels, for: SettingKeys.headingJumpLevels)
     }
 }

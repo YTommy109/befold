@@ -70,8 +70,8 @@ struct DocumentCommandControllerTests {
     @Test("直接 HTML モードで返った倍率だけを、窓のライブ値と保存値の両方へ反映する")
     func persistsZoomReturnedByRenderer() {
         let renderer = FakeDocumentRenderer()
-        let defaults = makeIsolatedDefaults(prefix: "DocumentCommandControllerTests")
-        let zoomStore = ZoomStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let zoomStore = ZoomStore(storage: storage)
         let zoomChanges = ZoomChangeRecorder()
         let controller = makeDocumentCommandController(
             renderer: renderer, zoomStore: zoomStore, zoomChanges: zoomChanges

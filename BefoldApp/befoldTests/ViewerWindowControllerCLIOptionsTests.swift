@@ -19,9 +19,9 @@ struct ViewerWindowControllerCLIOptionsTests {
 
     @Test("CLI の --source/--preview 指定は記憶したソース表示モードより優先される")
     func sourceModeOverrideTakesPrecedenceOverRememberedValue() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", defaults: defaults, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
         ).controller
         defer { controller.close() }
 
@@ -39,7 +39,7 @@ struct ViewerWindowControllerCLIOptionsTests {
         let code = URL(fileURLWithPath: "/mock/sample.swift")
         let controller = ViewerWindowControllerFixture(
             file: image, extraFiles: [code], contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests.diff"),
+            storage: InMemoryKeyValueStorage(),
             displayModeOverride: .diff
         ).controller
         defer { controller.close() }
@@ -57,7 +57,7 @@ struct ViewerWindowControllerCLIOptionsTests {
         let other = URL(fileURLWithPath: "/mock/other.md")
         let controller = ViewerWindowControllerFixture(
             file: file, extraFiles: [other], contents: "# hi",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests.source")
+            storage: InMemoryKeyValueStorage()
         ).controller
         defer { controller.close() }
         controller.documentPresenter.toggleDiff()
@@ -72,10 +72,10 @@ struct ViewerWindowControllerCLIOptionsTests {
 
     @Test("CLI のオプション未指定時は記憶したソース表示モードがそのまま復元される")
     func noSourceModeOverridePreservesRememberedValue() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
         let other = URL(fileURLWithPath: "/mock/other.md")
         let controller = ViewerWindowControllerFixture(
-            file: file, extraFiles: [other], contents: "# hi", defaults: defaults
+            file: file, extraFiles: [other], contents: "# hi", storage: storage
         ).controller
         defer { controller.close() }
         controller.setDisplayMode(.source)
@@ -90,9 +90,9 @@ struct ViewerWindowControllerCLIOptionsTests {
 
     @Test("CLI の --source 上書き中にリネームされても、新 URL が対応形式ならソース表示が維持される")
     func sourceModeOverrideSurvivesRename() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", defaults: defaults, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
         ).controller
         defer { controller.close() }
         #expect(controller.isSourceMode)
@@ -105,9 +105,9 @@ struct ViewerWindowControllerCLIOptionsTests {
 
     @Test("CLI の --source 上書き中でも、リネーム先が非対応形式ならソース表示は解除される")
     func sourceModeOverrideIsDemotedOnUnsupportedRename() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", defaults: defaults, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
         ).controller
         defer { controller.close() }
         #expect(controller.isSourceMode)
@@ -130,28 +130,28 @@ struct ViewerWindowControllerCLIOptionsTests {
     func lineNumbersOverride(
         saved: Bool?, override: Bool?, expectStore: Bool, expectSaved: Bool?
     ) {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
         if let saved {
-            defaults.set(saved, forKey: "ShowLineNumbers")
+            storage.set(saved, forKey: "ShowLineNumbers")
         }
 
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", defaults: defaults, showLineNumbersOverride: override
+            file: file, contents: "# hi", storage: storage, showLineNumbersOverride: override
         ).controller
         defer { controller.close() }
 
         #expect(controller.store.showLineNumbers == expectStore)
         if let expectSaved {
-            #expect(defaults.bool(forKey: "ShowLineNumbers") == expectSaved)
+            #expect((storage.object(forKey: "ShowLineNumbers") as? Bool) == expectSaved)
         }
     }
 
     @Test("CLI の --sort 指定はサイドバーの並び順(FileListModel.sortOrder)に反映される")
     func sortOrderOverrideIsAppliedToFileListModel() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerCLIOptionsTests")
+        let storage = InMemoryKeyValueStorage()
 
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", defaults: defaults, initialSortOrder: .alphabetical
+            file: file, contents: "# hi", storage: storage, initialSortOrder: .alphabetical
         ).controller
         defer { controller.close() }
 

@@ -145,17 +145,17 @@ func makeDocumentCommandController(
     scrollSaves: ScrollSaveRecorder = ScrollSaveRecorder(),
     capabilities: @escaping () -> ViewerCapabilities = { .allEnabledForTesting }
 ) -> DocumentCommandController {
-    let defaults = makeIsolatedDefaults(prefix: "DocumentCommandControllerTests")
+    let storage = InMemoryKeyValueStorage()
     return DocumentCommandController(
         // 面の束ごしに差し込む。宛先の決定は DocumentSurfaces が持つので、
         // ここでフェイクを直接コマンド側へ渡す形は取らない(TASK-564.6)。
         surfaces: DocumentSurfaces(
             webRenderer: renderer,
-            findOptions: FindOptionsPreference(defaults: defaults)
+            findOptions: FindOptionsPreference(storage: storage)
         ),
-        zoomStore: zoomStore ?? ZoomStore(defaults: defaults),
+        zoomStore: zoomStore ?? ZoomStore(storage: storage),
         currentDocument: CurrentDocumentRef(
-            store: ViewerStore(defaults: defaults), initialURL: documentCommandTestURL
+            store: ViewerStore(settingsStorage: storage), initialURL: documentCommandTestURL
         ),
         onZoomChanged: { zoomChanges.values.append($0) },
         onScrollPositionSaved: {

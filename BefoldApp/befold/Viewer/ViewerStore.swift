@@ -193,14 +193,14 @@ final class ViewerStore {
     ///   fileGoneGracePeriod(この値の 5 倍)の導出にも使うため、実際に watcher が使う
     ///   debounce と乖離しない(WatcherFactory の引数として型で渡すため、値の不一致は起きない)。
     init(
+        settingsStorage: any KeyValueStorage,
         watcherFactory: WatcherFactory? = nil,
         watcherDebounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay,
         fileReader: any FileReading = DefaultFileReader(),
         chunkedReaderFactory: ChunkedReaderFactory? = nil,
-        defaults: UserDefaults = .standard,
         clock: any Clock<Duration> = ContinuousClock()
     ) {
-        lineNumbersSetting = ShowLineNumbersSetting(defaults: defaults)
+        lineNumbersSetting = ShowLineNumbersSetting(storage: settingsStorage)
         makeWatcher = watcherFactory ?? { url, debounceDelay, onChange, onRename in
             FileWatcher(path: url, debounceDelay: debounceDelay, onChange: onChange, onRename: onRename)
         }

@@ -15,12 +15,6 @@ import Foundation
 enum SortOrder: String, Sendable, CaseIterable {
     case foldersFirst
     case alphabetical
-
-    /// 保存値・未知の文字列から読む。キーが無い/壊れているときは従来の既定へ倒す。
-    /// `SidebarLayoutMode.stored(_:)` と同じ形。
-    static func stored(_ rawValue: String?) -> SortOrder {
-        rawValue.flatMap(SortOrder.init(rawValue:)) ?? .foldersFirst
-    }
 }
 
 struct FileListEntry: Identifiable, Hashable, Sendable {

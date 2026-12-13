@@ -35,7 +35,7 @@ struct SidebarNavigatorHistoryTests {
             selection: selection,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorHistoryTests")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { url, _, _ in listing(url) },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })

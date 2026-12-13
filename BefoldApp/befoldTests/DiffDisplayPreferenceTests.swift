@@ -6,32 +6,32 @@ import Testing
 
 @MainActor
 struct DiffDisplayPreferenceTests {
-    private func makeDefaults(_ name: String) -> UserDefaults {
-        makeIsolatedDefaults(prefix: "DiffDisplayPreferenceTests.\(name)")
+    private func makeDefaults(_ name: String) -> InMemoryKeyValueStorage {
+        InMemoryKeyValueStorage()
     }
 
     @Test("既定はインライン")
     func defaultsToInline() {
-        let preference = DiffDisplayPreference(defaults: makeDefaults(#function))
+        let preference = DiffDisplayPreference(storage: makeDefaults(#function))
 
         #expect(preference.layout == .inline)
     }
 
     @Test("レイアウトが永続化される")
     func persistsLayout() {
-        let defaults = makeDefaults(#function)
-        let preference = DiffDisplayPreference(defaults: defaults)
+        let storage = makeDefaults(#function)
+        let preference = DiffDisplayPreference(storage: storage)
 
         preference.layout = .sideBySide
 
-        #expect(DiffDisplayPreference(defaults: defaults).layout == .sideBySide)
+        #expect(DiffDisplayPreference(storage: storage).layout == .sideBySide)
     }
 
     @Test("壊れたレイアウト保存値はインラインへ落ちる")
     func fallsBackToInlineForUnknownLayout() {
-        let defaults = makeDefaults(#function)
-        defaults.set("bogus", forKey: "SourceDiffLayout")
+        let storage = makeDefaults(#function)
+        storage.set("bogus", forKey: "SourceDiffLayout")
 
-        #expect(DiffDisplayPreference(defaults: defaults).layout == .inline)
+        #expect(DiffDisplayPreference(storage: storage).layout == .inline)
     }
 }
