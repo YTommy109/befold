@@ -46,6 +46,9 @@ final class ViewerContentState {
     /// UI 側は content が空でまだ何も表示できていない間だけこれを見てインジケータを出す。
     private(set) var isLoading: Bool = false
     private(set) var filePath: URL?
+    /// filePath の文書の窓内 ID(`DocumentRecord.id`)。filePath と同じ着地で確定する。
+    /// リネームでは変わらないので、描画はこれでリネームと別文書への切替を区別する(TASK-947.3)。
+    private(set) var documentID: Int?
     /// HTML の charset 宣言(BOM/meta charset)有無。HTML 直接ロードモードで
     /// webView.load(正規化文字列を注入)/loadFileURL(WebKit に委ねる)を分岐するために使う。
     /// fileType が .html 以外、またはロード失敗時は nil。
@@ -94,10 +97,11 @@ final class ViewerContentState {
     /// 読み直したか」を見るためのもので、内容の同じ別ファイルへの切替を「変化なし」と
     /// 判定すると、本文着地の通知(差分の取り直し・ツールバーの再同期)が出ない(TASK-943)。
     /// filePath はここで先に新しいパスへ進むので、`isUnchanged` でパスを比べても効かない。
-    func finishLoading(url: URL) {
+    func finishLoading(url: URL, documentID: Int?) {
         isLoading = false
         if filePath != url { contentHash = nil }
         filePath = url
+        self.documentID = documentID
     }
 
     /// 段階読み込みで取得したチャンクを追記する(loadMoreLines から)。

@@ -67,4 +67,29 @@ struct DocumentRecordRenameTests {
         #expect(entry?.file?.url.normalizedPathKey == renamed.normalizedPathKey)
         #expect(entry?.selectionURL?.normalizedPathKey == renamed.normalizedPathKey)
     }
+
+    /// 描画は本文の文書 ID で同じ文書かを判定する(TASK-947.3)。ID がリネームで変わると、
+    /// リネーム後の再描画が切替扱いになり、スクロール位置が保存値へ巻き戻る(TASK-401)。
+    @Test("本文の文書 ID はリネームの着地で変わらず、切替の着地で切替先の記録の ID になる")
+    func landedDocumentIDFollowsRecord() async {
+        let fixture = ViewerWindowControllerFixture(file: mermaid, extraFiles: [renamed, swiftFile])
+        let controller = fixture.controller
+        defer { fixture.close() }
+        let documents = controller.documentPresenter.documents
+        await awaitLoad(controller.store)
+        let original = controller.store.contentState.documentID
+        #expect(original != nil)
+        #expect(original == documents.record(for: mermaid)?.documentID)
+
+        fixture.simulateRename(to: renamed)
+        await awaitLoad(controller.store)
+        #expect(controller.store.contentState.filePath?.normalizedPathKey == renamed.normalizedPathKey)
+        #expect(controller.store.contentState.documentID == original)
+        #expect(documents.record(for: renamed)?.documentID == original)
+
+        controller.switchFile(to: swiftFile)
+        await awaitLoad(controller.store)
+        #expect(controller.store.contentState.documentID == documents.record(for: swiftFile)?.documentID)
+        #expect(controller.store.contentState.documentID != original)
+    }
 }

@@ -154,6 +154,7 @@ struct DocumentSurfaceStack: View {
                     contentRevision: store.contentState.contentRevision,
                     fileType: store.contentState.fileType,
                     filePath: store.contentState.filePath,
+                    documentID: store.contentState.documentID,
                     hasDeclaredHTMLCharset: store.contentState.hasDeclaredHTMLCharset,
                     isSourceMode: store.isSourceMode,
                     showLineNumbers: store.showLineNumbers,

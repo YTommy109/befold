@@ -8,6 +8,9 @@ import Testing
 @Suite
 @MainActor
 struct DocumentCommandControllerTests {
+    /// 位置の保存先の文書。窓の記録と同じ型で渡す(往復の後に url を読むため)。
+    private let testDocument = WindowDocuments().recordCreating(for: documentCommandTestURL)
+
     @Test("能力が無ければ、ユーザー操作はレンダラへ届かない")
     func blocksDocumentCommandsWithoutCapability() {
         let renderer = FakeDocumentRenderer()
@@ -100,11 +103,11 @@ struct DocumentCommandControllerTests {
         let controller = makeDocumentCommandController(renderer: renderer, scrollSaves: scrollSaves)
 
         renderer.scrollPosition = nil
-        controller.saveCurrentScrollPosition(for: documentCommandTestURL, mode: .rendered)
+        controller.saveCurrentScrollPosition(for: testDocument, mode: .rendered)
         #expect(scrollSaves.saves.isEmpty)
 
         renderer.scrollPosition = 42
-        controller.saveCurrentScrollPosition(for: documentCommandTestURL, mode: .rendered)
+        controller.saveCurrentScrollPosition(for: testDocument, mode: .rendered)
         let expected = ScrollSaveRecorder.Save(
             position: 42, url: documentCommandTestURL, mode: .rendered
         )
@@ -122,11 +125,11 @@ struct DocumentCommandControllerTests {
 
         // 取得できなければ保存も通知もしない
         renderer.scrollPosition = nil
-        controller.saveCurrentScrollPosition(for: documentCommandTestURL, mode: .rendered)
+        controller.saveCurrentScrollPosition(for: testDocument, mode: .rendered)
         #expect(scrollSaves.saves.isEmpty)
 
         renderer.scrollPosition = 42
-        controller.saveCurrentScrollPosition(for: documentCommandTestURL, mode: .source)
+        controller.saveCurrentScrollPosition(for: testDocument, mode: .source)
 
         #expect(scrollSaves.saves.count == 1)
         #expect(scrollSaves.saves.first?.position == 42)
@@ -138,15 +141,24 @@ struct DocumentCommandControllerTests {
     // - 統合バーの単一入口(TASK-485.19.5) → DocumentCommandController+OpenBarTests.swift
     // - 文書内ジャンプの可否と失効の同期 → DocumentCommandController+JumpTests.swift
 
-    @Test("rename の追随は状態の反映なので能力で止めない")
-    func noteRenameIsForwardedRegardlessOfCapability() {
+    /// 位置の取得は JS の往復を挟む。往復の間にリネームされたら、応答は新しいパスへ届く。
+    /// URL を往復の前に捕まえていた頃は古いパスへ届き、記憶が古いパスの記録を作り直した(TASK-947.3)。
+    @Test("位置の取得の往復中にリネームされたら、新しいパスで通知する")
+    func scrollPositionReplyFollowsRenameDuringRoundTrip() {
         let renderer = FakeDocumentRenderer()
-        let controller = makeDocumentCommandController(renderer: renderer, capabilities: { .none })
-        let renamed = URL(fileURLWithPath: "/tmp/b.md")
+        let scrollSaves = ScrollSaveRecorder()
+        let controller = makeDocumentCommandController(renderer: renderer, scrollSaves: scrollSaves)
+        let documents = WindowDocuments()
+        let document = documents.recordCreating(for: documentCommandTestURL)
+        let renamed = URL(fileURLWithPath: "/tmp/renamed.md")
+        renderer.scrollPosition = 42
+        renderer.holdsScrollReply = true
 
-        controller.noteRename(from: documentCommandTestURL, to: renamed)
+        controller.saveCurrentScrollPosition(for: document, mode: .rendered)
+        documents.rename(from: documentCommandTestURL, to: renamed)
+        renderer.heldScrollReply?()
 
-        #expect(renderer.commands == [.noteRename(old: documentCommandTestURL, new: renamed)])
+        #expect(scrollSaves.saves.map(\.url) == [renamed])
     }
 
     @Test("isDirectHTMLMode はレンダラの値をそのまま反映する")

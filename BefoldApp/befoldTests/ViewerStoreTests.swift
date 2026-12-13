@@ -97,11 +97,11 @@ struct ViewerStoreTests {
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
-        store.openFile(file1)
+        store.openFile(file1, documentID: 1)
         #expect(stopCount == 0)
 
         let file2 = URL(fileURLWithPath: "/files/b.mmd")
-        store.openFile(file2)
+        store.openFile(file2, documentID: 1)
         #expect(stopCount == 1)
 
         store.close()
@@ -118,7 +118,7 @@ struct ViewerStoreTests {
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         #expect(stopCount == 0)
 
         store.close()

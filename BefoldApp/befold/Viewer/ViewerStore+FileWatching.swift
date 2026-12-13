@@ -8,14 +8,15 @@ import Foundation
 extension ViewerStore {
     /// 指定 URL のファイルを開き、ファイル監視を開始する。
     /// 既に別のファイルを開いている場合は、先に監視を停止してから切り替える。
-    func openFile(_ url: URL) {
+    /// documentID は窓内の文書 ID(`DocumentRecord.id`)。描画はこれで同じ文書かを判定する。
+    func openFile(_ url: URL, documentID: Int) {
         fileGoneWatchdog.cancel()
         fileWatcher?.stop()
         // 差分は表示中ファイルに紐づくため、対象が変わった時点で捨てる。
         // 取得は非同期で、着地までの間ここに残っていると前のファイルの差分が
         // 新しいファイルの内容として描画される。
         diffContent = .unavailable
-        setPendingURL(url)
+        setPendingURL(url, documentID: documentID)
         pendingFileType = FileType(url: url)
         loadContent()
 
@@ -45,7 +46,8 @@ extension ViewerStore {
     /// apply() で content と同時にのみ更新する(ViewerStore の pendingURL / pendingFileType 参照)。
     private func handleRename(to newURL: URL) {
         let oldURL = pendingURL
-        setPendingURL(newURL)
+        // 同じ文書のままなので文書 ID は保つ(描画がリネームを切替と取り違えない)。
+        setPendingURL(newURL, documentID: pendingDocumentID)
         pendingFileType = FileType(url: newURL)
         loadContent()
         if let oldURL {

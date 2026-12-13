@@ -161,23 +161,11 @@ public enum ViewerBridge {
         "\(global) = \(jsonLiteral(value) ?? fallback);"
     }
 
-    /// 指定行をソース表示の先頭へ出す要求を JS 側へ渡すスクリプト。JS 側は文書パスつきで保留し、
+    /// 指定行をソース表示の先頭へ出す要求を JS 側へ渡すスクリプト。JS 側は文書 ID つきで保留し、
     /// 描画・追記・読み込み状態の変化のたびに満たせるか試す(reveal-line.ts)。
     /// 行は 1 以上に丸める(0 や負の値は先頭行として扱う)。
-    public static func revealLineScript(_ request: LineRevealRequest) -> String? {
-        guard let path = jsonLiteral(request.path) else { return nil }
-        return "_mmdRevealLine(\(path), \(max(request.line, 1)))"
-    }
-
-    /// ファイルの rename / move を JS 側の文書パスへ追随させるスクリプト。
-    /// DOM は同一文書のまま名前だけが変わるため、render を経ずに即時差し替える。
-    /// JS 側は現在値・予告値のうち from に一致するものだけを to へ書き換える
-    /// (不一致 = 別文書へ切替中なら何もしない)。
-    public static func renameDocPathScript(from oldURL: URL, to newURL: URL) -> String {
-        guard let fromPath = jsonLiteral(oldURL.normalizedPathKey),
-              let toPath = jsonLiteral(newURL.normalizedPathKey)
-        else { return ";" }
-        return "_mmdRenameDocPath(\(fromPath), \(toPath))"
+    public static func revealLineScript(_ request: LineRevealRequest) -> String {
+        "_mmdRevealLine(\(request.documentID), \(max(request.line, 1)))"
     }
 
     /// 現在のスクロール位置(scrollTop)を同期的に取得するスクリプト。ファイル/モード

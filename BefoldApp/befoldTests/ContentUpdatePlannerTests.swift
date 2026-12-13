@@ -21,7 +21,7 @@ struct ContentUpdatePlannerTests {
     ) -> ContentUpdateInput {
         ContentUpdateInput(
             content: "# doc", contentRevision: contentRevision, fileType: .markdown,
-            filePath: filePath, hasDeclaredHTMLCharset: nil, isSourceMode: isSourceMode,
+            filePath: filePath, documentID: nil, hasDeclaredHTMLCharset: nil, isSourceMode: isSourceMode,
             showLineNumbers: false, truncation: truncation, generation: 1, diffState: diffState
         )
     }

@@ -5,7 +5,7 @@ import { buildLineNumberRows, codeChunkInnerHtml, lastLines } from './code-html.
 import { csvRowsHtml, csvSourceInnerHtml, parseCsv } from './csv-html.js';
 import { _mmdCsvNumberFormat } from './csv-number-format.js';
 import { prepareCsvResize, installCsvResize } from './csv-resize.js';
-import { _mmdDocPath } from './doc-path.js';
+import { _mmdDocID } from './doc-id.js';
 import { _mmdChunkTail, _mmdCsvColumns, _mmdDocument } from './document-state.js';
 import { _mmdFind } from './find.js';
 import { _mmdJump } from './jump.js';
@@ -72,11 +72,11 @@ async function render(
   lang = adoptRenderOptions(options, lang);
   _mmdLatestRender += 1;
   var generation = _mmdLatestRender;
-  // 予告されていた文書パスをここで採用する。以後の per-file な通知(倍率)は
-  // このパスをキーにする。render 開始より前に採用すると、まだ旧文書が DOM に
-  // 出ている間の通知が新パスのキーで保存される。
-  _mmdDocPath.adoptPending();
-  prepareCsvResize(_mmdDocPath.current());
+  // 予告されていた文書 ID をここで採用する。以後の文書ごとの通知(倍率)は
+  // この ID を載せる。render 開始より前に採用すると、まだ旧文書が DOM に
+  // 出ている間の通知が新しい文書の ID で保存される。
+  _mmdDocID.adoptPending();
+  prepareCsvResize(_mmdDocID.current());
   // 描画の着地まで（mermaid の描画を await する間）DOM は既に差し替わっている。
   // 目印の列は列そのものが状態なので、ここで捨てておかないと前の文書の
   // n/N と現在位置ハイライトがその間ずっと表示され続ける。
@@ -154,7 +154,7 @@ async function render(
     if (csvTable) installCsvResize(csvTable);
   }
   var modeJustSwitched = _mmdFindRefreshAfterRender();
-  var docSwitched = _mmdDocPath.land();
+  var docSwitched = _mmdDocID.land();
   _mmdApplyZoom();
   _mmdRestoreScrollPosition(fallbackScrollTop);
   // 復元位置より後: 別ファイルへ切り替えたら、ジャンプの先頭の目印を復元位置より優先して見せる。

@@ -42,7 +42,7 @@ enum ViewerWindowAssembler {
         )
         controller.sidebar.refreshFileList()
         wireStoreCallbacks(for: controller)
-        if let fileURL { controller.store.openFile(fileURL) }
+        if let fileURL { controller.documentPresenter.openDocument(fileURL) }
     }
 
     /// ツールバーを作って取り付ける。**種別が持たないなら作らない**(TASK-593.2)。

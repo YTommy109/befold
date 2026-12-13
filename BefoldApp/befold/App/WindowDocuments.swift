@@ -17,13 +17,17 @@ final class DocumentRecord {
         didSet { key = url.normalizedPathKey }
     }
 
+    /// 窓の中での文書 ID。リネームでは変わらない。描画へ渡し、WebView からの通知が
+    /// どの文書のものかをこれで引き当てる(`WindowDocuments.record(withID:)` / TASK-947.3)。
+    let documentID: Int
     /// 照合用の正規化パス。`url` が変わったときにだけ計算し直す(照合のたびに解決しない)。
     private(set) var key: String
     /// この文書の表示の記憶。読み書きするのは `WindowPresentationMemory` だけ。
     var presentation = DocumentPresentationState()
 
-    fileprivate init(url: URL) {
+    fileprivate init(url: URL, documentID: Int) {
         self.url = url
+        self.documentID = documentID
         key = url.normalizedPathKey
     }
 }
@@ -36,6 +40,8 @@ final class DocumentRecord {
 @MainActor
 final class WindowDocuments {
     private var records: [DocumentRecord] = []
+    /// 次に作る記録の ID。記録を一覧から外しても戻さない(外した記録の ID を別の文書へ使い回さない)。
+    private var nextID = 1
 
     init() {}
 
@@ -45,10 +51,16 @@ final class WindowDocuments {
         return records.first { $0.key == key }
     }
 
+    /// ID の記録。一覧から外れていれば nil。
+    func record(withID documentID: Int) -> DocumentRecord? {
+        records.first { $0.documentID == documentID }
+    }
+
     /// url の記録。無ければ作る(書く経路と、文書を参照として持つ経路が使う)。
     func recordCreating(for url: URL) -> DocumentRecord {
         if let existing = record(for: url) { return existing }
-        let created = DocumentRecord(url: url)
+        let created = DocumentRecord(url: url, documentID: nextID)
+        nextID += 1
         records.append(created)
         return created
     }

@@ -16,7 +16,7 @@ struct ViewerStoreLoadingTests {
         reader.setFile("reload fixture", at: file)
         let store = makeStore(reader: reader)
         defer { store.close() }
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         await awaitLoad(store)
         let initialRevision = store.contentState.contentRevision
 
@@ -43,7 +43,7 @@ struct ViewerStoreLoadingTests {
         reader.setFile("# Hello", at: file)
 
         let store = makeStore(reader: reader)
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         #expect(store.contentState.isLoading)
 
         await awaitLoad(store)
@@ -59,7 +59,7 @@ struct ViewerStoreLoadingTests {
         reader.setFile("# Hello", at: file)
 
         let store = makeStore(reader: reader)
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         #expect(store.contentState.isLoading)
 
         store.close()

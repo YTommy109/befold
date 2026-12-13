@@ -20,8 +20,11 @@ const DIFF = [
   '',
 ].join('\n');
 
+// 文書 ID は Swift が窓の中で振る番号。ここではパスに見立てた名前ごとに決める。
+const DOC_IDS: Record<string, number> = { '/a.txt': 2, '/b.txt': 1 };
+
 async function renderDiffFile(loaded: LoadedViewer, path: string) {
-  loaded.main._mmdDocPath.setPending(path);
+  loaded.main._mmdDocID.setPending(DOC_IDS[path]!);
   loaded.main._mmdScroll.setRestore(0);
   loaded.main._mmdViewOptions.setDiff(DIFF);
   await loaded.main.render('dummy', 'plaintext');
@@ -55,7 +58,7 @@ async function openOnSecondBlock() {
   return loaded;
 }
 
-// バーを開いたままサイドバーで別ファイルへ移ったとき。Swift は文書パスの予告・
+// バーを開いたままサイドバーで別ファイルへ移ったとき。Swift は文書 ID の予告・
 // 復元位置の予告・render を順に送る（ViewerScriptDispatcher.applyRender）。
 describe('別ファイルへの切り替え', () => {
   test('先頭の目印へ戻り、復元位置より後にそこへスクロールする', async () => {
@@ -68,6 +71,8 @@ describe('別ファイルへの切り替え', () => {
     expect(events).toEqual(['restore', 'reveal:0']);
   });
 
+  // リネームも同じ文書 ID のままの再描画なので、ここに入る（パスで追っていた頃は、
+  // リネーム後の描画が切り替えとして着地して先頭の目印へ戻っていた / TASK-947.3）。
   test('同じファイルの再描画では位置を保ち、スクロールしない', async () => {
     const loaded = await openOnSecondBlock();
     const events = trackScrolls(loaded);
@@ -88,13 +93,13 @@ describe('別ファイルへの切り替え', () => {
     expect(events).toEqual(['restore']);
   });
 
-  // 切り替えの描画が着地する前に、同じパスの次の描画に追い越されても、
+  // 切り替えの描画が着地する前に、同じ文書の次の描画に追い越されても、
   // 着地した描画は前に着地した文書と比べるので切り替えとして扱う。
   test('切り替えの描画が追い越されても先頭へ着地する', async () => {
     const loaded = await openOnSecondBlock();
     const events = trackScrolls(loaded);
 
-    loaded.main._mmdDocPath.setPending('/b.txt');
+    loaded.main._mmdDocID.setPending(1);
     loaded.main._mmdViewOptions.setDiff(DIFF);
     const superseded = loaded.main.render('dummy', 'plaintext');
     await renderDiffFile(loaded, '/b.txt');

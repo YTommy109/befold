@@ -26,7 +26,6 @@ final class FakeDocumentRenderer: DocumentRendering {
         case print(jobTitle: String)
         case currentScrollPosition
         case rotate(degrees: Int)
-        case noteRename(old: URL, new: URL)
     }
 
     private(set) var commands: [Command] = []
@@ -35,6 +34,9 @@ final class FakeDocumentRenderer: DocumentRendering {
     var zoomAfterChange: Double?
     /// currentScrollPosition が返す値。nil なら completion を呼ばない。
     var scrollPosition: Double?
+    /// true のあいだ、スクロール位置の応答を返さずに `heldScrollReply` へ溜める(往復の途中を作る)。
+    var holdsScrollReply = false
+    private(set) var heldScrollReply: (() -> Void)?
 
     /// いまの回転角。`rotate` が積み上げる。
     private(set) var currentRotation = 0
@@ -94,11 +96,8 @@ final class FakeDocumentRenderer: DocumentRendering {
     func currentScrollPosition(_ completion: @escaping (Double) -> Void) {
         commands.append(.currentScrollPosition)
         guard let scrollPosition else { return }
-        completion(scrollPosition)
-    }
-
-    func noteRename(from oldURL: URL, to newURL: URL) {
-        commands.append(.noteRename(old: oldURL, new: newURL))
+        guard holdsScrollReply else { return completion(scrollPosition) }
+        heldScrollReply = { completion(scrollPosition) }
     }
 }
 

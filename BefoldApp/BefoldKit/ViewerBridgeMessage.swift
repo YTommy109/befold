@@ -12,8 +12,8 @@ import Foundation
 /// (整合性は ViewerBridgeContractTests がソースを読んで検証する)。
 public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
     /// JS 側で全体ズーム倍率が変わったとき。
-    /// payload: { zoom: Double, path: String | null }
-    /// path は倍率を読んだ時点で DOM に出ていた文書のパス(render の表示オプション docPath で予告した値)。
+    /// payload: { zoom: Double, document: Int | null }
+    /// document は倍率を読んだ時点で DOM に出ていた文書の ID(render の表示オプション docID で予告した値)。
     case zoomChanged
 
     /// JS 側で検索トグル(大文字小文字区別・単語マッチ・正規表現)が変わったとき。
@@ -81,12 +81,13 @@ public enum ViewerBridgeMessage: String, CaseIterable, Sendable {
         /// zoomChanged のキー。
         public enum ZoomChanged: String, CaseIterable, Sendable {
             case zoom
-            /// その倍率が属する文書のパス。JS が倍率を読むのと同じターンで読んで
+            /// その倍率が属する文書の ID。JS が倍率を読むのと同じターンで読んで
             /// 載せるため、evaluateJavaScript のキューや postMessage 配達の遅延と
             /// 無関係に実 DOM の文書と一致する(Swift 側の描画済みミラーからの推定を
             /// やめた理由 = TASK-393)。切替直後に配達された通知が切替先のキーを
             /// 汚すのを防ぐ(TASK-391)。文書が定まらない間(描画前)は null。
-            case path
+            /// パスでなく ID なので、リネームで付け替える必要が無い(TASK-947.3)。
+            case document
         }
 
         /// findOptionsChanged のキー。

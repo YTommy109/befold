@@ -77,7 +77,7 @@ struct ViewerStoreFileTypeConsistencyTests {
         #expect(store.contentState.fileType == .html)
         #expect(store.contentState.filePath == htmlFile)
 
-        store.openFile(cssFile)
+        store.openFile(cssFile, documentID: 1)
         // 読み込み完了前は、旧ファイルの filePath/fileType/content が組のまま残るべき
         // (filePath だけ新ファイルを指し、fileType/content が旧ファイルのままという
         // 中間状態は許されない)。

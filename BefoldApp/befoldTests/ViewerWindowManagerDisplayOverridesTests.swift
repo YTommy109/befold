@@ -148,7 +148,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let opened = try #require(fixture.manager.openViewer(for: file, options: options))
         let first = try #require(opened.store.revealLineRequest)
         #expect(first.line == 12)
-        #expect(first.path == file.normalizedPathKey)
+        #expect(first.documentID == opened.documentPresenter.documents.record(for: file)?.documentID)
 
         // 同じ行を続けて指定しても、通し番号が進むので再配達される。
         fixture.manager.openViewer(for: file, options: options)

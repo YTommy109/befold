@@ -14,21 +14,21 @@ var LIVE_RESIZE_MAX_ROWS = 2000;
 var widths: number[] = [];
 // widths のうち、ユーザーが変えた列の幅。自動の幅は内容から決まるので再描画で捨てる。
 var manualWidths = new Map<number, number>();
-var path: string | null = null;
+var docID: number | null = null;
 var cancelDrag: (() => void) | undefined;
 
-// 手動の幅の持ち主は文書のパス。同じパスの再描画（保存による内容変更・表示切替）では保持する。
-// パス不明（null）は別文書かもしれないので、常に捨てる。自動の幅は再描画のたびに測り直す。
+// 手動の幅の持ち主は文書（ID）。同じ文書の再描画（保存による内容変更・表示切替・リネーム）では
+// 保持する。文書不明（null）は別文書かもしれないので、常に捨てる。自動の幅は再描画のたびに測り直す。
 // チャンク追記はここを通らないので、読んでいる表の幅は動かない。
-function prepareCsvResize(newPath: string | null): void {
+function prepareCsvResize(newDocID: number | null): void {
   cancelDrag?.();
   removeCsvScrollbar();
-  if (newPath === null || path !== newPath) manualWidths.clear();
+  if (newDocID === null || docID !== newDocID) manualWidths.clear();
   widths = [];
   manualWidths.forEach((width, column) => {
     widths[column] = width;
   });
-  path = newPath;
+  docID = newDocID;
 }
 
 function applyWidths(table: HTMLTableElement): void {

@@ -48,9 +48,10 @@ struct ViewerRendererContentUpdateIntegrationTests {
         let markdownURL = URL(fileURLWithPath: "/tmp/task336-abort/doc.md")
         let fileReader = SlowFileReader.makeGatedImageFileReader(markdownURL: markdownURL)
         let content = "![alt](gated.png)"
+        let document = RenderDocument(url: markdownURL, documentID: nil)
         let update = {
             renderer.updateContent(
-                content, contentRevision: 1, fileType: .markdown, filePath: markdownURL,
+                content, contentRevision: 1, fileType: .markdown, document: document,
                 hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
                 truncation: Self.truncation
             )
@@ -97,7 +98,7 @@ struct ViewerRendererContentUpdateIntegrationTests {
         // (差分を実際に反映させれば同じ式が本文を返す)。
         renderer.diffState = ViewerRenderer.DiffState(text: diffText, layout: .inline)
         renderer.updateContent(
-            content, contentRevision: 2, fileType: .markdown, filePath: markdownURL,
+            content, contentRevision: 2, fileType: .markdown, document: document,
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
             truncation: Self.truncation
         )

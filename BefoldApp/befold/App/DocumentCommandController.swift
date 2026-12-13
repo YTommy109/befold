@@ -187,28 +187,20 @@ final class DocumentCommandController {
 
     // MARK: - Scroll position
 
-    /// 現在のスクロール位置を問い合わせ、指定した URL・モードのキーごと窓へ通知する。
+    /// 現在のスクロール位置を問い合わせ、指定した文書・モードのキーごと窓へ通知する。
     /// 現在の表示状態に依存せず呼び出し側が指定したキーを載せるだけで、いつ呼ぶべきか
     /// (切替前でなければならない)の判断は呼び出し側が負う
     /// (ViewerWindowController.saveScrollPositionBeforeTransition 参照)。
     ///
     /// 保存キーは「その位置が属する文書」を呼び出し側が指定する。現在表示中の fileURL は
     /// 参照しない(現在値を参照すると切替直後に別文書のキーへ書く = TASK-400)。
+    /// 文書は URL ではなく記録で受け、応答が届いた時点の `url` で通知する。往復の間に
+    /// リネームされても新しいパスへ届く(古いパスで記録を作り直さない = TASK-947.3)。
     /// **記憶へ位置が届く経路はこれ 1 本**(TASK-574.3)。かつては web 面だけが、
     /// スクロールのたびに JS から送る継続通知も併せ持っていた。
-    func saveCurrentScrollPosition(for url: URL, mode: ViewerBridge.ViewMode) {
+    func saveCurrentScrollPosition(for document: DocumentRecord, mode: ViewerBridge.ViewMode) {
         renderer.currentScrollPosition { [onScrollPositionSaved] position in
-            onScrollPositionSaved(position, url, mode)
-        }
-    }
-
-    // MARK: - Rename
-
-    /// ファイルの rename / move を描画状態へ追随させる(詳細は DocumentRendering.noteRename)。
-    /// ユーザー操作ではなく状態の追随なので、applyCodeFont と同じく能力では止めない。
-    func noteRename(from oldURL: URL, to newURL: URL) {
-        for surface in surfaces.syncingAll {
-            surface.noteRename(from: oldURL, to: newURL)
+            onScrollPositionSaved(position, document.url, mode)
         }
     }
 }

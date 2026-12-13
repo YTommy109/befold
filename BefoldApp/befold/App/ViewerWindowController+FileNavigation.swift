@@ -90,7 +90,7 @@ extension ViewerWindowController {
         // fileExists を確認済みなので store.openFile が予約した非同期読み込みは必ず完了に達し、
         // その時点で onContentReloaded → refreshUIState() が発火する
         // (読み込み完了までは切替前の表示状態が残る)。ここでの明示呼び出しは不要。
-        store.openFile(newURL)
+        documentPresenter.openDocument(newURL)
         // 提示開始(ファイル切替)。applyDisplayMode の後に呼ぶこと。復元するスクロール位置は
         // 切替先の表示モードに紐付くキーから引くため、モードが確定している必要がある。
         beginPresentingDocument(at: newURL)
@@ -107,12 +107,9 @@ extension ViewerWindowController {
         // 永続の倍率は保存値を移す。窓の生存期間だけの記憶は文書の記録を参照しているので、
         // 記録の URL を書き換えるだけで済む(TASK-947.2)。
         zoomStore.migrateZoom(from: oldURL, to: newURL)
+        // 描画へは何も知らせない。描画は文書 ID で同じ文書かを判定し、ID はリネームで
+        // 変わらない(リネーム後の再描画が切替扱いにならない = TASK-401 / TASK-947.3)。
         documentPresenter.documents.rename(from: oldURL, to: newURL)
-        // 描画状態(描画済みミラー・JS 側の文書パス)も同じ同期区間で新パスへ追随させる。
-        // 呼ばないと、リネーム再描画がファイル切替として扱われてスクロール位置が
-        // 提示開始時の保存値へ巻き戻り(TASK-401)、再描画確定までのスクロール通知が
-        // migrate 済みの旧パスのキーへ保存される(TASK-393)。
-        documentCommands.noteRename(from: oldURL, to: newURL)
         // 内容は不変なのでビューモードは維持する。ただし対応形式が変わり
         // (例: .md → .png)そのモードが成立しなくなる場合は降格する。
         // store.handleRename が予約した非同期読み込みの完了後に onContentReloaded が

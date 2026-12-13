@@ -46,7 +46,7 @@ struct ViewerRendererRenderRaceTests {
 
         // 1回目: 直接HTMLモードから離脱し、viewer.html の再ロードを開始する。
         renderer.updateContent(
-            "# hello", contentRevision: 7, fileType: .markdown, filePath: fileA,
+            "# hello", contentRevision: 7, fileType: .markdown, document: RenderDocument(url: fileA, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false, truncation: Self.truncation
         )
         #expect(renderer.readiness.isReady == false)
@@ -54,7 +54,7 @@ struct ViewerRendererRenderRaceTests {
         // 2回目: 再ロード中に同じ対象で再発火し、単一スロットの pendingUpdate を上書きする
         // (FileWatcher の onChange や isLoading トグル等による再発火を模す)。
         renderer.updateContent(
-            "# hello", contentRevision: 7, fileType: .markdown, filePath: fileA,
+            "# hello", contentRevision: 7, fileType: .markdown, document: RenderDocument(url: fileA, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false, truncation: Self.truncation
         )
 
@@ -88,7 +88,8 @@ struct ViewerRendererRenderRaceTests {
         let fileReader = SlowFileReader.makeGatedImageFileReader(markdownURL: markdownURL)
         let update = {
             renderer.updateContent(
-                "![alt](gated.png)", contentRevision: 1, fileType: .markdown, filePath: markdownURL,
+                "![alt](gated.png)", contentRevision: 1, fileType: .markdown,
+                document: RenderDocument(url: markdownURL, documentID: nil),
                 hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
                 truncation: Self.truncation
             )
@@ -144,12 +145,14 @@ struct ViewerRendererRenderRaceTests {
 
         // 1回目: 画像参照ありの content。埋め込みが releaseGate 解放まで完了しない。
         renderer.updateContent(
-            "![alt](gated.png)", contentRevision: 1, fileType: .markdown, filePath: markdownURL,
+            "![alt](gated.png)", contentRevision: 1, fileType: .markdown,
+            document: RenderDocument(url: markdownURL, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false, truncation: Self.truncation
         )
         // 2回目: 画像参照なしの content。埋め込みが不要で 1回目より先に rendered を更新する。
         renderer.updateContent(
-            "no image here", contentRevision: 2, fileType: .markdown, filePath: markdownURL,
+            "no image here", contentRevision: 2, fileType: .markdown,
+            document: RenderDocument(url: markdownURL, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false, truncation: Self.truncation
         )
 
@@ -176,7 +179,7 @@ struct ViewerRendererRenderRaceTests {
         let url = URL(fileURLWithPath: "/tmp/task407-hold/doc.md")
         let update = { (isSourceMode: Bool) in
             renderer.updateContent(
-                "# doc", contentRevision: 1, fileType: .markdown, filePath: url,
+                "# doc", contentRevision: 1, fileType: .markdown, document: RenderDocument(url: url, documentID: nil),
                 hasDeclaredHTMLCharset: nil, isSourceMode: isSourceMode, showLineNumbers: false,
                 truncation: Self.truncation
             )

@@ -29,22 +29,22 @@ public struct ViewerRenderOptions: Encodable, Equatable, Sendable {
     public let diff: String?
     public let diffLayout: ViewerDiffLayout
     public let truncation: Truncation
-    /// この render が表示する文書のパス（`normalizedPathKey`）。JS は render 開始時に採用し、
-    /// 以後の per-file な通知（スクロール位置・倍率）の保存キーにする（TASK-393）。
-    public let docPath: String?
+    /// この render が表示する文書の ID（ホストの窓内 ID。リネームでは変わらない）。JS は render
+    /// 開始時に採用し、倍率の通知に載せて返す（TASK-393 / TASK-947.3）。nil は文書なし。
+    public let docID: Int?
     /// 描画後に復元するスクロール位置。nil は復元しない（JS は描画直前の位置を保つ）。
     public let restoreScroll: Double?
 
     public init(
         isSourceMode: Bool, showLineNumbers: Bool, diff: String?, diffLayout: ViewerDiffLayout,
-        truncation: Truncation, docURL: URL?, restoreScroll: Double?
+        truncation: Truncation, documentID: Int?, restoreScroll: Double?
     ) {
         mode = ViewerBridge.ViewMode(isSourceMode: isSourceMode)
         lineNumbers = showLineNumbers
         self.diff = diff
         self.diffLayout = diffLayout
         self.truncation = truncation
-        docPath = docURL?.normalizedPathKey
+        docID = documentID
         // 非有限値は JSON にできず、スナップショットごと送れなくなるため先頭へ倒す。
         self.restoreScroll = restoreScroll.map { $0.isFinite ? $0 : 0 }
     }

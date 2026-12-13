@@ -37,7 +37,7 @@ struct ViewerStoreURLBackingTests {
         let source = try listedFile(named: "日本語ファイル.mmd", in: directory)
 
         let store = makeStore(onRenameBox: LockedBox(nil))
-        store.openFile(source)
+        store.openFile(source, documentID: 1)
 
         let backing = try URLBackingSupport.observed()
         let current = try #require(store.currentURL)
@@ -55,7 +55,7 @@ struct ViewerStoreURLBackingTests {
 
         let onRenameBox = LockedBox<(@MainActor @Sendable (URL) -> Void)?>(nil)
         let store = makeStore(onRenameBox: onRenameBox)
-        store.openFile(source)
+        store.openFile(source, documentID: 1)
 
         let renamed = try listedFile(named: "改名後のファイル.mmd", in: directory)
         let onRename = try #require(onRenameBox.get())

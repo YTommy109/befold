@@ -85,7 +85,8 @@ struct ViewerWindowControllerIntegrationTests {
 
         // 本番では ViewerStore が現在 URL(store.currentURL)を新パスへ進めてから
         // controller.handleRename を呼ぶ。その順序を再現するため store を先に進める。
-        controller.store.openFile(renamed)
+        // 同じ文書のままなので文書 ID は保つ(監視のリネームと同じ)。
+        controller.store.openFile(renamed, documentID: controller.store.pendingDocumentID ?? 1)
         controller.handleRename(from: file, to: renamed)
         await controller.sidebar.awaitSettled()
 

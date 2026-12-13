@@ -86,7 +86,9 @@ extension ViewerStore {
     /// 新ファイルの filePath や fileType が組み合わさった中間状態が描画されないようにする
     /// (task: HTML 表示直後の切替で空白表示になる不具合の再発防止)。
     private func apply(_ outcome: ViewerLoadPipeline.Outcome, url: URL, fileType: FileType, forceRefresh: Bool) {
-        contentState.finishLoading(url: url)
+        // 世代が一致している = 読み込みの開始後に openFile もリネームも無い(どちらも世代を進める)。
+        // よって pendingDocumentID は開始時の値のままで、url と同じ文書を指す。
+        contentState.finishLoading(url: url, documentID: pendingDocumentID)
         // nil はファイルが消えていた場合。表示状態の話ではないのでここで扱う。
         guard let state = ViewerContentState.DisplayState(outcome: outcome, fileType: fileType) else {
             scheduleFileGone()

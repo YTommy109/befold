@@ -74,7 +74,7 @@ struct ViewerStoreLoadRaceTests {
                     : MockChunkedReader(chunks: ["fast\n"])
             }
         )
-        store.openFile(slowFile)
+        store.openFile(slowFile, documentID: 1)
         let slowTask = store.loadTask
         // 遅い読み込みが readNextChunk の待機に入ったのを確認してから 2 つ目を開く。
         await waitUntilYielding { slowReader.entered.get() }
@@ -108,7 +108,7 @@ struct ViewerStoreLoadRaceTests {
         #expect(store.contentState.fileType == .image(mimeType: "image/png"))
         let imageContent = store.contentState.content
 
-        store.openFile(csvFile)
+        store.openFile(csvFile, documentID: 1)
         // csv の読み込みが readNextChunk の待機に入った(= まだ apply() 前)ことを確認する。
         await waitUntilYielding { csvReader.entered.get() }
         // apply() が未実行の間、fileType/content は前ファイル(画像)のまま据え置かれるべき。

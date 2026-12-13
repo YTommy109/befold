@@ -42,10 +42,10 @@ final class BridgeMessageRouter: SurfaceBridgeMessageObserver {
         guard let payload = body as? [String: Any],
               let zoom = (payload[ZoomKey.zoom.rawValue] as? NSNumber)?.doubleValue
         else { return }
-        // キーにする文書は、スクロール位置と同じく JS が payload の path で申告する
-        // 「倍率を読んだ時点で DOM に出ていた文書」(理由は ViewerRendererDelegate の doc)。
-        let url = (payload[ZoomKey.path.rawValue] as? String).map { URL(fileURLWithPath: $0) }
-        renderer.delegate?.renderer(renderer, didChangeZoom: zoom, for: url)
+        // 保存先の文書は、JS が payload の document で申告する「倍率を読んだ時点で DOM に
+        // 出ていた文書」の ID(理由は ViewerRendererDelegate の doc)。
+        let documentID = (payload[ZoomKey.document.rawValue] as? NSNumber)?.intValue
+        renderer.delegate?.renderer(renderer, didChangeZoom: zoom, forDocument: documentID)
     }
 
     private func handleReferenceActivated(body: Any) {

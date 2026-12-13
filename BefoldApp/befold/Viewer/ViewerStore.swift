@@ -33,6 +33,9 @@ final class ViewerStore {
     /// (loadContent → performLoad)へ渡すために使い、公開の filePath とは異なりロード完了を待たない。
     /// 公開 filePath は apply() 内で fileType / content と同時にのみ更新する(下記 pendingFileType 参照)。
     @ObservationIgnored private(set) var pendingURL: URL?
+    /// pendingURL の文書の、窓内での ID(`DocumentRecord.id`)。openFile で受け取り、監視の
+    /// リネームでは保つ(同じ文書のまま)。着地時に `contentState.documentID` へ確定する。
+    @ObservationIgnored private(set) var pendingDocumentID: Int?
 
     /// 現在の対象ファイル URL の唯一の保持先。openFile / handleRename で即時に更新される
     /// (pendingURL と同値)。ウィンドウ層(ViewerWindowController)はこれを参照し、URL を
@@ -50,8 +53,10 @@ final class ViewerStore {
     /// 消費側それぞれが防御的に揃え直すのではなく、文書 URL の保持先であるここで
     /// 1 度だけ揃える(TASK-279)。
     /// 呼んでよいのは `ViewerStore+FileWatching` の openFile / handleRename だけ。
-    func setPendingURL(_ url: URL) {
+    /// documentID は同時に差し替える文書 ID(リネームでは今の値をそのまま渡す)。
+    func setPendingURL(_ url: URL, documentID: Int?) {
         pendingURL = url.nativeBackedFileURL
+        pendingDocumentID = documentID
     }
 
     /// pendingURL が指す読み込み対象ファイルの種別。openFile / handleRename で pendingURL と

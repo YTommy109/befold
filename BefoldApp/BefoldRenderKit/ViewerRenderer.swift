@@ -9,13 +9,16 @@ import Foundation
 public protocol ViewerRendererDelegate: AnyObject {
     /// JS 側で表示倍率が変わった。
     ///
-    /// `url` は **その倍率が属する文書**。スクロール位置(下記)と同じく JS が倍率を読むのと
-    /// 同じターンで payload に載せた値で、配達の遅延と無関係に実 DOM の文書と一致する。
-    /// 倍率もファイル単位で永続化されるため、受け取り側は現在表示中の URL ではなく必ず
-    /// この `url` をキーに使うこと(現在値を参照すると、切替直後に届いた旧文書の通知が
-    /// 切替先の倍率を上書きして誤って保存される = TASK-391)。
-    /// 描画前など、出所の文書が定まらない場合は nil。
-    func renderer(_ renderer: ViewerRenderer, didChangeZoom zoom: Double, for url: URL?)
+    /// `documentID` は **その倍率が属する文書**の ID(render の表示オプションで渡した値)。
+    /// JS が倍率を読むのと同じターンで payload に載せた値で、配達の遅延と無関係に実 DOM の
+    /// 文書と一致する。倍率はファイル単位で永続化されるため、受け取り側は現在表示中の文書
+    /// ではなく必ずこの ID から保存先を引くこと(現在値を参照すると、切替直後に届いた旧文書の
+    /// 通知が切替先の倍率を上書きする = TASK-391)。描画前など、文書が定まらない場合は nil。
+    /// ID はリネームで変わらないので、リネームの前後で JS へ知らせ直すものは無い(TASK-947.3)。
+    ///
+    /// 既定実装を置かない。名前を変えたときに古い実装が黙って既定の何もしない実装へ
+    /// 置き換わる形を作らないため。
+    func renderer(_ renderer: ViewerRenderer, didChangeZoom zoom: Double, forDocument documentID: Int?)
     /// リンクまたはパス参照がアクティベートされた。
     func renderer(_ renderer: ViewerRenderer, didActivateReference href: String, disposition: OpenDisposition)
     /// リンクまたはパス参照の上で ctrl+クリック(右クリック)された。
@@ -32,7 +35,6 @@ public protocol ViewerRendererDelegate: AnyObject {
 
 public extension ViewerRendererDelegate {
     func rendererDidRequestReload(_: ViewerRenderer) {}
-    func renderer(_: ViewerRenderer, didChangeZoom _: Double, for _: URL?) {}
     func renderer(_: ViewerRenderer, didActivateReference _: String, disposition _: OpenDisposition) {}
     func renderer(_: ViewerRenderer, didRequestContextMenuFor _: String) {}
     func renderer(_: ViewerRenderer, resolveReferences _: [String]) async -> [String: String] {
@@ -199,13 +201,12 @@ public final class ViewerRenderer {
     private var deliveredRevealID: Int?
 
     /// 行指定(CLI の `--line`)を JS へ一度だけ渡す。`updateNSView` のたびに呼ばれるので、
-    /// 通し番号で配達済みを弾く。描画との前後は問わない: JS 側が文書パスつきで保留し、
+    /// 通し番号で配達済みを弾く。描画との前後は問わない: JS 側が文書 ID つきで保留し、
     /// 表示できる状態になった時点で満たす。
     public func reveal(_ request: LineRevealRequest?) {
         guard let request, request.serial != deliveredRevealID else { return }
         deliveredRevealID = request.serial
-        guard let script = ViewerBridge.revealLineScript(request) else { return }
-        scripts.send(script, label: "revealLine")
+        scripts.send(ViewerBridge.revealLineScript(request), label: "revealLine")
     }
 
     /// viewer.html の準備ができていれば即実行し、まだなら準備完了まで保留する。

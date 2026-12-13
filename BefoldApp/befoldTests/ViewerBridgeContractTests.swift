@@ -59,7 +59,8 @@ struct ViewerBridgeContractTests {
         // referenceActivated/loadMoreLines の postMessage 発火は hostFeatures で
         // 多層防御する(Swift 側はハンドラ未登録、JS 側はここで呼び出し自体を抑止)。
         #expect(html.contains("isHostFeatureEnabled(window._mmdHostFeatures, \"referenceActivation\")"))
-        #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdRenameDocPath", parameterCount: 2))
+        // 文書は ID で追うので、リネームで JS へ知らせ直す口は持たない(TASK-947.3)。
+        #expect(!html.contains("_mmdRenameDocPath"))
         // _mmdCloseFind / _mmdLoadMore は Swift から呼ばない JS 内部専用の関数だが、
         // 検索バーの Esc・バナーのボタン配線が生きていることをここで確認する。
         #expect(ViewerBridgeContractSupport.definesFunction(html, "_mmdCloseFind", parameterCount: 0))
@@ -236,7 +237,7 @@ struct ViewerBridgeContractTests {
         let options = ViewerRenderOptions(
             isSourceMode: true, showLineNumbers: true, diff: "d", diffLayout: .inline,
             truncation: .init(isTruncated: true, lineCount: 1, failed: false),
-            docURL: URL(fileURLWithPath: "/mock/a.md"), restoreScroll: 1
+            documentID: 3, restoreScroll: 1
         )
         let json = try JSONSerialization.jsonObject(with: JSONEncoder().encode(options)) as? [String: Any]
         let keys = try #require(json).keys

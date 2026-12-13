@@ -14164,7 +14164,7 @@
     _mmdDiagramZoomReset: () => _mmdDiagramZoomReset,
     _mmdDiagramZoomStep: () => _mmdDiagramZoomStep,
     _mmdDiagramZoomValue: () => _mmdDiagramZoomValue,
-    _mmdDocPath: () => _mmdDocPath,
+    _mmdDocID: () => _mmdDocID,
     _mmdDocument: () => _mmdDocument,
     _mmdFind: () => _mmdFind,
     _mmdFindRefresh: () => _mmdFindRefresh,
@@ -14196,7 +14196,6 @@
     _mmdOpenJump: () => _mmdOpenJump,
     _mmdPostMessage: () => _mmdPostMessage,
     _mmdReinitializeMermaidIfLoaded: () => _mmdReinitializeMermaidIfLoaded,
-    _mmdRenameDocPath: () => _mmdRenameDocPath,
     _mmdRequestMoreLines: () => _mmdRequestMoreLines,
     _mmdRerenderCurrent: () => _mmdRerenderCurrent,
     _mmdResolveReferences: () => _mmdResolveReferences,
@@ -15414,55 +15413,40 @@
     return "data:" + (mimeType || "image/png") + ";base64," + base64;
   }
 
-  // viewer-src/doc-path.ts
-  function _createDocPathTracker() {
-    var docPath = null;
-    var pendingDocPath;
-    var landedDocPath = null;
+  // viewer-src/doc-id.ts
+  function _createDocIDTracker() {
+    var docID2 = null;
+    var pendingDocID;
+    var landedDocID = null;
     return {
-      // 次の render() が表示する文書パスの予告。採用は adoptPending()(= render 開始時)。
+      // 次の render() が表示する文書 ID の予告。採用は adoptPending()(= render 開始時)。
       // ここで即時に切り替えると、render script の実行前に通知が発火したとき
-      // 旧文書の値が新パスのキーで保存される。
-      setPending: function(path2) {
-        pendingDocPath = path2;
-      },
-      // rename / move の追随。DOM は同一文書のまま名前だけ変わるため render を経ずに
-      // 即時差し替える。現在値・予告値のうち from に一致するものだけを書き換える
-      // (不一致 = 別文書へ切替中なら何もしない。誤った付け替えより、旧キーへの
-      // 短時間の保存のほうが安全)。
-      rename: function(from, to) {
-        if (docPath === from) {
-          docPath = to;
-        }
-        if (pendingDocPath === from) {
-          pendingDocPath = to;
-        }
+      // 旧文書の値が新しい文書の ID で保存される。
+      setPending: function(id) {
+        pendingDocID = id;
       },
       current: function() {
-        return docPath;
+        return docID2;
       },
       // render() の着地で呼ぶ。いまの文書で着地したことを記録し、前に着地した文書と
-      // 違えば（別ファイルへ切り替えた描画なら）true を返す。予告を採用した時点の前後で
-      // 比べないのは、切り替えの描画が着地前に同じパスの次の描画に追い越されても、
-      // 着地した側が切り替えとして扱えるようにするため。
+      // 違えば（別の文書へ切り替えた描画なら）true を返す。予告を採用した時点の前後で
+      // 比べないのは、切り替えの描画が着地前に同じ文書の次の描画に追い越されても、
+      // 着地した側が切り替えとして扱えるようにするため。リネームは同じ ID なので切替にならない。
       land: function() {
-        var switched = docPath !== landedDocPath;
-        landedDocPath = docPath;
+        var switched = docID2 !== landedDocID;
+        landedDocID = docID2;
         return switched;
       },
       adoptPending: function() {
-        if (pendingDocPath === void 0) {
+        if (pendingDocID === void 0) {
           return;
         }
-        docPath = pendingDocPath;
-        pendingDocPath = void 0;
+        docID2 = pendingDocID;
+        pendingDocID = void 0;
       }
     };
   }
-  var _mmdDocPath = _createDocPathTracker();
-  function _mmdRenameDocPath(from, to) {
-    _mmdDocPath.rename(from, to);
-  }
+  var _mmdDocID = _createDocIDTracker();
 
   // viewer-src/view-options.ts
   var _mmdModeSwitch = /* @__PURE__ */ (function() {
@@ -15903,11 +15887,11 @@
     return files;
   }
   function diffPath(raw) {
-    var path2 = raw.split("	")[0];
-    if (path2 === "/dev/null") {
-      return path2;
+    var path = raw.split("	")[0];
+    if (path === "/dev/null") {
+      return path;
     }
-    return path2.replace(/^[ab]\//u, "");
+    return path.replace(/^[ab]\//u, "");
   }
   function assignChangeBlockIndexes(lines, startIndex) {
     var result = [];
@@ -24113,7 +24097,7 @@
     _mmdUpdateAllDiagramScrollHeights();
     var postable = _mmdZoom.takePostable();
     if (postable !== null) {
-      _mmdPostMessage(_MSG_ZOOM_CHANGED, { zoom: postable, path: _mmdDocPath.current() });
+      _mmdPostMessage(_MSG_ZOOM_CHANGED, { zoom: postable, document: _mmdDocID.current() });
     }
   }
   function _mmdZoomIn() {
@@ -24281,11 +24265,11 @@
       if (!pending) {
         return;
       }
-      var current = _mmdDocPath.current();
+      var current = _mmdDocID.current();
       if (current === null) {
         return;
       }
-      if (current !== pending.path) {
+      if (current !== pending.document) {
         if (afterRender) {
           pending = null;
         }
@@ -24316,8 +24300,8 @@
       }
     }
     return {
-      request: function(path2, line) {
-        pending = { path: path2, line };
+      request: function(documentID, line) {
+        pending = { document: documentID, line };
         moreRequested = false;
         attempt(false);
       },
@@ -24340,8 +24324,8 @@
     };
   }
   var _mmdLineReveal = _createLineReveal();
-  function _mmdRevealLine(path2, line) {
-    _mmdLineReveal.request(path2, line);
+  function _mmdRevealLine(documentID, line) {
+    _mmdLineReveal.request(documentID, line);
   }
 
   // viewer-src/jump-function-provider.ts
@@ -25361,17 +25345,17 @@
   var LIVE_RESIZE_MAX_ROWS = 2e3;
   var widths = [];
   var manualWidths = /* @__PURE__ */ new Map();
-  var path = null;
+  var docID = null;
   var cancelDrag;
-  function prepareCsvResize(newPath) {
+  function prepareCsvResize(newDocID) {
     cancelDrag?.();
     removeCsvScrollbar();
-    if (newPath === null || path !== newPath) manualWidths.clear();
+    if (newDocID === null || docID !== newDocID) manualWidths.clear();
     widths = [];
     manualWidths.forEach((width, column) => {
       widths[column] = width;
     });
-    path = newPath;
+    docID = newDocID;
   }
   function applyWidths(table2) {
     if (widths.length === 0) return;
@@ -25680,7 +25664,7 @@
       _mmdViewOptions.setDiff(options.diff ?? null);
       _mmdViewOptions.setDiffLayout(options.diffLayout);
       _mmdApplyTruncation(options.truncation, true);
-      _mmdDocPath.setPending(options.docPath ?? null);
+      _mmdDocID.setPending(options.docID ?? null);
       if (typeof options.restoreScroll === "number") {
         _mmdScroll.setRestore(options.restoreScroll);
       }
@@ -25708,8 +25692,8 @@
     lang = adoptRenderOptions(options, lang);
     _mmdLatestRender += 1;
     var generation = _mmdLatestRender;
-    _mmdDocPath.adoptPending();
-    prepareCsvResize(_mmdDocPath.current());
+    _mmdDocID.adoptPending();
+    prepareCsvResize(_mmdDocID.current());
     _mmdJump.invalidate();
     _mmdFind.invalidate();
     var scrollTargetBeforeRender = _mmdScrollTarget();
@@ -25761,7 +25745,7 @@
       if (csvTable) installCsvResize(csvTable);
     }
     var modeJustSwitched = _mmdFindRefreshAfterRender();
-    var docSwitched = _mmdDocPath.land();
+    var docSwitched = _mmdDocID.land();
     _mmdApplyZoom();
     _mmdRestoreScrollPosition(fallbackScrollTop);
     _mmdJump.refresh(modeJustSwitched || docSwitched, docSwitched);

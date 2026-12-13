@@ -50,7 +50,7 @@ struct ViewerStoreIntegrationTests {
         )
         let firedCount = LockedBox(0)
         store.onFileGone = { firedCount.update { $0 += 1 } }
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         // 読み込みは非同期のため、初回読み込みの完了を待ってから後続の書き換え検知に進む。
         await store.loadTask?.value
         #expect(store.contentState.content == "graph TD; A-->B")
@@ -87,7 +87,7 @@ struct ViewerStoreIntegrationTests {
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         // 読み込みは非同期のため、完了を待ってから検証する。
         await store.loadTask?.value
         #expect(store.contentState.content == "graph TD; A-->B")

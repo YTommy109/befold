@@ -77,6 +77,12 @@ final class ViewerDocumentPresenter {
     }
 
     /// 表示中ファイル・表示モードを書き換える前に、退場側（現在の URL・現在のモード）の
+    /// url の文書を store で開く。窓内の記録を作り、その文書 ID を読み込みに渡す
+    /// (描画は ID で同じ文書かを判定する / TASK-947.3)。store を開く口はここだけ。
+    func openDocument(_ url: URL) {
+        store.openFile(url, documentID: documents.recordCreating(for: url).documentID)
+    }
+
     /// スクロール位置を明示的なキーで確定保存する。
     ///
     /// 切替後に保存すると、退場側の位置が入場側ファイル・入場側モードのキーへ誤って
@@ -88,7 +94,7 @@ final class ViewerDocumentPresenter {
     func saveScrollPositionBeforeTransition() {
         guard let url = currentDocument.url else { return }
         documentCommands.saveCurrentScrollPosition(
-            for: url, mode: ViewerBridge.ViewMode(isSourceMode: store.isSourceMode)
+            for: documents.recordCreating(for: url), mode: ViewerBridge.ViewMode(isSourceMode: store.isSourceMode)
         )
         // 回転は面から同期で読めるので、位置と同じ契機・同じキーで記憶する
         // (通知を待たない分、押し出される心配が無い)。回転を持たない面は 0 を返す。
@@ -295,7 +301,7 @@ final class ViewerDocumentPresenter {
         if let line = overrides.line {
             store.revealLineRequest = LineRevealRequest(
                 serial: (store.revealLineRequest?.serial ?? 0) + 1,
-                path: url.normalizedPathKey, line: line
+                documentID: documents.recordCreating(for: url).documentID, line: line
             )
         }
     }

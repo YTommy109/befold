@@ -79,7 +79,7 @@ func awaitLoad(_ store: ViewerStore) async {
 /// openFile して非同期読み込みの完了まで待つ(同期読み込み時代の openFile 相当)。
 @MainActor
 func openAndLoad(_ store: ViewerStore, _ url: URL) async {
-    store.openFile(url)
+    store.openFile(url, documentID: 1)
     await awaitLoad(store)
 }
 

@@ -27,14 +27,14 @@ interface ViewerTruncation {
 }
 
 /// ViewerRenderOptions（Swift）。描画のたびに render() の第 4 引数で届く表示オプション。
-/// Swift は nil の項目（diff / docPath / restoreScroll）をキーごと省く。
+/// Swift は nil の項目（diff / docID / restoreScroll）をキーごと省く。
 interface ViewerRenderOptions {
   mode: 'rendered' | 'source';
   lineNumbers: boolean;
   diff?: string | null;
   diffLayout: 'inline' | 'side-by-side';
   truncation: ViewerTruncation;
-  docPath?: string | null;
+  docID?: number | null;
   restoreScroll?: number;
 }
 

@@ -15,7 +15,7 @@ enum ZoomChange {
 /// 意味が無い(あるいは間違った面が反応する)ものだけを置くこと。
 ///
 /// 追随(`DocumentSurfaceSyncing`)との線引きは「宛先が 1 枚か全部か」であって、
-/// 「ユーザー操作か否か」ではない。`noteRename` はユーザー操作だが全部へ配る。
+/// 「ユーザー操作か否か」ではない。
 @MainActor
 protocol DocumentSurfaceOperating: AnyObject {
     /// HTML を直接ロードして表示しているか。viewer.html の JS が居ないため検索できない。
@@ -75,18 +75,14 @@ protocol DocumentSurfaceOperating: AnyObject {
 /// ものがここに入る。描画面が複数あるとき、これらは**全部へブロードキャストする**。
 /// 種別で振り分けてはならない。
 ///
-/// 振り分けると 2 つの事故が戻る。どちらも既存コードのコメントが名指ししている。
+/// 設定の反映(`applyCodeFont` / `applyCsvNumberFormat` / `applyJumpAvailability`)は
+/// `DocumentCommandController` が能力(`ViewerCapabilities`)でも止めていない。
+/// 止めると「フォルダーを見ている間の設定変更が常駐 WebView に入らないまま
+/// 取り残される」ため。種別で振り分けると、同じ取り残しが**種別の形で**戻る
+/// (PDF を見ている間に変えたフォントが WebView へ入らない)。
 ///
-/// - 設定の反映(`applyCodeFont` / `applyCsvNumberFormat` / `applyJumpAvailability`):
-///   `DocumentCommandController` はこれらを能力(`ViewerCapabilities`)でも止めていない。
-///   止めると「フォルダーを見ている間の設定変更が常駐 WebView に入らないまま
-///   取り残される」ため。種別で振り分けると、同じ取り残しが**種別の形で**戻る
-///   (PDF を見ている間に変えたフォントが WebView へ入らない)。
-/// - `noteRename`: `ViewerWindowController+FileNavigation.handleRename` は
-///   `applyURLToWindow(newURL)` を `noteRename` より**先**に呼ぶ。振り分けると
-///   常に新しい URL 側の面へ届き、対応形式が変わるリネーム(`.pdf` → `.md` など)で
-///   旧側の面が追随しない。下の `noteRename` の doc が警告する TASK-401 / TASK-393 が
-///   そのまま再発する。
+/// リネームの追随はここに無い。描画は文書 ID で同じ文書かを判定し、ID はリネームで
+/// 変わらないので、面へ知らせるものが無い(TASK-947.3)。
 @MainActor
 protocol DocumentSurfaceSyncing: AnyObject {
     /// ソースビューの等幅フォント設定を反映する。
@@ -102,12 +98,6 @@ protocol DocumentSurfaceSyncing: AnyObject {
     /// `ViewerCapabilities.canJump(to:)` 1 箇所に保つため。閉じる条件を JS 側で
     /// 組み直すと、開くときの guard と同じ規則が 2 つの言語で別々に育つ。
     func applyJumpAvailability(_ kinds: Set<DocumentJumpKind>)
-
-    /// ファイルの rename / move を描画状態(描画済みミラーと JS 側の文書パス)へ追随させる。
-    /// `ZoomStore.migrateZoom` と同じ同期区間で呼ぶこと。呼ばないと、リネーム再描画が
-    /// ファイル切替として扱われてスクロール位置が保存値へ巻き戻り(TASK-401)、
-    /// 再描画確定までのスクロール通知が旧パスのキーへ保存される(TASK-393)。
-    func noteRename(from oldURL: URL, to newURL: URL)
 }
 
 /// 表示中の文書に対してできること(ADR 0002 段 4 の port)。

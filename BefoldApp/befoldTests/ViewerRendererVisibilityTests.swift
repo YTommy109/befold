@@ -21,7 +21,8 @@ struct ViewerRendererVisibilityTests {
 
     private func update(_ renderer: ViewerRenderer, content: String, revision: Int) {
         renderer.updateContent(
-            content, contentRevision: revision, fileType: .markdown, filePath: file,
+            content, contentRevision: revision, fileType: .markdown,
+            document: RenderDocument(url: file, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
             truncation: Self.truncation
         )

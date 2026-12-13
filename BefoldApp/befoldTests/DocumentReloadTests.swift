@@ -10,6 +10,8 @@ struct DocumentReloadTests {
     final class Delegate: ViewerRendererDelegate {
         private(set) var reloadCount = 0
 
+        func renderer(_: ViewerRenderer, didChangeZoom _: Double, forDocument _: Int?) {}
+
         func rendererDidRequestReload(_: ViewerRenderer) {
             reloadCount += 1
         }

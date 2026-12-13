@@ -92,14 +92,14 @@ enum ViewerRendererMessageStubs {
     /// ローカル変数に保持し続けること(即座に解放されると通知が届かない)。
     @MainActor
     final class Delegate: ViewerRendererDelegate {
-        var onZoomChanged: ((Double, URL?) -> Void)?
+        var onZoomChanged: ((Double, Int?) -> Void)?
         var onOpenReference: ((String, OpenDisposition) -> Void)?
         var onResolveReferences: (([String]) async -> [String: String])?
         var onLoadMoreLines: (() async -> LoadMoreLinesResult?)?
         var onContextMenu: ((String) -> Void)?
 
-        func renderer(_: ViewerRenderer, didChangeZoom zoom: Double, for url: URL?) {
-            onZoomChanged?(zoom, url)
+        func renderer(_: ViewerRenderer, didChangeZoom zoom: Double, forDocument documentID: Int?) {
+            onZoomChanged?(zoom, documentID)
         }
 
         func renderer(_: ViewerRenderer, didActivateReference href: String, disposition: OpenDisposition) {

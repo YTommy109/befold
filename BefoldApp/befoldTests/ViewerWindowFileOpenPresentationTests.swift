@@ -139,7 +139,8 @@ struct ViewerWindowFileOpenPresentationTests {
         let recorder = TargetRecorder(controller)
 
         // 本番では ViewerStore が現在 URL を新パスへ進めてから controller.handleRename を呼ぶ。
-        controller.store.openFile(renamed)
+        // 同じ文書のままなので文書 ID は保つ(監視のリネームと同じ)。
+        controller.store.openFile(renamed, documentID: controller.store.pendingDocumentID ?? 1)
         controller.handleRename(from: old, to: renamed)
         await controller.sidebar.awaitSettled()
 

@@ -182,7 +182,7 @@ sequenceDiagram
 
 ## 表示オプションの渡し方
 
-表示モード・行番号・差分・段階読み込みの状態・文書パス・復元するスクロール位置は、
+表示モード・行番号・差分・段階読み込みの状態・文書 ID・復元するスクロール位置は、
 描画のたびに `ViewerRenderOptions` へまとめ、`render()` の第 4 引数で渡す（TASK-946.3）。
 JS は描く前にこの値を状態へ書き込む（`viewer-src/render-options.ts`）。
 
@@ -192,6 +192,10 @@ JS は描く前にこの値を状態へ書き込む（`viewer-src/render-options
 - 第 4 引数を持たない `render()` は JS 内部の再描画（カラースキームの変更など）で、
   いまの状態のまま描き直す。
 - QuickLook の 1 回描画も同じ形で渡す（レンダリング表示・行番号なし・差分なし）。
+- 文書 ID は窓が文書ごとに振る番号（`DocumentRecord.documentID`）で、リネームでは変わらない。
+  JS は倍率の通知にこの ID を載せて返し、窓は ID から記録を引いていまのパスへ保存する。
+  描画が別の文書への切替かを決める判定（`RenderedStateMirror.isFileOrModeSwitch`）も ID で比べ、
+  ID が無いとき（QuickLook）だけパスで比べる。リネームの後で JS や描画済みミラーへ知らせ直すものは無い（TASK-947.3）。
 
 ## 設定値の注入
 
@@ -212,7 +216,7 @@ viewer.html の読み込み前に user script（atDocumentStart）で `window._m
 Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRenderer.scripts`）を通す。
 
 - `send` は viewer.html の準備完了（`ViewerReadinessGate`）まで保留し、失敗を用途ラベル付きでログに残す。
-  アプリ側の操作（ズーム・検索・ジャンプ・スクロール位置の取得）、行の表示、rename、
+  アプリ側の操作（ズーム・検索・ジャンプ・スクロール位置の取得）、行の表示、
   参照解決の応答、倍率と設定の投影がこれを使う。
 - 描画の dispatcher と QuickLook の 1 回描画は準備完了を待った後に呼ばれるので、保留しない
   `evaluate(_:label:on:)` と完了を待つ `call(_:label:on:)` を使う。

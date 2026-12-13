@@ -82,7 +82,8 @@ struct ViewerRendererZoomProjectionTests {
         // markdown を避ける理由は下のテストの doc を参照(非同期の画像埋め込みを通らせない)。
         renderer.updateContent(
             "graph TD;", contentRevision: 1, fileType: .mmd,
-            filePath: URL(fileURLWithPath: "/files/a.mmd"), hasDeclaredHTMLCharset: nil,
+            document: RenderDocument(url: URL(fileURLWithPath: "/files/a.mmd"), documentID: nil),
+            hasDeclaredHTMLCharset: nil,
             isSourceMode: false, showLineNumbers: false,
             truncation: Self.truncation
         )
@@ -117,7 +118,7 @@ struct ViewerRendererZoomProjectionTests {
         // 切り替え先の倍率が流し込まれ、同じ内容でもう一度呼ばれた状態を模す。
         renderer.initialPageZoom = 0.5
         renderer.updateContent(
-            "graph TD;", contentRevision: 1, fileType: .mmd, filePath: file,
+            "graph TD;", contentRevision: 1, fileType: .mmd, document: RenderDocument(url: file, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
             truncation: Self.truncation
         )

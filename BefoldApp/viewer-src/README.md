@@ -24,7 +24,7 @@ viewer 用 JS のモジュールソース（ESM）。`npm run build:viewer` が 
 | `renderers.ts` | 表示種別ごとの `#diagram-wrap` 組み立て |
 | `document-state.ts` | 直近に描画した内容とチャンク境界を保持する |
 | `view-options.ts` | 表示モード・行番号・差分の設定を保持する |
-| `doc-path.ts` | いま DOM に出ている文書のパスを追跡する |
+| `doc-id.ts` | いま DOM に出ている文書の ID を追跡する |
 | `scroll.ts` | スクロール対象の決定・位置の復元・位置変化の通知 |
 | `keyboard.ts` | キーボード操作の配線と、キーからスクロール量を決める規則 |
 | `zoom.ts` | 全体ズームとダイアグラム個別ズームの倍率保持と DOM への適用 |
@@ -47,8 +47,8 @@ viewer 用 JS のモジュールソース（ESM）。`npm run build:viewer` が 
 | `viewer-globals.d.ts` | Swift が `window` へ注入する値の型宣言（値の一致は `ViewerBridgeContractTests` が担保） |
 
 依存は `import` で表現し、**循環させない**（`npm run check:viewer-cycles`）。
-循環するとモジュール評価順が壊れ、別モジュールのトップレベル値を `undefined` の
-まま掴む。実際に `scroll.ts` は評価時に `doc-path.ts` の `_mmdDocPath` を読む。
+循環するとモジュール評価順が壊れ、別モジュールのトップレベル値（`doc-id.ts` の
+`_mmdDocID` など）を `undefined` のまま掴む。
 
 Swift 側は `evaluateJavaScript("_mmdZoomIn()")` のような裸の呼び出しで到達するため、
 バンドル（IIFE）の中身は `exposeGlobals()` でグローバルへ載せ直す。`export` した

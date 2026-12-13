@@ -27,7 +27,6 @@ struct DocumentSurfaceDispatchTests {
         var codeFontCalls = 0
         var csvFormatCalls = 0
         var jumpAvailabilityCalls = 0
-        var renameCalls: [(URL, URL)] = []
         var findCalls = 0
         var printCalls = 0
         var zoomCalls = 0
@@ -78,10 +77,6 @@ struct DocumentSurfaceDispatchTests {
 
         func applyJumpAvailability(_: Set<DocumentJumpKind>) {
             jumpAvailabilityCalls += 1
-        }
-
-        func noteRename(from oldURL: URL, to newURL: URL) {
-            renameCalls.append((oldURL, newURL))
         }
     }
 
@@ -143,18 +138,14 @@ struct DocumentSurfaceDispatchTests {
         #expect(web.focusCalls == 0)
     }
 
-    @Test("設定の反映とリネームは束の全要素へ届く")
+    @Test("設定の反映は束の全要素へ届く")
     func syncingReachesEverySurface() {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
         let controller = Self.makeController(web: web, pdf: pdf)
-        let old = URL(fileURLWithPath: "/mock/a.md")
-        let new = URL(fileURLWithPath: "/mock/b.md")
-
         controller.applyCodeFont(family: "Menlo", points: 12)
         controller.applyCsvNumberFormat(grouping: true, negativeStyle: .plain)
         controller.syncJumpAvailability()
-        controller.noteRename(from: old, to: new)
 
         // 見ているのは md(= WebView の面)だが、PDF の面にも同じだけ届く。
         // 種別で振り分けると、PDF を見ている間の設定変更が WebView へ入らない形が戻る。
@@ -162,17 +153,16 @@ struct DocumentSurfaceDispatchTests {
             #expect(surface.codeFontCalls == 1)
             #expect(surface.csvFormatCalls == 1)
             #expect(surface.jumpAvailabilityCalls == 1)
-            #expect(surface.renameCalls.count == 1)
         }
     }
 
-    /// 追随の 4 つが束を回っていること。**面が 1 枚のうちは回数では差が出ない**ので、
+    /// 追随の 3 つが束を回っていること。**面が 1 枚のうちは回数では差が出ない**ので、
     /// 宛先の書き方をソースで固定する(このファイル冒頭の doc を参照)。
     /// `syncingAll` を回るのをやめて 1 枚へ送る実装に変えると、ここで落ちる。
     @Test("追随の実装は束を回っている")
     func syncingImplementationIteratesTheBundle() throws {
         let source = try Self.commandControllerSource()
-        for method in ["applyCodeFont", "applyCsvNumberFormat", "syncJumpAvailability", "noteRename"] {
+        for method in ["applyCodeFont", "applyCsvNumberFormat", "syncJumpAvailability"] {
             let body = try #require(Self.methodBody(named: method, in: source), "\(method) が見つからない")
             #expect(
                 body.contains("surfaces.syncingAll"),
