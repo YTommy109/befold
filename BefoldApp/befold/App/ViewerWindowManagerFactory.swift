@@ -19,9 +19,9 @@ enum ViewerWindowManagerFactory {
                 codeFontPreference: stores.codeFontPreference,
                 csvNumberFormatPreference: stores.csvNumberFormatPreference,
                 zoomStore: stores.zoomStore,
-                sidebarState: stores.sidebarState,
+                sidebarCollapseDefaults: stores.sidebarCollapseDefaults,
                 bookmarkStore: stores.bookmarkStore,
-                settingsStorage: stores.storage,
+                lineNumberDefaults: stores.lineNumberDefaults,
                 home: DirectoryLister.defaultHome
             ),
             windowFrame: stores.windowFrame,

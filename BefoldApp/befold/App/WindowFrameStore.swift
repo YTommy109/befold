@@ -8,7 +8,7 @@ import Foundation
 /// **種別で分けるのは、用途ごとに欲しい寸法が違うため**(TASK-593.5)。スライド窓は画面共有や
 /// プロジェクターへ映すので 16:9 に寄せたく、通常窓は文書を読む形にしたい。分けないと、
 /// プレゼン用に広げた寸法が次に開く通常窓へそのまま漏れる（種別の帰結が全体の既定を汚す、
-/// という `SidebarStateStore` の折りたたみと同じ型の事故）。
+/// という サイドバー開閉の保存値と同じ型の事故）。
 ///
 /// **ADR 0010 が禁じた「ファイル単位」とは軸が違う。** あちらの失敗は、記憶の個数が
 /// ファイル数だけ増えて後からの調整が過去のファイルへ永久に届かないことだった（実測 104 件中
@@ -27,19 +27,21 @@ import Foundation
 /// この型ではなく `SessionLayout.TabGroup.frame`（窓の状態）の仕事。
 @MainActor
 final class WindowFrameStore {
-    /// 種別ごとの保存キー。**通常窓は既存のキーをそのまま使う**——変えると利用者が
-    /// 今まで調整してきた寸法が黙って失われる（新設はスライド窓の側だけ）。
-    private static func lastUserAdjustedKey(for kind: ViewerWindowKind) -> WindowDefaultSetting<String?> {
-        switch kind {
-        case .viewer: SettingKeys.windowFrameLastUserAdjusted
-        case .slide: SettingKeys.windowFrameLastUserAdjustedSlide
-        }
-    }
-
-    private let storage: any KeyValueStorage
+    /// 種別ごとの保存値（`WindowDefault`。TASK-945.2）。**通常窓は既存のキーをそのまま使う**——
+    /// 変えると利用者が今まで調整してきた寸法が黙って失われる（新設はスライド窓の側だけ）。
+    private let viewer: WindowDefault<String?>
+    private let slide: WindowDefault<String?>
 
     init(storage: any KeyValueStorage) {
-        self.storage = storage
+        viewer = WindowDefault(storage: storage, key: SettingKeys.windowFrameLastUserAdjusted)
+        slide = WindowDefault(storage: storage, key: SettingKeys.windowFrameLastUserAdjustedSlide)
+    }
+
+    private func saved(for kind: ViewerWindowKind) -> WindowDefault<String?> {
+        switch kind {
+        case .viewer: viewer
+        case .slide: slide
+        }
     }
 
     /// ユーザーがウィンドウをリサイズし終えたときに呼ぶ。
@@ -51,7 +53,7 @@ final class WindowFrameStore {
     /// - Parameter kind: 記録先の種別。**既定値を持たせない**——渡し忘れが静かに
     ///   通常窓の壺へ倒れ、分けた意味が消える。
     func recordUserAdjustedFrame(_ descriptor: String, for kind: ViewerWindowKind) {
-        storage.set(descriptor, for: Self.lastUserAdjustedKey(for: kind))
+        saved(for: kind).record(descriptor)
     }
 
     /// その種別で最後に調整されたフレーム記述子。未調整なら nil
@@ -60,6 +62,6 @@ final class WindowFrameStore {
     /// **別の種別の値へはフォールバックしない。** スライド窓が未調整のときに通常窓の値を
     /// 借りると、まさに避けたい「文書用の寸法でプレゼンが始まる」が初回に起きる。
     func lastUserAdjustedFrameDescriptor(for kind: ViewerWindowKind) -> String? {
-        storage.value(Self.lastUserAdjustedKey(for: kind))
+        saved(for: kind).savedValue
     }
 }

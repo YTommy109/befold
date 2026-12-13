@@ -67,7 +67,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in
                 listings.update { $0 += 1 }
                 return .empty
@@ -123,7 +123,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { _, _ in
                 gitCalls.update { $0 += 1 }

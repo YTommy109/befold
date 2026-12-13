@@ -252,7 +252,7 @@ struct ViewerWindowManagerTests {
         let first = try #require(fixture.manager.openViewer(for: file))
         #expect(first.initialSidebarCollapsed)
         first.close()
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let reopened = try #require(fixture.manager.openViewer(for: file))
 
@@ -268,7 +268,7 @@ struct ViewerWindowManagerTests {
         let sidebar = RecordingSidebarCollapsible()
         sidebar.resolvedSidebarCollapsed = sourceCollapsed
         source.sidebarCollapsible = sidebar
-        fixture.sidebarState.recordToggle(!sourceCollapsed)
+        fixture.sidebarCollapseDefaults.record(!sourceCollapsed)
 
         let tab = try #require(fixture.manager.openViewer(
             for: second, disposition: .newTab, relativeTo: source.window
@@ -286,7 +286,7 @@ struct ViewerWindowManagerTests {
         let sidebar = RecordingSidebarCollapsible()
         sidebar.resolvedSidebarCollapsed = true
         source.sidebarCollapsible = sidebar
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let window = try #require(fixture.manager.openViewer(
             for: second, disposition: .newWindow, relativeTo: source.window
@@ -303,7 +303,7 @@ struct ViewerWindowManagerTests {
         let controller = try #require(fixture.manager.openViewer(for: file, forceSidebarVisible: true))
 
         #expect(!controller.initialSidebarCollapsed)
-        #expect(fixture.sidebarState.lastToggledCollapsed)
+        #expect(fixture.sidebarCollapseDefaults.savedValue)
     }
 
     /// **高さは見ない。幅だけで測る。**

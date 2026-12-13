@@ -66,7 +66,7 @@ final class ViewerWindowController: NSWindowController {
     /// 検索の 3 トグル。使うのは分割ビューの組み立て(`ViewerWindowAssembler`)だけ。
     let findOptionsPreference: FindOptionsPreference
     /// 見出しジャンプの設定。窓の生成時に読んだ出発点と、変更の書き戻し口。
-    let headingJump: HeadingJumpLevelBinding
+    let headingJump: WindowDefaultBinding<HeadingJumpLevels>
     /// コードフォント設定。使うのは分割ビューの組み立てと、設定変更時の再注入(`+SidebarHost`)。
     let codeFontPreference: CodeFontPreference
     /// CSV/TSV の数値表示設定。ViewerWindowManager と同じ 1 個を受け取る。
@@ -297,7 +297,7 @@ final class ViewerWindowController: NSWindowController {
         self.diffLoader = diffLoader
         findOptionsPreference = shared.findOptionsPreference
         // 保存値を読むのは窓の生成時のこの 1 回だけ。以後は記録口しか触らない。
-        headingJump = shared.headingJumpLevelDefaults.binding
+        headingJump = shared.headingJumpLevelDefaults.binding()
         codeFontPreference = shared.codeFontPreference
         csvNumberFormatPreference = shared.csvNumberFormatPreference
         bookmarkStore = shared.bookmarkStore
@@ -308,7 +308,7 @@ final class ViewerWindowController: NSWindowController {
         self.externalOpener = externalOpener
         // 後段の makeWebViewCommands と makeSplitViewController が両方これを読む。
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
-        let store = store ?? ViewerStore(settingsStorage: shared.settingsStorage)
+        let store = store ?? ViewerStore(lineNumbers: shared.lineNumberDefaults.binding())
         // store が呼び出し元から明示注入された場合でも上書きが反映されるよう、
         // store の生成元にかかわらずここで一律に適用する(sourceModeOverride と同じ方針)。
         if let showLineNumbersOverride { store.lineNumbersSetting.applyOverride(showLineNumbersOverride) }
@@ -331,7 +331,7 @@ final class ViewerWindowController: NSWindowController {
         // contentViewController の設定でウィンドウがビューのフィッティングサイズに
         // リサイズされるため、フレームの確定はその後に行う。
         window.contentViewController = ViewerWindowAssembler.makeSplitViewController(
-            for: self, sidebarState: shared.sidebarState, contentOverride: makeContentView
+            for: self, sidebarCollapsed: shared.sidebarCollapseDefaults, contentOverride: makeContentView
         )
         DocumentFileDropView.install(on: window)
         ViewerWindowChrome.applyInitialFrame(

@@ -63,12 +63,12 @@ struct ViewerSplitViewControllerRecordingTests {
     @Test("共通の組み立ては開閉を記録し、開くとフォーカスを要求し、畳むと要求を捨てる", testTimeLimit())
     func sharedAssemblyWiresRecordingAndFocus() async {
         let storage = InMemoryKeyValueStorage()
-        let sidebarState = SidebarStateStore(storage: storage)
+        let sidebarCollapsed = WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed)
         let model = FileListModel(currentDirectory: URL(fileURLWithPath: "/mock"), entries: [], selection: nil)
         let delegate = FileListViewDelegateSpy()
         let controller = ViewerWindowAssembler.makeSidebarSplit(
             sidebar: FileListView(model: model, delegate: delegate), content: EmptyView(),
-            initialCollapsed: true, allowsSidebar: true, sidebarState: sidebarState
+            initialCollapsed: true, allowsSidebar: true, sidebarCollapsed: sidebarCollapsed
         )
         let window = NSWindow()
         window.isReleasedWhenClosed = false
@@ -78,12 +78,12 @@ struct ViewerSplitViewControllerRecordingTests {
         #expect(controller.isSidebarCollapsed)
 
         controller.toggleSidebar(nil)
-        #expect(!sidebarState.lastToggledCollapsed)
+        #expect(!sidebarCollapsed.savedValue)
         await Self.drainMainQueue()
         #expect(model.tableFocuser.focusPending, "開いてもフォーカスを要求しなかった")
 
         controller.toggleSidebar(nil)
-        #expect(sidebarState.lastToggledCollapsed)
+        #expect(sidebarCollapsed.savedValue)
         #expect(!model.tableFocuser.focusPending, "畳んでも保留中の要求が残った")
     }
 

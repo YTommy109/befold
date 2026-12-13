@@ -42,7 +42,7 @@ struct SidebarNavigatorQuickOpenSyncTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
                 storage: InMemoryKeyValueStorage()
-            ),
+            ).binding(),
             directoryLister: { url, _, _ in
                 guard url.normalizedPathKey == base.normalizedPathKey else {
                     await gate.wait()

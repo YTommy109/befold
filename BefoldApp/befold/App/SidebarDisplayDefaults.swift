@@ -5,36 +5,45 @@ import Foundation
 ///
 /// 保持する値の意味は「次に開くウィンドウの出発点」であって、開いている窓の現在値ではない
 /// (ADR 0002「窓の状態」)。ライブ値は窓ごとの `FileListModel` にあり、窓はこの型を
-/// 参照しない——窓が受け取るのは初期値の `SidebarDisplaySettings`(値型)と、
-/// 書き戻し用の `SidebarDisplayDefaultsRecording`(読み取りを持たないプロトコル)だけ。
+/// 参照しない——窓が受け取るのは `binding()` の出発点と、読み取りを持たない記録口だけ。
 ///
-/// TASK-480 以前は全ウィンドウで同一インスタンスを共有する「アプリ全体の現在値」だった。
-/// キー名と値の形は変えていないため、既存ユーザーの保存値はそのまま初期値として引き継がれる。
+/// 4 キーをそれぞれ `WindowDefault` で持ち、4 値の組として束ねる(TASK-945.2)。1 つの
+/// `WindowDefault` に変換関数で詰めないのは、キーごとの範囲検査(`WindowDefaultSetting`)を
+/// 通すため。キー名と値の形は変えていないので、既存ユーザーの保存値はそのまま引き継がれる。
 @MainActor
-final class SidebarDisplayDefaults: SidebarDisplayDefaultsProviding {
-    private let storage: any KeyValueStorage
+final class SidebarDisplayDefaults: WindowDefaultRecording {
+    private let showHiddenFiles: WindowDefault<Bool>
+    private let showChangedFilesOnly: WindowDefault<Bool>
+    private let layoutMode: WindowDefault<SidebarLayoutMode>
+    private let sortOrder: WindowDefault<SortOrder>
 
-    /// 新しく開くウィンドウの初期値。**読むのは窓の生成時の 1 回だけ。**
-    private(set) var settings: SidebarDisplaySettings
-
-    /// 保存値はいずれもそのまま読む(表示の可否で降格しない)。
     init(storage: any KeyValueStorage) {
-        self.storage = storage
-        settings = SidebarDisplaySettings(
-            showHiddenFiles: storage.value(SettingKeys.showHiddenFiles),
-            showChangedFilesOnly: storage.value(SettingKeys.showChangedFilesOnly),
-            layoutMode: storage.value(SettingKeys.sidebarLayoutMode),
-            sortOrder: storage.value(SettingKeys.sidebarSortOrder)
+        showHiddenFiles = WindowDefault(storage: storage, key: SettingKeys.showHiddenFiles)
+        showChangedFilesOnly = WindowDefault(storage: storage, key: SettingKeys.showChangedFilesOnly)
+        layoutMode = WindowDefault(storage: storage, key: SettingKeys.sidebarLayoutMode)
+        sortOrder = WindowDefault(storage: storage, key: SettingKeys.sidebarSortOrder)
+    }
+
+    /// 次に開く窓の出発点。**読むのは窓の外だけ**(窓の生成時と、窓が無いときの Quick Open)。
+    var settings: SidebarDisplaySettings {
+        SidebarDisplaySettings(
+            showHiddenFiles: showHiddenFiles.savedValue,
+            showChangedFilesOnly: showChangedFilesOnly.savedValue,
+            layoutMode: layoutMode.savedValue,
+            sortOrder: sortOrder.savedValue
         )
     }
 
-    /// 4 値の最新値を既定値として記録する。窓が値を変えるたびに呼ばれ、後勝ちでよい。
+    /// 窓に渡す出発点と記録口。窓を作るたびに呼ぶ。
+    func binding() -> WindowDefaultBinding<SidebarDisplaySettings> {
+        WindowDefaultBinding(initialValue: settings, recording: self)
+    }
+
+    /// 4 値の最新値を記録する。変わっていないキーは書かない(各 `WindowDefault` が同値を落とす)。
     func record(_ settings: SidebarDisplaySettings) {
-        guard settings != self.settings else { return }
-        self.settings = settings
-        storage.set(settings.showHiddenFiles, for: SettingKeys.showHiddenFiles)
-        storage.set(settings.showChangedFilesOnly, for: SettingKeys.showChangedFilesOnly)
-        storage.set(settings.layoutMode, for: SettingKeys.sidebarLayoutMode)
-        storage.set(settings.sortOrder, for: SettingKeys.sidebarSortOrder)
+        showHiddenFiles.record(settings.showHiddenFiles)
+        showChangedFilesOnly.record(settings.showChangedFilesOnly)
+        layoutMode.record(settings.layoutMode)
+        sortOrder.record(settings.sortOrder)
     }
 }

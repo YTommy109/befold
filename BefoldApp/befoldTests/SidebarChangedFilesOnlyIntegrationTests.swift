@@ -257,7 +257,7 @@ struct SidebarChangedFilesOnlyIntegrationTests {
             entries: entries,
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: entries) },
             git: SidebarGitReader(fileIndex: gitFileIndex, statusStore: store)
         )

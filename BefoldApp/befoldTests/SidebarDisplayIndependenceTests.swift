@@ -69,7 +69,7 @@ struct SidebarDisplayIndependenceTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: storage,
+            displayDefaults: storage.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: []) },
             git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
         )

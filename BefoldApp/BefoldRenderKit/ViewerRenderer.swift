@@ -82,7 +82,7 @@ public final class ViewerRenderer {
 
     /// 見出しジャンプのレベル設定を**記録するだけ**の口（TASK-485.2）。
     /// 読み取り API を持たない型にしてあるため、窓が保存値を読み直す経路は作れない。
-    public weak var headingJumpLevelRecording: (any HeadingJumpLevelRecording)?
+    public weak var headingJumpLevelRecording: (any WindowDefaultRecording<HeadingJumpLevels>)?
     /// 直接 HTML モード・相対画像埋め込みの有効/無効フラグ。
     public var rendererFeatures: RendererFeatures = .allEnabled
     /// applyRender/applyAppend の画像埋め込み(embeddedContent)が使うインスタンス。

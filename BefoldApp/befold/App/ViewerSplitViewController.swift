@@ -101,7 +101,7 @@ final class ViewerSplitViewController<Sidebar: View, Content: View>: NSSplitView
     /// メニュー検証(⌘S の無効化)は利用者に押させないための表示側の手当てで、
     /// 実際に開かせない担保はこちら。
     ///
-    /// ここで止まると `onCollapsedChange` が発火しないため、`SidebarStateStore.recordToggle`
+    /// ここで止まると `onCollapsedChange` が発火しないため、`AppStores.sidebarCollapseDefaults`
     /// にも届かない。「種別の帰結である折りたたみを利用者の選択として保存しない」
     /// (ADR 0002)は、別のガードではなくこの構造が担保している。
     override func toggleSidebar(_ sender: Any?) {

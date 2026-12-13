@@ -110,29 +110,6 @@ enum SidebarDisplayChange: Hashable {
     case setSortOrder(SortOrder)
 }
 
-/// アプリ全体の既定値へ最新値を書き戻す口。**読み取りは持たせない。**
-///
-/// `SidebarListingCoordinator` はこのプロトコルだけを受け取る。読み取り API が無いことで
-/// 「生きている窓が保存値を読み直す」経路をコンパイル時に作れなくする(ADR 0002
-/// 「窓の状態の規則」2)。doc コメントで禁じるのではなく、型で到達不能にするのが要点。
-@MainActor
-protocol SidebarDisplayDefaultsRecording {
-    /// 4 値の最新値を既定値として記録する。次に開く窓の出発点になる。
-    func record(_ settings: SidebarDisplaySettings)
-}
-
-/// 新規ウィンドウへ初期値を供給する口。**読めるのはここだけ。**
-///
-/// 受け取るのは `SidebarNavigator.init`(窓の生成時の 1 回)に限る。init はこの値を
-/// **保持しない**ため、窓が生きている間に読み直す経路は構造的に作れない。窓の内側
-/// (`SidebarListingCoordinator`)へ渡すのは書き戻し専用の
-/// `SidebarDisplayDefaultsRecording` だけ。
-@MainActor
-protocol SidebarDisplayDefaultsProviding: SidebarDisplayDefaultsRecording {
-    /// 新しく開くウィンドウの初期値。
-    var settings: SidebarDisplaySettings { get }
-}
-
 /// View メニューのサイドバー表示 3 項目の状態。
 ///
 /// 判定を `AppDelegate.validateMenuItem` の中に書かず値として切り出しているのは、

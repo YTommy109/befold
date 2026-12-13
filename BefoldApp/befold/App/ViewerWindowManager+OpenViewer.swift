@@ -138,7 +138,7 @@ extension ViewerWindowManager {
         let initialSidebarCollapsed = ViewerWindowOpenPolicy.initialSidebarCollapsed(
             kind: kind, showSidebar: options.showSidebar, forceSidebarVisible: forceSidebarVisible,
             sourceCollapsed: seed.sidebarCollapsed,
-            remembered: shared.sidebarState.lastToggledCollapsed
+            remembered: shared.sidebarCollapseDefaults.savedValue
         )
         // 寸法はアプリ全体で 1 個。**ここで書き戻さない**——かつては解決結果をファイルへ
         // 書き戻しており、一度開いたファイルが自分の古い値に固定されていた(TASK-583)。

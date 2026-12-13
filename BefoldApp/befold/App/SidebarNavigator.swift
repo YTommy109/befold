@@ -83,7 +83,7 @@ final class SidebarNavigator {
     init(
         currentDirectory: URL, entries: [FileListEntry], selection: URL?,
         home: URL,
-        displayDefaults: any SidebarDisplayDefaultsProviding,
+        displayDefaults: WindowDefaultBinding<SidebarDisplaySettings>,
         overrides: SidebarDisplayOverrides = .none,
         directoryLister: @escaping (URL, SortOrder, Bool) async -> DirectoryListing
             = DirectoryLister.listingAsync,
@@ -94,11 +94,10 @@ final class SidebarNavigator {
             = { url, onChange in FileWatcher(path: url, onChange: onChange) }
     ) {
         // 窓ごとのライブ値の初期値。CLI の明示指定と起点の窓からの引き継ぎがあれば
-        // それで上書きし、無ければ前回保存した既定値から始める。**既定値を読むのはここ 1 回だけ。**
-        // displayDefaults は保持しないため以後読み直せず、窓の内側(listing)へ渡すのは
-        // 書き戻し専用の SidebarDisplayDefaultsRecording としてのみ(ADR 0002「窓の状態の規則」2)。
+        // それで上書きし、無ければ窓の生成時に読んだ出発点(displayDefaults.initialValue)から始める。
+        // 窓の内側(listing)へ渡すのは読み取りを持たない記録口だけ(ADR 0002「窓の状態の規則」2)。
         self.home = home
-        let initialSettings = overrides.applied(to: displayDefaults.settings)
+        let initialSettings = overrides.applied(to: displayDefaults.initialValue)
         let fileListModel = FileListModel(
             currentDirectory: currentDirectory,
             entries: entries,
@@ -121,7 +120,7 @@ final class SidebarNavigator {
         listing = SidebarListingCoordinator(
             fileListModel: fileListModel,
             directoryLister: directoryLister,
-            displayDefaults: displayDefaults,
+            displayDefaults: displayDefaults.recording,
             tree: tree,
             gitStatus: gitStatus,
             baseDirectory: baseDirectory

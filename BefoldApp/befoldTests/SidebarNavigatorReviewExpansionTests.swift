@@ -52,7 +52,7 @@ struct SidebarNavigatorReviewExpansionTests {
             entries: [],
             selection: nil,
             home: FileManager.default.temporaryDirectory,
-            displayDefaults: preference,
+            displayDefaults: preference.binding(),
             directoryLister: { directory, _, _ in
                 // `gatedFolder`(既定は `b`、空ならルート)の列挙だけをテストが解放するまで
                 // 止める(移動中・一覧の着地前の経路を再現する)。
@@ -294,7 +294,7 @@ struct SidebarNavigatorReviewExpansionTests {
                     home: FileManager.default.temporaryDirectory,
                     displayDefaults: SidebarDisplayDefaults(
                         storage: InMemoryKeyValueStorage()
-                    ),
+                    ).binding(),
                     directoryLister: { _, _, _ in .empty },
                     git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
                 )

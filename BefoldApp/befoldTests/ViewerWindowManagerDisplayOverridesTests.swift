@@ -229,7 +229,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
     func sidebarVisibleOverrideNilUsesLastToggle() throws {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "SidebarOverrideNil")
         defer { fixture.closeAll() }
-        fixture.sidebarState.recordToggle(false)
+        fixture.sidebarCollapseDefaults.record(false)
 
         let controller = try #require(
             fixture.manager.openViewer(for: file, options: CLIOpenOptions(showSidebar: nil))

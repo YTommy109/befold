@@ -58,8 +58,9 @@ struct WindowFrameStoreTests {
     /// （`AppStores.retiredDisplayStateKeys` が消す）、値が残っていても影響しない。
     @Test("旧キー WindowFrames が残っていても読まない")
     func ignoresTheRetiredPerFileDictionary() {
-        let (store, storage) = makeStore()
+        let storage = InMemoryKeyValueStorage()
         storage.set(["/tmp/a.md": "9 9 400 300 0 0 1920 1080"], forKey: "WindowFrames")
+        let store = WindowFrameStore(storage: storage)
 
         #expect(store.lastUserAdjustedFrameDescriptor(for: .viewer) == nil)
     }
@@ -101,8 +102,9 @@ struct WindowFrameStoreTests {
     /// 旧実装と同じ `WindowFrameLastUserAdjusted` のまま。
     @Test("通常窓は既存の保存キーをそのまま読む")
     func viewerKeepsReadingTheExistingKey() {
-        let (store, storage) = makeStore()
+        let storage = InMemoryKeyValueStorage()
         storage.set("7 7 1234 567 0 0 1920 1080", forKey: "WindowFrameLastUserAdjusted")
+        let store = WindowFrameStore(storage: storage)
 
         #expect(store.lastUserAdjustedFrameDescriptor(for: .viewer) == "7 7 1234 567 0 0 1920 1080")
     }

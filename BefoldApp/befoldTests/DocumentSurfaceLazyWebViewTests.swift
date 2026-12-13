@@ -23,7 +23,7 @@ struct DocumentSurfaceLazyWebViewTests {
             openingFileType: opening,
             isVisible: true,
             findOptionsPreference: FindOptionsPreference(storage: storage),
-            headingJump: HeadingJumpLevelDefaults(storage: storage).binding,
+            headingJump: WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels).binding(),
             codeFontFamily: nil,
             codeFontSizePoints: nil,
             csvGrouping: true,
@@ -51,7 +51,7 @@ struct DocumentSurfaceLazyWebViewTests {
     }
 
     private func makeStore() -> ViewerStore {
-        ViewerStore(settingsStorage: InMemoryKeyValueStorage())
+        ViewerStore(lineNumbers: lineNumbersBinding())
     }
 
     /// 配線の確認は 1 件だけ実階層で見る。判定そのものは下の純関数テストが持つ

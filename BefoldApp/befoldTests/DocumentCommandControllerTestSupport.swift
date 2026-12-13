@@ -155,7 +155,7 @@ func makeDocumentCommandController(
         ),
         zoomStore: zoomStore ?? ZoomStore(storage: storage),
         currentDocument: CurrentDocumentRef(
-            store: ViewerStore(settingsStorage: storage), initialURL: documentCommandTestURL
+            store: ViewerStore(lineNumbers: lineNumbersBinding(storage)), initialURL: documentCommandTestURL
         ),
         onZoomChanged: { zoomChanges.values.append($0) },
         onScrollPositionSaved: {

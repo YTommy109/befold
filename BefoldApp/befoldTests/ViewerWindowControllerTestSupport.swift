@@ -109,13 +109,13 @@ func makeViewerWindowDependencies(
         displayDefaults: displayDefaults ?? SidebarDisplayDefaults(storage: storage),
         diffDisplayPreference: diffDisplayPreference ?? DiffDisplayPreference(storage: storage),
         findOptionsPreference: FindOptionsPreference(storage: storage),
-        headingJumpLevelDefaults: HeadingJumpLevelDefaults(storage: storage),
+        headingJumpLevelDefaults: WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels),
         codeFontPreference: CodeFontPreference(storage: storage),
         csvNumberFormatPreference: CsvNumberFormatPreference(storage: storage),
         zoomStore: zoomStore ?? ZoomStore(storage: storage),
-        sidebarState: SidebarStateStore(storage: storage),
+        sidebarCollapseDefaults: WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed),
         bookmarkStore: bookmarkStore ?? BookmarkStore(storage: storage),
-        settingsStorage: storage,
+        lineNumberDefaults: WindowDefault(storage: storage, key: SettingKeys.showLineNumbers),
         home: home
     )
 }

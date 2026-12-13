@@ -242,7 +242,7 @@ struct DocumentSurfaceDispatchTests {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
         let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(settingsStorage: storage)
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
         _ = store.contentState.applyDisplayState(Self.pdfDisplayState())
         let controller = Self.makeController(web: web, pdf: pdf, store: store, storage: storage)
 
@@ -269,7 +269,7 @@ struct DocumentSurfaceDispatchTests {
     @Test("宛先は提示予定の URL ではなく描画が確定した種別から決まる")
     func dispatchUsesRenderedFileTypeNotPendingURL() {
         let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(settingsStorage: storage)
+        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
         let ref = CurrentDocumentRef(store: store, initialURL: URL(fileURLWithPath: "/mock/a.pdf"))
 
         // まだ何も読み込んでいないので、確定した種別は既定のまま。
@@ -285,7 +285,7 @@ struct DocumentSurfaceDispatchTests {
         storage: (any KeyValueStorage)? = nil
     ) -> DocumentCommandController {
         let storage = storage ?? InMemoryKeyValueStorage()
-        let store = store ?? ViewerStore(settingsStorage: storage)
+        let store = store ?? ViewerStore(lineNumbers: lineNumbersBinding(storage))
         return DocumentCommandController(
             surfaces: DocumentSurfaces(
                 webRenderer: web, pdfRenderer: pdf,

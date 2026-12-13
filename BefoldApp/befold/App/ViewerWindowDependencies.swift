@@ -26,14 +26,13 @@ struct ViewerWindowDependencies {
     let displayDefaults: SidebarDisplayDefaults
     let diffDisplayPreference: DiffDisplayPreference
     let findOptionsPreference: FindOptionsPreference
-    let headingJumpLevelDefaults: HeadingJumpLevelDefaults
+    let headingJumpLevelDefaults: WindowDefault<HeadingJumpLevels>
     let codeFontPreference: CodeFontPreference
     let csvNumberFormatPreference: CsvNumberFormatPreference
     let zoomStore: ZoomStore
-    let sidebarState: SidebarStateStore
+    let sidebarCollapseDefaults: WindowDefault<Bool>
     let bookmarkStore: BookmarkStore
-    /// 窓ごとの設定(行番号)が出発点を読み書きする置き場。`AppStores.storage` と同じもの。
-    let settingsStorage: any KeyValueStorage
+    let lineNumberDefaults: WindowDefault<Bool>
     /// サイドバーの上位フォルダー移動の上限(TASK-705)。本番値を指定するのは `ViewerWindowManagerFactory` だけ。
     let home: URL
 }

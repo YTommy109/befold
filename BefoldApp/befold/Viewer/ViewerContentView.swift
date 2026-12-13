@@ -19,7 +19,7 @@ struct ViewerContentView: View {
     let openingFileType: FileType?
     let findOptionsPreference: FindOptionsPreference
     /// 見出しジャンプの設定(出発点と書き戻し口)。
-    let headingJump: HeadingJumpLevelBinding
+    let headingJump: WindowDefaultBinding<HeadingJumpLevels>
     /// ロード時に JS へ注入するソースビュー等幅フォントファミリー名。nil はシステム既定。
     let codeFontFamily: String?
     /// ロード時に JS へ注入するソースビューのコードフォントサイズ(pt)。nil は未カスタマイズ

@@ -45,33 +45,3 @@ public struct HeadingJumpLevels: Equatable, Sendable {
         return number
     }
 }
-
-/// 見出しレベルの既定値を**記録するだけ**の口。
-///
-/// 読み取り API が無いことで「生きている窓が保存値を読み直す」経路をコンパイル時に
-/// 作れなくする（ADR 0002「窓の状態の規則」。`SidebarDisplayDefaultsRecording` と同じ形）。
-/// ライブ値は窓ごとの viewer（WebView）が持ち、ここに保存されるのは
-/// **次に開く窓の出発点**であって、開いている窓の現在値ではない。
-@MainActor
-public protocol HeadingJumpLevelRecording: AnyObject {
-    /// 最新のレベル集合を既定値として記録する。窓が値を変えるたびに呼ばれ、後勝ちでよい。
-    func record(_ levels: HeadingJumpLevels)
-}
-
-/// 窓へ渡す見出しジャンプの設定一式。
-///
-/// 「窓の生成時に読んだ出発点」と「変更を書き戻す口」は必ず対で要るため、
-/// 別々の引数で持ち回らずここで束ねる（層をまたぐたびに 2 引数が増えるのを避ける）。
-/// 記録口は読み取り API を持たないので、束ねても窓が保存値を読み直す経路はできない。
-@MainActor
-public struct HeadingJumpLevelBinding {
-    /// この窓の出発点。生成時に 1 回だけ読んだ値。
-    public let initialLevels: HeadingJumpLevels
-    /// 変更を既定値へ書き戻す口。
-    public let recording: any HeadingJumpLevelRecording
-
-    public init(initialLevels: HeadingJumpLevels, recording: any HeadingJumpLevelRecording) {
-        self.initialLevels = initialLevels
-        self.recording = recording
-    }
-}
