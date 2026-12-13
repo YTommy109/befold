@@ -144,10 +144,13 @@ struct BefoldCLICommand: AsyncParsableCommand {
     /// ブックマークを追加する(BookmarkStore は GUI・CLI 共通の実装元、BefoldKit 参照)。
     /// befold-cli はバンドルを持たない実行ファイルのため、GUI アプリのバンドル ID を
     /// suiteName に明示して同じ永続化領域を指す。
+    /// 本体が一度も起動していなくても旧形式を読まないよう、ストアを作る前に移行を済ませる。
     @MainActor
-    private static let bookmarkStore = BookmarkStore(
-        storage: UserDefaults(suiteName: AppBundle.identifier) ?? .standard
-    )
+    private static let bookmarkStore: BookmarkStore = {
+        let storage = UserDefaults(suiteName: AppBundle.identifier) ?? .standard
+        SettingsMigration.run(on: storage)
+        return BookmarkStore(storage: storage)
+    }()
 }
 
 /// 実行ファイルから CLI を起動するための唯一の公開入口。

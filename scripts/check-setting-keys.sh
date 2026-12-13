@@ -11,11 +11,14 @@ set -euo pipefail
 #   (a) 本番コードで UserDefaults 流の読み書き(`bool(forKey:` / `object(forKey:` /
 #       `.set(…, forKey:` など)を使うのは、許可したファイルだけ
 #   (b) `UserDefaults.standard` / `UserDefaults(suiteName:)` を名指しするのは許可したファイルだけ
-#   (c) 宣言ファイル 2 つのキー名に重複が無く、`AppStores.retiredDisplayStateKeys` とも衝突しない
+#   (c) 宣言ファイル 2 つのキー名に重複が無く、`SettingsMigration` の廃止キー一覧(`retired…Keys`)とも衝突しない
 #   (d) テスト用の `InMemoryKeyValueStorage` を本番コードが使わない(使うと設定が保存されない)
 #   (e) 窓の設定の保存値(`WindowDefault` と、それを組み合わせる `SidebarDisplayDefaults` /
 #       `WindowFrameStore`)を作るのは許可したファイルだけ(TASK-945.2)。保存値は生成時に 1 回
 #       読んで覚えるので、同じキーで 2 つ目を作ると窓に届く値が黙ってずれる
+#   (f) `BookmarkStore(storage:` を作るファイルは、同じファイルで `SettingsMigration.run(on:` も呼ぶ
+#       (TASK-945.4)。移行はストアの init の外にあるので、前置きを忘れると旧形式の利用者の
+#       ブックマークが空で読まれる
 #
 # `forKey:` 全般は禁じない。Codable の `decode(_:forKey:)`、辞書の `removeValue(forKey:)`、
 # KVC は本番で正当に使われている。
@@ -26,9 +29,9 @@ ROOT="$(git rev-parse --show-toplevel)"
 APP="BefoldApp"
 SOURCES=(befold BefoldKit BefoldRenderKit BefoldCLI BefoldQuickLook befold-cli BefoldPDFProbe)
 
-# (a) の許可。キー値プロトコルとその実装、廃止キーの削除(キー名で消すため)、
+# (a) の許可。キー値プロトコルとその実装、廃止キーの削除(`SettingsMigration` がキー名で消すため)、
 # AppKit の autosave キー(AppKit が書く値の有無を見るだけで、befold の設定ではない)。
-ACCESS_ALLOWED='/(KeyValueStorage|InMemoryKeyValueStorage|SettingKey|SettingKeys|SettingKeys\+App|AppStores|ViewerSplitViewController)\.swift:'
+ACCESS_ALLOWED='/(KeyValueStorage|InMemoryKeyValueStorage|SettingKey|SettingKeys|SettingKeys\+App|SettingsMigration|ViewerSplitViewController)\.swift:'
 # (b) の許可。AppDelegate が唯一の置き場を作って AppStores へ渡す。アップデート確認は AppStores より前に
 # 起動する。CLI は GUI と同じ領域を suiteName で指す。AppKit の autosave は上と同じ理由。
 INSTANCE_ALLOWED='/(AppDelegate|AppUpdaterController|BefoldCLICommand|ViewerSplitViewController)\.swift:'
@@ -65,13 +68,20 @@ find_window_default_violations() {
   grep_sources "$WINDOW_DEFAULT_PATTERN" "$1" "${SOURCES[@]}" | grep -vE "$WINDOW_DEFAULT_ALLOWED" || true
 }
 
+find_unmigrated_bookmark_stores() {
+  local f
+  grep_sources 'BookmarkStore\(storage:' "$1" "${SOURCES[@]}" | cut -d: -f1 | sort -u | while read -r f; do
+    grep -q 'SettingsMigration\.run(on:' "$f" || echo "$f"
+  done
+}
+
 # 宣言の第 1 引数(キー名)を拾う。宣言が改行をまたぐ形(`.rawRepresentable(\n "X", …`)も拾う。
 declared_key_names() {
   perl -0ne 'while (/static let \w+\s*=\s*[^(]*\(\s*"([^"]+)"/g) { print "$1\n" }' "$@"
 }
 
 retired_key_names() {
-  perl -0ne 'if (/retiredDisplayStateKeys\s*=\s*\[(.*?)\]/s) { my $b = $1; while ($b =~ /"([^"]+)"/g) { print "$1\n" } }' "$1"
+  perl -0ne 'while (/retired\w*Keys\s*=\s*\[(.*?)\]/sg) { my $b = $1; while ($b =~ /"([^"]+)"/g) { print "$1\n" } }' "$1"
 }
 
 find_key_violations() {
@@ -99,7 +109,7 @@ let v = try container.decode(Int.self, forKey: .count)
 dict.removeValue(forKey: key)
 storage.set(true, for: SettingKeys.flag)
 EOS
-  printf 'storage.removeObject(forKey: key)\n' > "$tmp/befold/App/AppStores.swift"
+  printf 'storage.removeObject(forKey: key)\n' > "$tmp/BefoldKit/SettingsMigration.swift"
   [[ -z "$(find_access_violations "$tmp")" ]] || fail "許可ケースで (a) が鳴っている: $(find_access_violations "$tmp")"
 
   # (b) 違反: standard と suiteName。許可: AppStores。
@@ -127,6 +137,13 @@ EOS
   printf 'let d = WindowDefault(storage: storage, key: SettingKeys.flag)\n' > "$tmp/befold/App/AppStores.swift"
   [[ -z "$(find_window_default_violations "$tmp")" ]] || fail "AppStores で (e) が鳴っている"
 
+  # (f) 移行を前置きしない BookmarkStore の生成。前置きしていれば許可。
+  printf 'let b = BookmarkStore(storage: storage)\n' > "$tmp/befold/App/Store.swift"
+  [[ -n "$(find_unmigrated_bookmark_stores "$tmp")" ]] || fail "移行を前置きしない BookmarkStore を検知できていない"
+  printf 'SettingsMigration.run(on: storage)\nlet b = BookmarkStore(storage: storage)\n' > "$tmp/befold/App/Store.swift"
+  [[ -z "$(find_unmigrated_bookmark_stores "$tmp")" ]] || fail "移行を前置きした BookmarkStore で (f) が鳴っている"
+  printf 'struct A {}\n' > "$tmp/befold/App/Store.swift"
+
   # (c) 重複(改行をまたぐ宣言を含む)と廃止キーとの衝突。
   cat > "$tmp/kit.swift" <<'EOS'
     public static let a = AppSetting<Bool>.bool("Alpha", default: false)
@@ -142,10 +159,15 @@ EOS
         "Retired",
         "Other",
     ]
+    static let retiredLaterKeys = ["Later"]
 EOS
   out="$(find_key_violations "$tmp/kit.swift" "$tmp/app.swift" "$tmp/stores.swift")"
   [[ "$out" == *"重複したキー名: Alpha"* ]] || fail "改行をまたぐ宣言の重複を検知できていない: $out"
   [[ "$out" == *"廃止キーと同じ名前: Retired"* ]] || fail "廃止キーとの衝突を検知できていない: $out"
+  printf '    static let d = AppSetting<Bool>.bool("Later", default: false)\n' >> "$tmp/kit.swift"
+  out="$(find_key_violations "$tmp/kit.swift" "$tmp/app.swift" "$tmp/stores.swift")"
+  [[ "$out" == *"廃止キーと同じ名前: Later"* ]] || fail "2 つ目の段の廃止キーとの衝突を検知できていない: $out"
+  sed -i.bak '/"Later"/d' "$tmp/kit.swift"
   sed -i.bak 's/"Alpha", default/"Beta", default/; s/"Retired"/"Current"/' "$tmp/app.swift"
   [[ -z "$(find_key_violations "$tmp/kit.swift" "$tmp/app.swift" "$tmp/stores.swift")" ]] \
     || fail "重複の無い宣言で (c) が鳴っている"
@@ -181,7 +203,13 @@ if [[ -n "$window_defaults" ]]; then
   printf '%s\n' "$window_defaults" >&2
   status=1
 fi
-keys="$(find_key_violations "$ROOT/$APP/BefoldKit/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" "$ROOT/$APP/befold/App/AppStores.swift")"
+unmigrated="$(find_unmigrated_bookmark_stores "$ROOT/$APP")"
+if [[ -n "$unmigrated" ]]; then
+  echo "BookmarkStore を作る前に SettingsMigration.run(on:) で移行を済ませる(同じファイルで呼ぶ):" >&2
+  printf '%s\n' "$unmigrated" >&2
+  status=1
+fi
+keys="$(find_key_violations "$ROOT/$APP/BefoldKit/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" "$ROOT/$APP/BefoldKit/SettingsMigration.swift")"
 if [[ -n "$keys" ]]; then
   printf '%s\n' "$keys" >&2
   status=1
