@@ -49,19 +49,18 @@ final class DocumentlessWindows {
         NSApplication.shared.activate()
         let key = directory.normalizedPathKey
         let showing = allControllers().filter { $0.presentationIntent.target.folderURL?.normalizedPathKey == key }
-        let folderWindow: ViewerWindowController
         if let existing = ViewerWindowOpenPolicy.reusableController(
             from: showing, disposition: disposition, relativeTo: sourceWindow
         ) {
             existing.window?.makeKeyAndOrderFront(nil)
-            folderWindow = existing
-        } else {
-            let source = disposition == .newTab ? Self.tabSource(sourceWindow) : nil
-            folderWindow = makeController(.folder(directory), options, .none)
-            present(folderWindow, asTabOf: source, select: source == nil)
+            // ディレクトリを開いたのでサイドバーは既定で出す(`--no-sidebar` が優先)。
+            ViewerDisplayOptionsApplier.apply(options, to: existing, forceSidebarVisible: true)
+            return existing
         }
-        // ディレクトリを開いたのでサイドバーは既定で出す(`--no-sidebar` が優先)。
-        ViewerDisplayOptionsApplier.apply(options, to: folderWindow, forceSidebarVisible: true)
+        // 新しい窓は生成時に上書きを受け取る。ここで applier を呼ぶと 2 回当たる(TASK-945.3)。
+        let source = disposition == .newTab ? Self.tabSource(sourceWindow) : nil
+        let folderWindow = makeController(.folder(directory), options, .none)
+        present(folderWindow, asTabOf: source, select: source == nil)
         return folderWindow
     }
 

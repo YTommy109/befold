@@ -60,6 +60,11 @@ final class SidebarNavigator {
     private let tree: SidebarTreePresenter
     /// 一覧取得の発行と世代管理、および表示設定ミラーの同期(列挙の入力なので同居)。
     private let listing: SidebarListingCoordinator
+    /// 発行した一覧取得の回数(テスト専用。本番コードは読まない)。
+    var listingRequestCount: Int {
+        listing.requestCount
+    }
+
     /// ツリー⇄リスト切り替えの遷移方針(スナップショットの記録・復元と経路の展開)。
     private let layoutTransition: SidebarLayoutTransition
     /// 相対パスコピー・Quick Open のヘッダーが使う基準ディレクトリの解決。
@@ -83,7 +88,7 @@ final class SidebarNavigator {
     init(
         currentDirectory: URL, entries: [FileListEntry], selection: URL?,
         home: URL,
-        displayDefaults: WindowDefaultBinding<SidebarDisplaySettings>,
+        displayDefaults: SidebarDisplayBinding,
         overrides: SidebarDisplayOverrides = .none,
         directoryLister: @escaping (URL, SortOrder, Bool) async -> DirectoryListing
             = DirectoryLister.listingAsync,
@@ -95,7 +100,7 @@ final class SidebarNavigator {
     ) {
         // 窓ごとのライブ値の初期値。CLI の明示指定と起点の窓からの引き継ぎがあれば
         // それで上書きし、無ければ窓の生成時に読んだ出発点(displayDefaults.initialValue)から始める。
-        // 窓の内側(listing)へ渡すのは読み取りを持たない記録口だけ(ADR 0002「窓の状態の規則」2)。
+        // 窓の内側(listing)は利用者が変えたキーだけを記録する(ADR 0002「窓の状態の規則」2 / TASK-945.3)。
         self.home = home
         let initialSettings = overrides.applied(to: displayDefaults.initialValue)
         let fileListModel = FileListModel(
@@ -120,7 +125,7 @@ final class SidebarNavigator {
         listing = SidebarListingCoordinator(
             fileListModel: fileListModel,
             directoryLister: directoryLister,
-            displayDefaults: displayDefaults.recording,
+            displayDefaults: displayDefaults.recorder,
             tree: tree,
             gitStatus: gitStatus,
             baseDirectory: baseDirectory

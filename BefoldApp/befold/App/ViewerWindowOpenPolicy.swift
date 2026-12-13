@@ -163,8 +163,15 @@ enum ViewerWindowOpenPolicy {
         remembered: @autoclosure () -> Bool
     ) -> Bool {
         guard kind.allowsSidebar else { return true }
+        return requestedSidebarCollapsed(showSidebar: showSidebar, forceSidebarVisible: forceSidebarVisible)
+            ?? sourceCollapsed ?? remembered()
+    }
+
+    /// 開く要求が指定するサイドバーの開閉。CLI の明示指定 > フォルダーオープンの強制表示。
+    /// どちらも無ければ nil(新しい窓は起点・保存値へ進み、既存の窓は今のまま)。
+    /// 新しい窓(`initialSidebarCollapsed`)と既存の窓(`ViewerDisplayOptionsApplier`)が共有する。
+    static func requestedSidebarCollapsed(showSidebar: Bool?, forceSidebarVisible: Bool) -> Bool? {
         if let showSidebar { return !showSidebar }
-        if forceSidebarVisible { return false }
-        return sourceCollapsed ?? remembered()
+        return forceSidebarVisible ? false : nil
     }
 }
