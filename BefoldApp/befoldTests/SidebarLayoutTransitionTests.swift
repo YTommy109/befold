@@ -77,7 +77,8 @@ struct SidebarLayoutTransitionTests {
             displayDefaults: preference.binding(),
             directoryLister: { url, _, _ in listing(url) },
             childrenLister: { url, _, _ in listings[url.normalizedPathKey] },
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: currentFile)
         navigator.attach(to: host)

@@ -28,7 +28,7 @@ import Foundation
 /// **`awaitSettled` と 3 本の `pending*Task` も出せない。** テストの待ち合わせ窓という
 /// 別の関心だが、3 つの private 協力型を跨ぐため、出すと上の `private` の理由と衝突する。
 ///
-/// 関心の同居を測る指標は飽和していない(protocol 準拠 0・注入クロージャ 3 = 上限ちょうど・
+/// 関心の同居を測る指標は飽和していない(protocol 準拠 0・注入クロージャ 2・
 /// `@objc` 0)。行数だけが 400 に近い状態なので、恒久例外へ登録してある
 /// (`scripts/type-group-exceptions.txt`)。
 @MainActor
@@ -95,8 +95,8 @@ final class SidebarNavigator {
         childrenLister: @escaping (URL, SortOrder, Bool) async -> [FileListEntry]?
             = DirectoryLister.childEntriesAsync,
         git: any SidebarGitReading = DisabledSidebarGitReading(),
-        makeGitIndexWatcher: @escaping GitIndexWatch.WatcherFactory
-            = { url, onChange in FileWatcher(path: url, onChange: onChange) }
+        // アプリで 1 個の共有物なので既定値を付けない(渡し忘れで窓ごとの監視に戻らないように)。
+        gitIndexHub: GitIndexWatchHub
     ) {
         // 窓ごとのライブ値の初期値。CLI の明示指定と起点の窓からの引き継ぎがあれば
         // それで上書きし、無ければ窓の生成時に読んだ出発点(displayDefaults.initialValue)から始める。
@@ -119,7 +119,7 @@ final class SidebarNavigator {
         gitStatus = SidebarGitStatusCoordinator(
             fileListModel: fileListModel,
             git: git,
-            makeGitIndexWatcher: makeGitIndexWatcher
+            gitIndexHub: gitIndexHub
         )
         historyController = SidebarHistoryController(fileListModel: fileListModel)
         listing = SidebarListingCoordinator(

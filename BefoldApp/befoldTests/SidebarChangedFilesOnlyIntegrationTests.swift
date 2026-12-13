@@ -259,7 +259,8 @@ struct SidebarChangedFilesOnlyIntegrationTests {
             home: FileManager.default.temporaryDirectory,
             displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: entries) },
-            git: SidebarGitReader(fileIndex: gitFileIndex, statusStore: store)
+            git: SidebarGitReader(fileIndex: gitFileIndex, statusStore: store),
+            gitIndexHub: GitIndexWatchHub()
         )
         navigator.attach(to: host)
         return navigator

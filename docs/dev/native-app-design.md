@@ -275,6 +275,7 @@ BefoldApp/
 | `GitCommandFileIndex` | 追跡ファイル索引のキャッシュ。全ウィンドウ・Quick Open で 1 個を共有し `git ls-files` の重複実行を防ぐ |
 | `WorktreeCatalog` | 本体リポジトリごとの worktree 一覧キャッシュ（「最近使ったリポジトリ」メニューの階層表示用） |
 | `GitStatusReader` / `GitStatusStore` | `git status --porcelain=v2` によるファイル状態の取得と、リポジトリルートと比較基準（`GitComparisonTarget`、窓ごと。[ビューアの操作 UI](./viewer-ui.md) 参照）単位のキャッシュ（サイドバーの状態バッジの供給元） |
+| `GitIndexWatchHub` / `GitIndexWatch` | `.git/index` の監視。ウォッチャはアプリで 1 つのハブ（`GitIndexWatchHub`）が index ごとに 1 つ持ち、窓のサイドバー（`GitIndexWatch`）は購読するだけ。最後の購読が外れたら止め、変更は購読している全窓へ同じターンで配る。鍵は `GitRepository.indexURL` なので linked worktree は worktree ごとの index で別に見る。ハブは `ViewerWindowManagerFactory` が 1 個作り、`ViewerWindowDependencies` で窓へ配る。libgit2 のリポジトリは共有せず、操作ごとに開く（TASK-947.5） |
 | `GitFolderStatus` | ファイル単位の状態から、フォルダー配下（再帰的）の変更有無を集約する純関数と値型（フォルダー行のバッジ用。git は呼ばない） |
 
 ---

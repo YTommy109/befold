@@ -28,7 +28,8 @@ struct SidebarNavigatorGenerationTests {
                 storage: InMemoryKeyValueStorage()
             ).binding(),
             directoryLister: directoryLister,
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: currentDirectory.appendingPathComponent("fileA.mmd"))
         navigator.attach(to: host)

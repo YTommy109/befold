@@ -42,7 +42,8 @@ struct SidebarNavigatorSyncAfterSwitchTests {
             displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: rootEntries) },
             childrenLister: childrenLister,
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(
             currentFileURL: currentDirectory.appendingPathComponent("fileA.mmd")

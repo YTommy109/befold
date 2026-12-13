@@ -8,8 +8,8 @@ import Foundation
 /// **2 本まとめて 1 つの依存**にしたほうが注入点が減り、テスト側も既定実装を
 /// 型で与えられる。
 ///
-/// **`makeGitIndexWatcher` はここに入れない。** 既定が `FileWatcher` であり、
-/// git ではなくファイル監視だから(名前が実態と合わなくなる)。
+/// **`.git/index` の監視(`GitIndexWatchHub`)はここに入れない。** git ではなくファイル監視で、
+/// しかもアプリで 1 個の共有物だから(窓ごとに作るこの依存とは粒度が違う)。
 ///
 /// 2 つのメソッドの利用者は別々で、片方だけを使う。
 /// - `repositoryRootLookup` … `SidebarBaseDirectoryResolver`(相対パスコピー・Quick Open の基準)

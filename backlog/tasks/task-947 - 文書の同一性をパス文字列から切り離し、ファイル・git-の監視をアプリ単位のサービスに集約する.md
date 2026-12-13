@@ -4,7 +4,7 @@ title: 文書の同一性をパス文字列から切り離し、ファイル・g
 status: In Progress
 assignee: []
 created_date: '2026-12-12T01:32:02Z'
-updated_date: '2026-12-13T12:30:20Z'
+updated_date: '2026-12-13T14:19:47Z'
 labels:
   - refactor
   - design-audit
@@ -61,4 +61,6 @@ ordinal: 874000
 - 潜在不具合: ViewerDocumentPresenter.sourceToggleReturn(⌘U の戻り先)はパスで照合し、リネーム時に移していない
 - 窓の寿命の記憶のうち JS 側 docPath と描画済みミラーの filePath は、スクロール・倍率の保存キーとして通知にパスを載せているため(TASK-393 / 401)リネームで付け替えている。AC#2 を満たすため、通知の鍵をパスから文書 ID へ替えるサブタスク(947.3)を立てる
 分割: 947.1 窓の台帳(AC#1) → 947.2 窓内の文書の記録(AC#2 の Swift 側) → 947.3 JS 通知の鍵を文書 ID に(AC#2 の残り) → 947.4 読み込み・監視の型を ViewerStore から分ける(AC#3)。947.5 index 監視のハブ(AC#4)と 947.6 サイドバーのスナップショット(AC#5)は独立。1 サブタスク = 1 PR。
+
+2026-12-13 TASK-947.5: AC#4 の『同じリポジトリを複数窓で開いても .git/index の監視は 1 つ、リポジトリのハンドルは 1 つ』のうち、ハンドルは『監視は 1 つ・libgit2 のリポジトリは今どおり操作ごとに開く』と読み替えた。git_repository はスレッド間で共有できない(GitLibrary の doc / TASK-462)ため、ハンドルを共有すると操作の直列化が新たに要る。共有するのは監視(GitIndexWatchHub)だけにした
 <!-- SECTION:NOTES:END -->

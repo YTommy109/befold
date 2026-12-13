@@ -39,7 +39,8 @@ struct SidebarNavigatorFolderNavigationTests {
                 storage: InMemoryKeyValueStorage()
             ).binding(),
             directoryLister: { url, _, _ in listing(url) },
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(
             currentFileURL: currentFile ?? currentDirectory.appendingPathComponent("diagram.mmd")

@@ -52,11 +52,11 @@ struct SidebarNavigatorGitStatusTests {
             ).binding(),
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: loadGitStatuses),
-            makeGitIndexWatcher: { url, onChange in
+            gitIndexHub: GitIndexWatchHub(makeWatcher: { url, onChange in
                 let watcher = RecordingWatcher(path: url, fire: onChange)
                 watchers?.update { $0.append(watcher) }
                 return watcher
-            }
+            })
         )
         let host = SidebarNavigatorStubHost(currentFileURL: currentDirectory.appendingPathComponent("a.md"))
         navigator.attach(to: host)

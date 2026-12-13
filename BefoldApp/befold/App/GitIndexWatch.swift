@@ -1,11 +1,13 @@
 import BefoldKit
 import Foundation
 
-/// `.git/index` の監視。add / commit / checkout など index を動かす操作を検知する。
+/// 窓 1 つ分の `.git/index` の監視。add / commit / checkout など index を動かす操作を検知する。
+/// ウォッチャそのものはアプリで 1 つのハブ(`GitIndexWatchHub`)が持ち、ここは購読を 1 つ持つ
+/// (TASK-947.5)。
 ///
 /// 監視対象は git 状態を取得して初めて判明するため、取得のたびに `update(indexURL:)` を
-/// 呼び、**対象パスが変わったときだけ**張り直す。毎回張り直すと DispatchSource の
-/// 生成・破棄をディレクトリ移動のたびに繰り返すことになる。
+/// 呼び、**対象パスが変わったときだけ**購読を張り替える。毎回張り替えると、ディレクトリ移動の
+/// たびに購読の解除と登録を繰り返すことになる。
 ///
 /// index そのものだけでなく、その親(`.git` ディレクトリ)への書き込みでも通知が来る
 /// (`FileWatcher` はアトミック保存に追従するため親ディレクトリも見ている)。
@@ -13,21 +15,17 @@ import Foundation
 /// 書き込みでは git を起こさない。
 @MainActor
 final class GitIndexWatch {
-    /// ウォッチャの生成器の型。GitIndexWatch 自身と、それを保持する SidebarNavigator の
-    /// 両方で直書きされていたクロージャ型を 1 箇所へまとめる(TASK-298)。
-    typealias WatcherFactory = (URL, @escaping @MainActor @Sendable () -> Void) -> FileWatching
-
-    private let makeWatcher: WatcherFactory
+    private let hub: GitIndexWatchHub
     private let onChange: @MainActor @Sendable () -> Void
-    private var watcher: FileWatching?
+    private var subscription: GitIndexWatchHub.Subscription?
     /// 現在監視中のパス。同じパスへの張り直しを避ける判定に使う。
     private var watchedPath: String?
 
     init(
-        makeWatcher: @escaping WatcherFactory,
+        hub: GitIndexWatchHub,
         onChange: @escaping @MainActor @Sendable () -> Void
     ) {
-        self.makeWatcher = makeWatcher
+        self.hub = hub
         self.onChange = onChange
     }
 
@@ -36,14 +34,14 @@ final class GitIndexWatch {
         guard let indexURL else { return stop() }
         let path = indexURL.normalizedPathKey
         guard path != watchedPath else { return }
-        watcher?.stop()
+        subscription?.cancel()
         watchedPath = path
-        watcher = makeWatcher(indexURL, onChange)
+        subscription = hub.subscribe(indexURL: indexURL, onChange: onChange)
     }
 
     func stop() {
-        watcher?.stop()
-        watcher = nil
+        subscription?.cancel()
+        subscription = nil
         watchedPath = nil
     }
 }

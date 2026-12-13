@@ -71,7 +71,8 @@ enum ViewerWindowAssembler {
         SidebarNavigator(
             currentDirectory: opening.sidebarDirectory(home: shared.home),
             entries: [], selection: opening.documentURL, home: shared.home,
-            displayDefaults: shared.displayDefaults.binding(), overrides: overrides, git: git
+            displayDefaults: shared.displayDefaults.binding(), overrides: overrides, git: git,
+            gitIndexHub: shared.gitIndexWatchHub
         )
     }
 

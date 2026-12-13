@@ -19,7 +19,8 @@ struct SidebarCLIOverrideRecordingTests {
             home: FileManager.default.temporaryDirectory, displayDefaults: defaults.binding(),
             overrides: overrides,
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: []) },
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
     }
 

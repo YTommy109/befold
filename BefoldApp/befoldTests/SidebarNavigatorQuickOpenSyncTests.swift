@@ -53,7 +53,8 @@ struct SidebarNavigatorQuickOpenSyncTests {
                     FileListEntry(url: fileA, kind: .file), FileListEntry(url: sub, kind: .folder),
                 ])
             },
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: fileA)
         navigator.attach(to: host)
