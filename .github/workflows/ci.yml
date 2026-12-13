@@ -405,6 +405,11 @@ jobs:
       # 成功 19 回で 217〜558 秒、同一コミットでも 2 倍以上ばらつき、既定の 10 分では 628 秒の回に
       # 35 件が一斉に落ちた(TASK-923)。ハングの検知は下の test-watchdog.sh が担う。
       BEFOLD_TEST_TIME_LIMIT_MINUTES: 20
+      # SEGV / SIGBUS を TSan に処理させず、OS のクラッシュレポート(.ips)に任せる(TASK-629)。
+      # TSan 自身の処理だと、出力が「SEGV on unknown address」の 1 行で途切れ、スタックが
+      # 1 フレームも残らなかった(run 35046463664)。OS のレポートには全スレッドのスタックが
+      # シンボル付きで残る(手元で実測)。データ競合の報告はこの設定と関係なく出る。
+      TSAN_OPTIONS: handle_segv=0:handle_sigbus=0
     defaults:
       run:
         working-directory: BefoldApp
@@ -440,6 +445,21 @@ jobs:
           SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4 ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/main" -- swift test --sanitize=thread --skip befoldCLITests --skip PDF
           ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/pdf" -- swift test --sanitize=thread --skip befoldCLITests --filter PDF
           ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/cli" -- swift test --sanitize=thread --filter befoldCLITests
+
+      # OS のクラッシュレポートは落ちた数秒後に書かれるので、少し待ってから集める。
+      # ランナーは使い捨てなので、ここにあるレポートはこのジョブのものだけ。
+      - name: クラッシュレポートを集める
+        if: failure()
+        run: |
+          dest="$RUNNER_TEMP/test-hang/crash-reports"
+          mkdir -p "$dest"
+          for _ in $(seq 1 30); do
+            ls ~/Library/Logs/DiagnosticReports/*.ips >/dev/null 2>&1 && break
+            sleep 1
+          done
+          sleep 5
+          cp ~/Library/Logs/DiagnosticReports/*.ips "$dest"/ 2>/dev/null || echo 'クラッシュレポートは無かった'
+          ls -l "$dest"
 
       - name: テストのハングの診断を保存する
         if: failure()

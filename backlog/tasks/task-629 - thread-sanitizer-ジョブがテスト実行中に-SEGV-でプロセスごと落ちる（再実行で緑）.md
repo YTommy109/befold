@@ -1,10 +1,10 @@
 ---
 id: TASK-629
 title: thread-sanitizer ジョブがテスト実行中に SEGV でプロセスごと落ちる（再実行で緑）
-status: To Do
+status: In Progress
 assignee: []
-created_date: '2026-09-16 02:32'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-09-16T02:32:00Z'
+updated_date: '2026-12-12T17:00:21Z'
 labels:
   - ci
   - test-infra
@@ -52,4 +52,14 @@ TSan 自身がバックトレースを出し切る前に死んでおり、スタ
 TASK-665 の調査で得た手がかり(2026-09-29、コード参照のみで未実測):
 - withBlockingWork(BefoldKit/BlockingWork.swift)は、呼び出しごとに Thread を新規生成する(プールを使わない)。本番の git ルート解決(SidebarGitReader.repositoryRootLookup、RecentRepositoryRecorder.recordIfNeeded)がこれを通るため、ウィンドウを生成するテストの数に比例してスレッドが生まれる。AC#2 でスレッド生成数を実測するときは、最初に数える発生源の候補になる(rg 'withBlockingWork' で呼び出し元を列挙できる)
 - TASK-665 では ViewerWindowControllerDiffPendingTests の足止めを AsyncGate に替え、専用スレッド 2 本を塞ぐ形をやめた。ただしクラッシュ(2026-09-16)の時点のこのテストは Thread.sleep(0.5) で、減ったのも高々 2 本。本件の原因とも対策とも数えない
+
+調査（2026-12-13、手元 macOS 27.2.1 / M 系）:
+- 前提の訂正: クラッシュ行の T44873 は「プロセス内で作ったスレッドの数」ではない。TSan の DEADLYSIGNAL 行の T は pthread_threadid_np（システム全体で単調に増える ID）。実測: -fsanitize=thread の C プログラムで NULL 近傍を読むと、自分で取った pthread_threadid_np=4767203 と同じ値が T4767203 として出た。CI のランナーは起動直後の VM なので 4.5 万前後の値は自然で、「23 秒で 4.5 万スレッド」は根拠にならない。
+- クラッシュ地点 0x30009cbb2000 は TSan の自前領域: 手元の TSan プロセスの vmmap で Sanitizer 3000825d8000-300100000000（SM=ZER）に入る（同じアドレスを読んでも落ちない）。アプリのヒープ（0x1xxxxxxxxx）の use-after-free ではなく、TSan のランタイム内部の状態を読んで落ちた形に見える。ただし CI のプロセスの配置は未確認。
+- スレッド数（swift test --sanitize=thread --skip befoldCLITests --skip PDF、1 秒ごとに ps -M で子孫プロセスを標本化）:
+  - 幅の上限なし（クラッシュ当時の条件）: 422〜432 秒、同時スレッド数の最大 83（swiftpm-testing-helper）、中央値 10、p95 34。全件パス。
+  - SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4（現行 CI）: 119〜139 秒、最大 23。全件パス。
+  - 作られたスレッドの総数（システム全体の thread ID の増分から、何もしていない 60 秒の増分 1752 = 約 29/秒を差し引いた推計）: 上限なし 約 2.4 万（36955 − 約 1.26 万）、上限 4 で 約 1.2 万（16431 − 約 0.4 万）。
+  - 結論: 同時に生きているスレッドが爆発している形は否定（最大 83）。一方で、短命なスレッドを 1 回の実行で約 2 万作っている（withBlockingWork は呼び出しごとに Thread を作る。ViewerScriptDispatcher の画像埋め込みは描画のたびに通る）。この量が TSan のメタデータ側の不具合を誘発しているかは、今回のデータでは肯定も否定もできない。
+- 診断の設定（AC#1）: TSAN_OPTIONS=handle_segv=0:handle_sigbus=0 にすると、TSan の処理を通さず OS がクラッシュレポート（~/Library/Logs/DiagnosticReports/*.ips）を書く。手元の実測で、例外種別（EXC_BAD_ACCESS / KERN_INVALID_ADDRESS）とシンボル付きの全スレッドのスタックが残り、書き込みは落ちた数秒後。CI の thread-sanitizer ジョブにこの設定と、失敗時に .ips を test-hang の artifact へ集める手順を足した（actionlint 通過）。ランナー上で .ips が本当に書かれるかは未確認で、使い捨てのコミットで確かめる。
 <!-- SECTION:NOTES:END -->
