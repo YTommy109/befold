@@ -389,7 +389,7 @@ jobs:
 
   thread-sanitizer:
     # コストが高いため PR では回さず、main push と nightly に限定する
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'schedule'
     runs-on: macos-26
     # TSan 計装で 5〜15 倍遅くなるため、通常ジョブより広く取る。
     timeout-minutes: 60
@@ -427,13 +427,6 @@ jobs:
           key: spm-tsan-${{ runner.os }}-xcode26.6-${{ hashFiles('BefoldApp/Package.resolved') }}
           restore-keys: |
             spm-tsan-${{ runner.os }}-xcode26.6-
-
-      # 使い捨て(TASK-629 の検証): TSan 計装のプログラムをわざと SEGV させる
-      - name: SEGV の検証用プローブ
-        run: |
-          printf '#include <stdio.h>\nint main(void){ volatile int *p=(int*)0x10; return *p; }\n' > "$RUNNER_TEMP/crash.c"
-          clang -fsanitize=thread -g -o "$RUNNER_TEMP/crash" "$RUNNER_TEMP/crash.c"
-          "$RUNNER_TEMP/crash"
 
       # FileWatcher / Debouncer は GCD/DispatchSource でスレッド安全性を保証しており、
       # データ競合の回帰を ThreadSanitizer で検出する。
