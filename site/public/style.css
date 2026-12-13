@@ -161,6 +161,28 @@ main {
   background: var(--color-accent-hover);
 }
 
+/* ダウンロードと競わないよう、枠線だけの控えめなボタンにする。 */
+.btn-secondary {
+  display: inline-block;
+  color: var(--color-accent);
+  border: 1px solid var(--color-accent);
+  padding: 0.75rem 2rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.btn-secondary:hover {
+  color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+}
+
+.more-links {
+  text-align: center;
+  padding: 3rem 0;
+}
+
+
 /* ダウンロードボタン直下の動作要件。リード文より小さく、控えめに置く。 */
 .hero .hero-note {
   font-size: 0.9375rem;
@@ -173,35 +195,10 @@ main {
   border-bottom: 1px solid var(--color-border);
 }
 
-/* ふたつの読み手のセクションは同じ扱いにする（片方を従属させない）。
-   宛先はこのラベルだけで示し、余白・罫線・文字サイズは共通。 */
-.philosophy-audience {
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--color-text-secondary);
-  margin-bottom: 0.75rem;
-}
-
 .philosophy-lead {
   font-size: 1.5rem;
   font-weight: 600;
   margin-bottom: 1rem;
-}
-
-.philosophy-body {
-  font-size: 1.125rem;
-  line-height: 2;
-  color: var(--color-text-secondary);
-}
-
-.philosophy-body code {
-  background: var(--color-code-bg);
-  padding: 0.1em 0.4em;
-  border-radius: 4px;
-  font-family: "SF Mono", Menlo, monospace;
-  font-size: 0.9375rem;
-  white-space: nowrap;
 }
 
 .screenshot {
@@ -324,49 +321,6 @@ main {
   margin-bottom: 1.5rem;
 }
 
-.feature-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-}
-
-.feature-card {
-  background: var(--color-surface);
-  border-radius: var(--radius);
-  padding: 1.5rem;
-}
-
-.feature-card h4 {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-}
-
-.feature-card p {
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
-}
-
-/* カードで際立たせるほどではない機能は、グリッドの下に列挙する。 */
-.feature-list {
-  list-style: none;
-  margin-top: 1.5rem;
-  padding: 0;
-  color: var(--color-text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.7;
-}
-
-.feature-list li {
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--color-border);
-}
-
-.feature-list strong {
-  color: var(--color-text);
-  font-weight: 600;
-}
-
 section.requirements,
 section.install {
   padding: 3rem 0;
@@ -487,10 +441,6 @@ footer a:hover {
 
   .hero p {
     font-size: 1rem;
-  }
-
-  .feature-grid {
-    grid-template-columns: 1fr;
   }
 
   .github-ribbon {
@@ -795,7 +745,7 @@ ol.install {
   flex-wrap: wrap;
 }
 
-.quicklook-video {
+.demo-video {
   display: block;
   width: 100%;
   height: auto;
