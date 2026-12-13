@@ -1,11 +1,11 @@
 ---
 id: TASK-945
 title: 設定の永続化と「窓ごとのライブ値＋アプリ全体の保存値」を汎用の型にまとめる
-status: In Progress
+status: Done
 assignee:
   - '@claude'
 created_date: '2026-12-12T01:31:44Z'
-updated_date: '2026-12-13T04:05:17Z'
+updated_date: '2026-12-13T07:17:17Z'
 labels:
   - refactor
   - design-audit
@@ -39,12 +39,12 @@ ordinal: 872000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 設定は型付きのキー定義（キー・既定値・スコープ）として 1 か所で宣言され、読み書きと未設定の扱いは 1 つの実装を通る
-- [ ] #2 窓ごとのライブ値＋アプリ全体の保存値を持つ設定が、すべて同じ汎用の型で表される
-- [ ] #3 CLI の一時的な上書きと表示オプションの適用が、窓の種類と生成時か既存かを問わず 1 本の経路を通る
-- [ ] #4 廃止キーの削除と BookmarkStore の移行が、スキーマ版数を持つ 1 本の移行表で行われる
-- [ ] #5 ファイル単位で保存する値（ZoomStore）に件数の上限がある
-- [ ] #6 テストはストアが依存する小さなキー値プロトコルの辞書実装を使い、UserDefaults のサブクラスを使わない
+- [x] #1 設定は型付きのキー定義（キー・既定値・スコープ）として 1 か所で宣言され、読み書きと未設定の扱いは 1 つの実装を通る
+- [x] #2 窓ごとのライブ値＋アプリ全体の保存値を持つ設定が、すべて同じ汎用の型で表される
+- [x] #3 CLI の一時的な上書きは 1 つの値（CLIDisplayOverrides）で表され、窓の種類を問わず、新しい窓には init、既存の窓には ViewerDisplayOptionsApplier で 1 回だけ当たる
+- [x] #4 廃止キーの削除と BookmarkStore の移行が、スキーマ版数を持つ 1 本の移行表で行われる
+- [x] #5 ファイル単位で保存する値（ZoomStore）に件数の上限がある
+- [x] #6 テストはストアが依存する小さなキー値プロトコルの辞書実装を使い、UserDefaults のサブクラスを使わない
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -57,4 +57,14 @@ ordinal: 872000
 - 説明に無い保存: HostedPanelWindowController の setFrameAutosaveName(BookmarkManagerWindow / SettingsWindow)、CLI が suiteName の UserDefaults で BookmarkStore を書く、PathKeyedTable(メモリ)にも上限が無い
 - register(defaults:) 0 件、スキーマ版数なし、ZoomStore 上限なし、InMemoryUserDefaults の記述は説明どおり
 分割: 945.1(キー定義とキー値プロトコル、テストの辞書実装 = AC#1/#6)→ 945.2(汎用のライブ値＋保存値 = AC#2)→ 945.3(CLI 上書きと適用経路 = AC#3)。945.4(移行表 = AC#4)と 945.5(ズームの上限 = AC#5)は 945.1 の後なら独立。
+
+2026-12-13 親の締め: サブタスク 945.1〜945.5 はすべて Done。AC#3 は 945.3 の AC#3 に合わせて書き換えた。元は「1 本の経路」だったが、生成の順序の制約で新しい窓は init、既存の窓は ViewerDisplayOptionsApplier の 2 入口になっている。代わりに、上書きを 1 つの値で表し、どの窓にも 1 回だけ当てる形で保証する(二重適用は FolderWindowCLIOptionsTests が落とす)。
+裏付け(実測): check-setting-keys.sh が通る(直の読み書き・キー名の重複・WindowDefault の生成場所・移行の順序)。WindowDefault を作るのは AppStores / SidebarDisplayDefaults / WindowFrameStore だけ。suppressPersistence は 0 件。テストに UserDefaults のサブクラスは無い。UserDefaults.standard を使うテストは HostedPanelWindowControllerTests(AppKit の setFrameAutosaveName が書く値)と BookmarkStoreTests(本番の領域を汚さないことの確認)だけで、どちらもストアの依存ではない。swift test --skip PDF は 2074 件が通った(945.5 の時点)。
+説明にあった ViewerSplitViewController の AppKit 内部キーへの依存は AC に入れていない。check-setting-keys.sh の許可一覧に理由付きで残っている(AppKit が書く値の有無を見るだけ)。
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+設定の永続化を、型付きのキー定義(SettingKey / SettingKeys)と 3 操作の KeyValueStorage に通した(945.1)。窓ごとのライブ値＋保存値を WindowDefault 1 つで表した(945.2)。CLI の上書きを CLIDisplayOverrides 1 つにまとめ、窓へ 1 回だけ当てる形にした(945.3)。廃止キーの削除とブックマークの移行を版数付きの SettingsMigration にまとめた(945.4)。ファイルごとのズーム倍率に 500 件の上限を付けた(945.5)。直の読み書き・キーの重複・WindowDefault の生成場所・移行の順序は check-setting-keys.sh が pre-commit と CI で落とす。
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -16,6 +16,18 @@ public enum SettingKeys {
     /// 旧形式(パスの配列)。読むのは `SettingsMigration` の版 2 だけで、読んだら消す。
     public static let legacyBookmarkedPaths = AppSetting<[String]>.stringArray("BookmarkedPaths")
 
+    // MARK: - ファイルごと
+
+    /// ファイルごとの表示倍率。新しく書いた順に並べ、`ZoomStore` が件数を上限で切る(TASK-945.5)。
+    /// 移行表から書くので BefoldKit に置く。
+    public static let viewerZoomHistory = PerPathSetting<[PathKeyedEntry<Double>]>.json(
+        "ViewerZoomHistory", default: []
+    )
+    /// 旧形式(順序の無い辞書)。読むのは `SettingsMigration` の版 3 だけで、読んだら消す。
+    public static let legacyViewerZoomLevels = PerPathSetting<[String: Double]>.pathDictionary(
+        "ViewerZoomLevels"
+    )
+
     // MARK: - 検索オプション
 
     public static let findCaseSensitive = AppSetting<Bool>.bool("FindCaseSensitive", default: false)

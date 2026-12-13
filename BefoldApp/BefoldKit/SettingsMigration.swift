@@ -25,6 +25,7 @@ public enum SettingsMigration {
     static let steps: [@MainActor (any KeyValueStorage) -> Void] = [
         removeRetiredDisplayStateKeys,
         migrateBookmarks,
+        migrateZoomLevelsToHistory,
     ]
 
     // MARK: - 版 1: 永続化をやめた表示状態のキーを消す
@@ -82,5 +83,20 @@ public enum SettingsMigration {
         }
         guard stored.hasManualOrder != true else { return }
         storage.set(stored.orderedManually(), for: SettingKeys.bookmarks)
+    }
+
+    // MARK: - 版 3: ファイルごとの倍率に並びを持たせる
+
+    /// 旧形式 `SettingKeys.legacyViewerZoomLevels`(順序の無い辞書)を `SettingKeys.viewerZoomHistory` へ写し、必ず消す。
+    ///
+    /// 旧形式には書いた時刻が無いので、並びは決められない。決定的にするためパス順に並べる。
+    /// 上限を超える分は、次に倍率を書いたとき `ZoomStore` が切る(上限はアプリ側の値なのでここでは切らない)。
+    static func migrateZoomLevelsToHistory(storage: any KeyValueStorage) {
+        defer { storage.remove(SettingKeys.legacyViewerZoomLevels) }
+        guard !storage.hasValue(SettingKeys.viewerZoomHistory) else { return }
+        let legacy = storage.value(SettingKeys.legacyViewerZoomLevels)
+        guard !legacy.isEmpty else { return }
+        let entries = legacy.sorted { $0.key < $1.key }.map { PathKeyedEntry(path: $0.key, value: $0.value) }
+        storage.set(entries, for: SettingKeys.viewerZoomHistory)
     }
 }

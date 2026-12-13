@@ -56,8 +56,4 @@ extension SettingKeys {
     static let csvNegativeStyle = AppSetting<CsvNegativeStyle>.rawRepresentable("CsvNegativeStyle", default: .plain)
     /// 書き手はアプリに無い(`defaults write` で切り替える)。
     static let updateChannel = AppSetting<UpdateChannel>.rawRepresentable("UpdateChannel", default: .stable)
-
-    // MARK: - ファイルごと
-
-    static let viewerZoomLevels = PerPathSetting<[String: Double]>.pathDictionary("ViewerZoomLevels")
 }

@@ -210,7 +210,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 | 対応拡張子の集合 | `FileType.allExtensions`（Info.plist との整合は `InfoPlistTests` が検証） |
 | 拡張子が対応形式かの判定 | `FileType.isSupported(_:)`（`allExtensions.contains(url.pathExtension.lowercased())` という判定式そのものを一本化。呼び出し元で `contains` / `lowercased` を組み立て直さない） |
 | パスの同一性キー（symlink 解決込み） | `URL.normalizedPathKey`。ディレクトリ同一性比較も `standardizedFileURL.path` ではなくこちらを使う |
-| パスキー辞書の rename 移行 | `PathKeyedDictionary` |
+| パスキー辞書の rename 移行と件数の上限 | `PathKeyedDictionary` |
 | Swift → JS の関数名・注入スクリプト | `ViewerBridge`（`evaluateJavaScript` への文字列リテラル直書きは違反）。描画ごとの表示オプションは `ViewerRenderOptions` |
 | JS → Swift のメッセージ名・ペイロードキー | `ViewerBridgeMessage`（ハンドラ登録とルーティングの双方をここから導出する） |
 | シェルのシングルクォートエスケープ | `String.shellQuoted`（`ShellQuoting.swift`） |
