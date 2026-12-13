@@ -40,16 +40,34 @@ describe('GET /', () => {
 describe('QuickLook の訴求ブロック', () => {
   it.each([
     ['/', 'スペースキーを押すだけで'],
-    ['/en', 'Press Space and read it'],
+    ['/en', 'press Space in Finder and read it'],
   ])('%s に動画つきの独立ブロックがあり、機能一覧と同じ文を繰り返さない', async (path, lead) => {
     const body = await (await call(path)).text()
 
     expect(body).toContain(lead)
     expect(body).toContain('src="/images/quicklook-demo.mp4"')
-    expect(body).toContain('src="/quicklook-demo.js"')
+    expect(body).toContain('src="/demo-video.js"')
     // 「対応してます」の一文は独立ブロックへ移した。冒頭文に残すと二重の訴求になる。
     expect(body).not.toContain('Quick Look にも対応してます')
     expect(body).not.toContain('supports Quick Look, too')
+  })
+})
+
+describe('レビューの訴求', () => {
+  it.each(['/', '/en'])('%s の冒頭にレビューの動画がある', async (path) => {
+    const body = await (await call(path)).text()
+    const hero = body.slice(body.indexOf('<section class="hero">'), body.indexOf('</section>'))
+
+    expect(hero).toContain('src="/images/review-demo.mp4"')
+  })
+
+  // 通信はアップデートの確認とダウンロードの両方があり、サーバーが記録する（README）。
+  // 「確認だけ」と書いた旧文を戻さない（TASK-937 からの申し送り）。
+  it.each(['/', '/en'])('%s に通信を「確認だけ」とする旧文が無い', async (path) => {
+    const body = await (await call(path)).text()
+
+    expect(body).not.toContain('アップデートの確認だけ')
+    expect(body).not.toContain('The only request befold makes is the update check')
   })
 })
 

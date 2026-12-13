@@ -297,12 +297,10 @@ describe('ショートカット表', () => {
 })
 
 describe('ページに書いたショートカット', () => {
-  it.each([
-    ['LP', '/'],
-    ['詳細ページ', '/features'],
-  ])('%s の記載が実装の割り当てに存在する', async (_label, path) => {
+  // LP はショートカットを書かない構成にした（TASK-939）ので、詳細ページだけを見る。
+  it('詳細ページの記載が実装の割り当てに存在する', async () => {
     // 表だけでなく訴求文にもベタ書きしているため、描画結果から拾って突き合わせる。
-    const mentioned = shortcutsInProse(await pageBody(path))
+    const mentioned = shortcutsInProse(await pageBody('/features'))
 
     expect(mentioned.length).toBeGreaterThan(0)
     expect(sorted(new Set(mentioned)).filter((key) => !implementedShortcuts().has(key))).toEqual([])

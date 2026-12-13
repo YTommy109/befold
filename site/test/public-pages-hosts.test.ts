@@ -80,10 +80,10 @@ describe('LP から詳細ページへの導線', () => {
     expect(body).toContain('href="/features"')
   })
 
-  // ナビから外した分、過去バージョンへの動線は LP のインストール章だけが持つ。
-  it('LP のインストール章から過去バージョンへ辿れる', async () => {
+  // ナビから外した分、過去バージョンへの動線は LP の末尾のリンク群だけが持つ。
+  it('LP の末尾のリンク群から過去バージョンへ辿れる', async () => {
     const body = await (await call('/')).text()
-    const install = body.slice(body.indexOf('<section class="install">'))
+    const install = body.slice(body.indexOf('<section class="more-links">'))
 
     expect(install).toContain('href="/releases"')
     expect(install).toContain('過去バージョンが必要な方はこちら')
