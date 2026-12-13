@@ -22,11 +22,16 @@ final class ViewerDocumentPresenter {
     /// ファイル毎の永続表示状態（倍率）。全ウィンドウ共有。
     private let zoomStore: ZoomStore
     /// この窓の生存期間だけのファイル単位の記憶（スクロール位置・表示モード）。
-    /// **窓ごとに 1 個をここが所有する。** 外から注入しないのは、共有インスタンスを
-    /// 渡す経路をそもそも作らないため（`WindowPresentationMemory` の doc 参照）。
+    /// **窓ごとに 1 個をここが所有する。** 値の置き場（文書の記録）は窓が持つ一覧を使う。
+    /// 記憶そのものを外から注入しないのは、共有インスタンスを渡す経路をそもそも作らないため
+    /// （`WindowPresentationMemory` の doc 参照）。
     /// 読み書きするのはこの型だけ。`private` にしていないのは、テストが記憶の中身を
     /// 観測するためだけの妥協（本番コードからここを触らないこと）。
-    let presentationMemory = WindowPresentationMemory()
+    let presentationMemory: WindowPresentationMemory
+    /// この窓で提示した文書の記録(TASK-947.2)。**窓ごとに 1 個をここが所有する**(外から
+    /// 渡す口を持たない)。表示の記憶・⌘U の戻り先に加え、窓のリネーム追随と履歴
+    /// (`SidebarNavigatorHost.recordCurrentDocument()`)もここから引く。
+    let documents = WindowDocuments()
     /// スクロール位置の確定保存の実行先（JS ラウンドトリップを挟む）。
     private let documentCommands: DocumentCommandController
     /// 提示中のファイル。切替・リネームで変化するため都度参照する（窓と同じ共有参照）。
@@ -46,7 +51,9 @@ final class ViewerDocumentPresenter {
     /// 保存値からは復元できない: 離脱側の cmd+U が保存値を上書きするため（TASK-370）。
     /// 記憶するのは `toggleSourceView()`、捨てるのは `setDisplayMode(_:)`（cmd+U 以外の
     /// モード指定はすべてそこを通る）。この 2 つに閉じる。
-    private var sourceToggleReturn: (pathKey: String, mode: ViewerDisplayMode)?
+    /// ファイルはパスではなく文書の記録で覚える。リネームしても同じ文書として照合できる
+    /// (パスで覚えていた頃はリネームで戻り先が失われた / TASK-947.2)。
+    private var sourceToggleReturn: (document: DocumentRecord, mode: ViewerDisplayMode)?
 
     init(
         store: ViewerStore,
@@ -60,6 +67,7 @@ final class ViewerDocumentPresenter {
     ) {
         self.store = store
         self.zoomStore = zoomStore
+        presentationMemory = WindowPresentationMemory(documents: documents)
         self.documentCommands = documentCommands
         self.currentDocument = currentDocument
         self.canSelect = canSelect
@@ -164,12 +172,6 @@ final class ViewerDocumentPresenter {
     /// （`ViewerWindowController+Renderer` の doc / TASK-400）。
     func recordScrollPosition(_ position: Double, for url: URL, mode: ViewerBridge.ViewMode) {
         presentationMemory.setScrollPosition(position, for: url, mode: mode)
-    }
-
-    /// ファイルの rename / move に伴い、この窓の記憶を新パスへ引き継ぐ。
-    /// 永続側（倍率）の引き継ぎは `ZoomStore.migrateZoom` が行う。
-    func migratePresentationMemory(from oldURL: URL, to newURL: URL) {
-        presentationMemory.migrate(from: oldURL, to: newURL)
     }
 
     /// いま表示中のモードを、その種別で成立するモードまで降格して返す。
@@ -308,8 +310,8 @@ final class ViewerDocumentPresenter {
     /// 記憶（sourceToggleReturn）と消費がこのメソッドに閉じるため、
     /// 他の入口（⌘1〜⌘3・ツールバー）は関与しない。
     func toggleSourceView() {
-        guard let pathKey = currentDocument.url?.normalizedPathKey else { return }
-        let leaving = (pathKey: pathKey, mode: store.effectiveDisplayMode)
+        guard let url = currentDocument.url else { return }
+        let leaving = (document: documents.recordCreating(for: url), mode: store.effectiveDisplayMode)
         let target = sourceToggleTarget
         setDisplayMode(target)
         // 実際に移れたときだけ、離れたモードを戻り先として覚える。
@@ -327,9 +329,14 @@ final class ViewerDocumentPresenter {
             ?? store.effectiveDisplayMode.switchingSide(toSource: toSource, canSelect: canSelect)
     }
 
+    /// いま提示している文書の記録(無ければ nil)。⌘U の戻り先の照合に使う。
+    private var currentRecord: DocumentRecord? {
+        currentDocument.url.flatMap { documents.record(for: $0) }
+    }
+
     /// cmd+U の戻り先の記憶のうち、いま使えるもの。別ファイル・同じ側・選べないモードは使わない。
     private func rememberedToggleTarget(toSource: Bool) -> ViewerDisplayMode? {
-        guard let last = sourceToggleReturn, last.pathKey == currentDocument.url?.normalizedPathKey else { return nil }
+        guard let last = sourceToggleReturn, last.document === currentRecord else { return nil }
         guard last.mode.isSourceMode == toSource, canSelect(last.mode) else { return nil }
         return last.mode
     }

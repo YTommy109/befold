@@ -4,6 +4,7 @@ title: ViewerStore から読み込みと監視を別の型に分け、現在の 
 status: To Do
 assignee: []
 created_date: '2026-12-13T12:30:55Z'
+updated_date: '2026-12-13T12:50:08Z'
 labels:
   - refactor
 dependencies:
@@ -23,4 +24,5 @@ ViewerStore に読み込み(pendingURL / loadTask / loadGeneration)、監視(fil
 - [ ] #1 読み込みと監視を持つ型と、提示状態を持つ ViewerStore が別の型になり、ViewerStore に読み込み・監視への転送口が残らない
 - [ ] #2 要求中の URL の保持先が 1 つになり、CurrentDocumentRef.initialURL が無くなる。着地した URL(contentState.filePath)とは名前と doc で区別される
 - [ ] #3 ファイル切替時に前のファイルの差分を捨てる処理が提示側に移り、前のファイルの差分が一瞬見えない(テストがある)
+- [ ] #4 要求中の URL の置き場を 1 つにしたあと、リネーム・ファイル切替の後に WindowDocuments の現在の記録の url と一致することをテストで固定する
 <!-- AC:END -->

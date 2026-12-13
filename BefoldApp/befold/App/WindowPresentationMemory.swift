@@ -20,49 +20,63 @@ import Foundation
 /// **`UserDefaults` を引数にも stored property にも持たない。** 永続化できないことを
 /// 型の依存で担保する。
 ///
+/// **ファイル単位の値は窓の文書の記録(`DocumentRecord`)に置き、パスの表を持たない。**
+/// リネームの追随は `WindowDocuments.rename(from:to:)` が記録の URL を書き換えるだけで済む
+/// (TASK-947.2)。
+///
 /// **永続化する表示状態（倍率など）はここに入れない。**
 /// それらは内容に依存しないユーザーの意図なので `ZoomStore` などの永続ストアが持つ。
 /// 新しい候補が出たら、どちらの寿命なのかを決めてから足すこと。
 ///
-/// 所有者は `ViewerDocumentPresenter`（窓ごとに 1 個）。`AppStores` から配ると
-/// 全ウィンドウ共有になり、窓ごとの記憶という前提が崩れる。
+/// 所有者は `ViewerDocumentPresenter`（窓ごとに 1 個）。記録の一覧は窓が持つものを受け取る。
+/// `AppStores` から配ると全ウィンドウ共有になり、窓ごとの記憶という前提が崩れる。
+/// 文書 1 つ分の表示の記憶。nil は「この窓ではまだ記憶していない」。
+/// 置き場は文書の記録(`DocumentRecord.presentation`)で、読み書きは `WindowPresentationMemory` が行う。
+struct DocumentPresentationState {
+    var renderedPosition: Double?
+    var sourcePosition: Double?
+    var isSourceSide: Bool?
+    var rotation: Int?
+}
+
 @MainActor
 final class WindowPresentationMemory {
-    private var renderedPositions = PathKeyedTable<Double>()
-    private var sourcePositions = PathKeyedTable<Double>()
-    private var sourceSides = PathKeyedTable<Bool>()
+    /// この窓の文書の記録。ファイル単位の値の置き場。
+    private let documents: WindowDocuments
     /// 差分を重ねるか。窓に 1 つで、ファイルを切り替えても持ち越す（TASK-941）。
     /// 書くのは差分のオン・オフ（⌘3 / `ViewerDocumentPresenter.toggleDiff`）と、CLI の
     /// 表示指定（`--diff` / `--source` / `--preview` = `ViewerDocumentPresenter.applyCLIDisplay`）だけ。
     /// 側の選択（⌘1 / ⌘2 / ⌘U）で差分が外れるのは、その側で差分を描けないからで、
     /// 差分を外す意図ではない（Mermaid のレンダリング側など）。
     var showsDiff = false
-    private var rotations = PathKeyedTable<Int>()
 
-    init() {}
+    init(documents: WindowDocuments) {
+        self.documents = documents
+    }
 
     /// 指定ファイル・モードのスクロール位置。記憶が無ければ 0（先頭）。
     func scrollPosition(for url: URL, mode: ViewerBridge.ViewMode) -> Double {
         switch mode {
-        case .rendered: renderedPositions.value(for: url) ?? 0
-        case .source: sourcePositions.value(for: url) ?? 0
+        case .rendered: documents.record(for: url)?.presentation.renderedPosition ?? 0
+        case .source: documents.record(for: url)?.presentation.sourcePosition ?? 0
         }
     }
 
     /// 指定ファイル・モードのスクロール位置を記憶する。
     /// レンダリング表示とソース表示は DOM 構造が異なり位置に連続性がないため、
-    /// モードごとに別の表へ独立して持つ。
+    /// モードごとに別の値として独立して持つ。
     func setScrollPosition(_ position: Double, for url: URL, mode: ViewerBridge.ViewMode) {
+        let record = documents.recordCreating(for: url)
         switch mode {
-        case .rendered: renderedPositions.setValue(position, for: url)
-        case .source: sourcePositions.setValue(position, for: url)
+        case .rendered: record.presentation.renderedPosition = position
+        case .source: record.presentation.sourcePosition = position
         }
     }
 
     /// 指定ファイルで示す表示モード。そのファイルの側（記憶が無ければレンダリング）に
     /// 窓の差分の有無を重ねて合成する。その種別で成立するかは見ない（`restoredDisplayMode`）。
     func displayMode(for url: URL) -> ViewerDisplayMode {
-        switch (sourceSides.value(for: url) ?? false, showsDiff) {
+        switch (documents.record(for: url)?.presentation.isSourceSide ?? false, showsDiff) {
         case (false, false): .rendered
         case (true, false): .source
         case (true, true): .diff
@@ -72,7 +86,7 @@ final class WindowPresentationMemory {
 
     /// 指定ファイルの表示の側（ソースなら true）を記憶する。差分の有無は `showsDiff` が持つ。
     func setSourceSide(_ isSource: Bool, for url: URL) {
-        sourceSides.setValue(isSource, for: url)
+        documents.recordCreating(for: url).presentation.isSourceSide = isSource
     }
 
     /// 指定ファイルの回転角(0 / 90 / 180 / 270)。記憶が無ければ 0(回していない)。
@@ -80,12 +94,12 @@ final class WindowPresentationMemory {
     /// あって、次に開いたときまで持ち越す意図ではないため(TASK-564.5)。
     /// 回せない面では常に 0 が返り、書かれることもない(`canRotate` が入口で塞ぐ)。
     func rotation(for url: URL) -> Int {
-        rotations.value(for: url) ?? 0
+        documents.record(for: url)?.presentation.rotation ?? 0
     }
 
     /// 指定ファイルの回転角を記憶する。
     func setRotation(_ rotation: Int, for url: URL) {
-        rotations.setValue(rotation, for: url)
+        documents.recordCreating(for: url).presentation.rotation = rotation
     }
 
     /// 記憶済みモードを、その種別で実際に成立するモードまで降格して返す。
@@ -93,14 +107,5 @@ final class WindowPresentationMemory {
     /// 窓の差分の有無が残るのはこのため。
     func restoredDisplayMode(for url: URL) -> ViewerDisplayMode {
         displayMode(for: url).supported(for: url)
-    }
-
-    /// ファイルの rename / move に伴い、旧パスの記憶（位置 2 モード分・表示の側・回転）を
-    /// 新パスへ引き継ぐ。差分の有無は窓の値なので移すものが無い。永続側の引き継ぎは `ZoomStore.migrateZoom` が別に行う。
-    func migrate(from oldURL: URL, to newURL: URL) {
-        renderedPositions.migrateValue(from: oldURL, to: newURL)
-        sourcePositions.migrateValue(from: oldURL, to: newURL)
-        sourceSides.migrateValue(from: oldURL, to: newURL)
-        rotations.migrateValue(from: oldURL, to: newURL)
     }
 }

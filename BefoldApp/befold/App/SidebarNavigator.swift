@@ -249,11 +249,6 @@ final class SidebarNavigator {
         historyController.record()
     }
 
-    /// rename/move を履歴へ反映する。
-    func applyRename(from oldURL: URL, to newURL: URL) {
-        historyController.applyRename(from: oldURL, to: newURL)
-    }
-
     // MARK: - Tree Expansion
 
     /// サイドバーのフォルダを展開する。実処理は SidebarTreePresenter が行う。

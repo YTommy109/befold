@@ -107,7 +107,7 @@ struct PDFSurfacePositionTests {
     func positionNeverReachesUserDefaults() {
         let storage = InMemoryKeyValueStorage()
         let before = storage.dictionaryRepresentation().keys.sorted()
-        let memory = WindowPresentationMemory()
+        let memory = WindowPresentationMemory(documents: WindowDocuments())
         let pdf = URL(fileURLWithPath: "/files/doc.pdf")
 
         memory.setScrollPosition(0.5, for: pdf, mode: .rendered)
@@ -115,7 +115,7 @@ struct PDFSurfacePositionTests {
         #expect(memory.scrollPosition(for: pdf, mode: .rendered) == 0.5)
         #expect(storage.dictionaryRepresentation().keys.sorted() == before)
         // 窓が閉じれば消える(新しいインスタンスは何も覚えていない)。
-        #expect(WindowPresentationMemory().scrollPosition(for: pdf, mode: .rendered) == 0)
+        #expect(WindowPresentationMemory(documents: WindowDocuments()).scrollPosition(for: pdf, mode: .rendered) == 0)
     }
 
     /// 文書が無い面へ復元しても落ちない（切替直後の一瞬）。

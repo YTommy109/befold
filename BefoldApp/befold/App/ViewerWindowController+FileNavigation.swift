@@ -104,11 +104,10 @@ extension ViewerWindowController {
         guard newURL.normalizedPathKey != oldURL.normalizedPathKey else { return }
         applyURLToWindow(newURL)
 
-        // 実体は同じファイルなので旧パスの表示状態を新パスへ引き継ぐ(旧パスはもう存在しない)。
-        // 永続の倍率と、この窓の生存期間だけの
-        // 記憶(スクロール位置・表示モード)は寿命が違うので引き継ぎも 2 本立てになる。
+        // 永続の倍率は保存値を移す。窓の生存期間だけの記憶は文書の記録を参照しているので、
+        // 記録の URL を書き換えるだけで済む(TASK-947.2)。
         zoomStore.migrateZoom(from: oldURL, to: newURL)
-        documentPresenter.migratePresentationMemory(from: oldURL, to: newURL)
+        documentPresenter.documents.rename(from: oldURL, to: newURL)
         // 描画状態(描画済みミラー・JS 側の文書パス)も同じ同期区間で新パスへ追随させる。
         // 呼ばないと、リネーム再描画がファイル切替として扱われてスクロール位置が
         // 提示開始時の保存値へ巻き戻り(TASK-401)、再描画確定までのスクロール通知が
@@ -129,7 +128,6 @@ extension ViewerWindowController {
         applyDisplayMode(documentPresenter.supportedDisplayMode(displayMode, for: newURL))
         moveSidebarToDirectoryIfNeeded(of: newURL)
         delegate?.viewerWindow(self, didRenameFrom: oldURL, to: newURL)
-        sidebar.applyRename(from: oldURL, to: newURL)
     }
 
     /// リネーム先が別フォルダーなら、サイドバーの表示ディレクトリもそちらへ移す。

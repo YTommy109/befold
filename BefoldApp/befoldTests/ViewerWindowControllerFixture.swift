@@ -21,6 +21,8 @@ struct ViewerWindowControllerFixture {
     let zoomStore: ZoomStore
     let bookmarkStore: BookmarkStore
     let controller: ViewerWindowController
+    /// 監視(モック)が受け取ったリネームの通知先。`simulateRename(to:)` が呼ぶ。
+    private let onRenameBox = LockedBox<(@MainActor @Sendable (URL) -> Void)?>(nil)
 
     init(
         file: URL,
@@ -57,7 +59,7 @@ struct ViewerWindowControllerFixture {
         let store = realFileSystem
             ? nil
             : Self.makeInMemoryStore(
-                files: [file] + extraFiles, contents: contents, storage: storage
+                files: [file] + extraFiles, contents: contents, storage: storage, onRenameBox: onRenameBox
             )
 
         controller = ViewerWindowController(
@@ -87,7 +89,8 @@ struct ViewerWindowControllerFixture {
     /// 実 FS を踏まないテスト用の ViewerStore。realFileSystem: true のときは
     /// 既定生成（実 FileWatcher + DefaultFileReader）に任せるため作らない。
     private static func makeInMemoryStore(
-        files: [URL], contents: String, storage: any KeyValueStorage
+        files: [URL], contents: String, storage: any KeyValueStorage,
+        onRenameBox: LockedBox<(@MainActor @Sendable (URL) -> Void)?>
     ) -> ViewerStore {
         var dict: [String: String] = [:]
         for url in files {
@@ -95,9 +98,19 @@ struct ViewerWindowControllerFixture {
         }
         return ViewerStore(
             lineNumbers: lineNumbersBinding(storage),
-            watcherFactory: { _, _, _, _ in MockFileWatcher() },
+            watcherFactory: { _, _, _, onRename in
+                onRenameBox.set(onRename)
+                return MockFileWatcher()
+            },
             fileReader: InMemoryFileReader(files: dict)
         )
+    }
+
+    /// 監視がファイルのリネーム・移動を検知した形を起こす。本番と同じく store が要求中の URL を
+    /// 新しいパスへ変えてから窓の `handleRename` へ届く(窓の `handleRename` を直に呼ぶと、
+    /// store の URL が古いまま残り、本番では起きない状態になる)。
+    func simulateRename(to newURL: URL) {
+        onRenameBox.get()?(newURL)
     }
 
     /// controller.close() の別名。テストは defer { fixture.close() } を置く。
