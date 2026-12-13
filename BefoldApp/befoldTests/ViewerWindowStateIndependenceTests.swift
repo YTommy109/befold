@@ -37,7 +37,11 @@ struct ViewerWindowStateIndependenceTests {
         #expect(controllers.allSatisfy { $0.fileURL == shared })
         for controller in controllers {
             // フォルダー一覧ではなく文書を提示している状態にする(capabilities の前提)。
-            controller.fileListModel.entries = [FileListEntry(url: shared, kind: .file)]
+            controller.fileListModel.setEntries(
+                [FileListEntry(url: shared, kind: .file)],
+                for: controller.fileListModel.entriesDirectory,
+                didFailEnumeration: false
+            )
             controller.fileListModel.selection = shared
             controller.store.displayMode = mode
         }

@@ -53,7 +53,11 @@ struct ViewerWindowManagerDiffTests {
         #expect(controllers.count == 2)
         for controller in controllers {
             let file = try #require(controller.fileURL)
-            controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+            controller.fileListModel.setEntries(
+                [FileListEntry(url: file, kind: .file)],
+                for: controller.fileListModel.entriesDirectory,
+                didFailEnumeration: false
+            )
             controller.fileListModel.selection = file
             controller.store.displayMode = .source
         }

@@ -126,8 +126,9 @@ struct SidebarParentRowSelectionTests {
         let model = makeModel(entries: fixture.rows, selection: fixture.lib.id)
         model.display.apply(.toggleLayoutMode)
         // 畳んだ状態の lib を選んでいる、という形にする(展開済みなら ← は畳む)。
-        model.entries = fixture.rows.filter { $0.id != fixture.deep.id }
+        let rows = fixture.rows.filter { $0.id != fixture.deep.id }
             .map { $0.id == fixture.lib.id ? $0.disclosing(.collapsed) : $0 }
+        model.setEntries(rows, for: model.entriesDirectory, didFailEnumeration: false)
         var navigated: [URL] = []
         let view = makeView(model: model) { navigated.append($0) }
 

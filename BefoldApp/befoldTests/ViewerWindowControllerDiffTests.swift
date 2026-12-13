@@ -68,7 +68,11 @@ struct ViewerWindowControllerDiffTests {
         let preference = makePreference()
         let controller = makeController(preference: preference)
         defer { controller.close() }
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
         controller.store.displayMode = .source
         // 前提そのものを固定する(能力が false のままだと、以下の切替は
@@ -87,10 +91,10 @@ struct ViewerWindowControllerDiffTests {
         let controller = makeController(preference: preference)
         defer { controller.close() }
         let folder = URL(fileURLWithPath: "/mock/sub")
-        controller.fileListModel.entries = [
+        controller.fileListModel.setEntries([
             FileListEntry(url: file, kind: .file),
             FileListEntry(url: folder, kind: .folder),
-        ]
+        ], for: controller.fileListModel.entriesDirectory, didFailEnumeration: false)
         controller.fileListDidSelectFolder(folder)
         controller.store.displayMode = .source
         #expect(!controller.capabilities.canSelectDiffMode)
@@ -108,7 +112,11 @@ struct ViewerWindowControllerDiffTests {
         let preference = makePreference()
         let controller = makeController(preference: preference)
         defer { controller.close() }
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
         // レイアウトの切替は差分表示中だけ効く(AC#3)。
         controller.store.displayMode = .diff
@@ -130,7 +138,11 @@ struct ViewerWindowControllerDiffTests {
         defer { controller.close() }
         let delegate = MockViewerWindowControllerDelegate()
         controller.delegate = delegate
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
 
         // 差分表示でないときは切り替わらないので、通知もしない。

@@ -296,7 +296,7 @@ BefoldApp/
 | `ViewerCapabilities` | 「いま何ができるか」を提示状態から導出する純粋な型。メニュー・ツールバー・コマンド実行はこれだけを見る |
 | `DocumentRendering` | 表示中の文書へできることを表す port。宛先の違いで 2 群に分かれる——`DocumentSurfaceOperating`（倍率・検索・印刷・スクロール位置。**いま描いている 1 枚**へ振り分ける）と `DocumentSurfaceSyncing`（フォント・CSV 表示設定・ジャンプ可否・リネーム追随。**すべての面**へ配る）。実装は 2 つ——`WebViewDocumentRenderer`（WKWebView + ViewerBridge の JS を閉じ込める adapter）と `PDFDocumentRenderer`（`PDFView` の倍率計算と印刷を閉じ込める adapter / ADR 0009） |
 | `DocumentSurfaces` | 窓が持つ描画面の束（WKWebView と `PDFView` の 2 枚）と、命令をどの面へ届けるかの決定。宛先を決めるのはこの型の `operating(on:)` / `syncingAll` だけで、メニュー・ツールバー・コマンドは種別を見ない。判定は**描画が確定した種別**（`ViewerContentState.fileType`）で行い、提示予定の URL では行わない |
-| `FileListModel` / `FileListView` | サイドバーのファイル一覧・選択状態を管理する `@Observable` モデルと SwiftUI ビュー |
+| `FileListModel` / `FileListView` | サイドバーのファイル一覧・選択状態を管理する `@Observable` モデルと SwiftUI ビュー。一覧・git 状態・展開済みの行は 1 つの値（`FileListModel.Contents`）で持つ。一覧の着地・git 状態の着地・子リストの着地の契機ごとに、その値まるごとを書き込み口 `commit` へ 1 回だけ渡す（同じ値なら書かない。TASK-947.6）。保存先は一覧と git 状態の 2 つに分け、展開のたびに git 状態の読み手が再評価されないようにしてある。git 状態を反映してよいかは `FileListGitStatusGate` が判定する（ADR 0003） |
 | `SidebarTransientState` | サイドバーの**保存値の対を持たない**見せ方（名前フィルター）。窓ごとで永続化せず、再起動すれば必ず初期値へ戻る。保存値を持つ表示 4 値（`SidebarDisplayDefaults`）と分ける境界がこれ |
 | `SidebarDisplayState` | サイドバー表示 4 値の**この窓でのライブ値**（ADR 0002「窓の状態」）。`settings` は `private(set)` で、書き込み口は利用者の操作（`apply`）と CLI のこの起動限りの上書き（`applyCLIOverride`）の 2 メソッドだけ。かつては `FileListModel` の 4 プロパティで、「入口は 1 本」を doc コメントで宣言していたが守られていなかった（`ViewerDisplayOptionsApplier` が直接代入）。区別を型に持たせた |
 | `SidebarDisplayOverrides` | 窓の生成時に既定値へ重ねる「指定のあった値」。ADR 0002 の窓ごと **4 値すべて**（並び順・不可視・変更のみ・レイアウト）を運び、出どころは CLI の `--sort` / `--hidden-files` と、起点の窓からの引き継ぎの 2 つ。混ぜるのは `applied(to:)` の 1 箇所だけ |

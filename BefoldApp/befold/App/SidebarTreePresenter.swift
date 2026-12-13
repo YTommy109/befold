@@ -11,12 +11,12 @@ import Foundation
 /// extension が書く形だと Swift の `private`(ファイルスコープ)では守れず、
 /// 「書いてよいのは `applyRows` だけ」が doc コメントの約束にとどまっていた。
 ///
-/// **この型が `fileListModel` へ書く値は `entries` / `entriesDirectory` だけ**
-/// (`setEntries` 経由)。選択・カレントディレクトリ・git 状態は `SidebarNavigator` が書く。
+/// **この型が `fileListModel` へ書く値は行と、それを列挙したディレクトリだけ**
+/// (`setEntries` 経由。保留中の git 状態の昇格はモデル側が同じ代入に入れる)。選択・カレントディレクトリ・git 状態は `SidebarNavigator` が書く。
 /// 属性が重ならないので、同じオブジェクトを 2 つの型が書いても関心は混ざらない。
 /// ほかに init で `onGitStatusChange` を繋ぎ(購読者はこの型だけ / TASK-641)、
 /// 行の組み立てとレビュー表示の規則のために `display` / `gitStatus` / `currentDirectory` と
-/// 反映済みの一覧(`entries` / `entriesDirectory` ほか。同値判定とフォルダー行の引き当て)を読む。
+/// 反映済みの一覧(`entries` / `entriesDirectory` ほか。フォルダー行の引き当て)を読む。
 ///
 /// 生成は `SidebarNavigator.init` の内側だけ。注入引数にすると、渡し忘れが
 /// コンパイルエラーにならず静かに別インスタンスになる(TASK-319 と同型)。
@@ -26,7 +26,7 @@ import Foundation
 ///   行が組み直される。TASK-442.3 時点の既存の窓で、ここでは塞いでいない。
 @MainActor
 final class SidebarTreePresenter {
-    /// 行の反映先。書く値は `entries` / `entriesDirectory` だけ(読み取りと購読の接続は型 doc を参照)。
+    /// 行の反映先。書く値は行と、それを列挙したディレクトリだけ(読み取りと購読の接続は型 doc を参照)。
     private let fileListModel: FileListModel
     /// 展開したフォルダの子リストの取得元。ルートの一覧(`SidebarNavigator.directoryLister`)とは
     /// **別の関数**であることが要点で、あちらは親移動行を別に持つルート一覧の材料を返す。
@@ -69,20 +69,9 @@ final class SidebarTreePresenter {
     /// `lastListing` と `entriesDirectory` は**この同じ同期区間で**書く。片方だけが
     /// 進む窓があると、`rebuildRows` が別ディレクトリの材料で行を組む。
     ///
-    /// **前回と完全に同じ結果なら `setEntries` を呼ばない**(TASK-532)。同じディレクトリを
-    /// 取り直す契機はウィンドウ生成直後とキー化のたびにあり、素通しすると
-    /// `FileListModel.entryIndex` を毎回作り直す。
-    ///
-    /// 止めたいのは**索引の作り直しと、それが引き起こす提示対象の無効化**であって、
-    /// 「観測対象への同値の代入」ではない。Swift の Observation は Equatable な値の
-    /// 同値代入では観測を汚さない(実測: `entries` / `sortOrder` / `filterText` /
-    /// `gitStatus` / `baseDirectory` はいずれも発火 0)。一方 `entryIndex` は
-    /// Equatable ではないので作り直すたびに必ず汚れ、行を引く側(サイドバーの一覧・
-    /// 本文のフォルダー一覧)がウィンドウをキーにするたびに再評価される。
-    ///
-    /// 判定をここに置くのは、`lastListing` の更新と同じ同期区間に収めるため(モデル側へ
-    /// 置くと材料だけが進む窓ができる)。`lastListing` は行に出ない差でも更新してよいので、
-    /// 上の不変条件は保たれる。
+    /// 前回と同じ結果なら書かない判定(TASK-532)は `FileListModel` 側が値まるごとの比較で
+    /// 持つ(TASK-947.6)。`setEntries` は同期処理なので、`lastListing` の更新と同じ同期区間に
+    /// 収まる。以前はここで書く値を 4 つ列挙して比べており、値を足すと挙げ漏れる形だった。
     ///
     /// **予約済みの組み直しはここで捨てる**(TASK-655)。ここは最新の材料で組むので、
     /// 予約が後から走っても同じ行をもう一度組むだけになる(700 行で約 12ms)。
@@ -99,21 +88,8 @@ final class SidebarTreePresenter {
         )
         // 列挙に失敗したかは行と一緒に渡す。行の有無からは判定できない——失敗しても
         // 親移動行と「いま開いている文書」の行は出るため(TASK-410)。
-        //
-        // 比較するのは `setEntries` が書く値の全量(3 つ + 一覧の到着を表す
-        // `hasLoadedEntries`)。`setEntries` に値を足すときは、ここの比較にも足すこと。
-        // 挙げ漏れると「変わったのに描き直されない」へ反転する。git バッジ・絞り込み・
-        // フィルターは `entries` に含まれないが、いずれも `listSnapshot` 側の導出で
-        // 適用される別の観測値なので、ここで止めても追随する。
-        let isUnchanged = fileListModel.hasLoadedEntries
-            && fileListModel.entriesDirectory == directory
-            && fileListModel.didFailListing == listing.didFailEnumeration
-            && fileListModel.entries == rows
-        if !isUnchanged {
-            fileListModel.setEntries(
-                rows, for: directory, didFailEnumeration: listing.didFailEnumeration
-            )
-        }
+        // 前回と同じ値なら書かない判定は `FileListModel.commit` が値まるごとで行う。
+        fileListModel.setEntries(rows, for: directory, didFailEnumeration: listing.didFailEnumeration)
         // ルートの一覧が着地した時点 = フォルダー移動・窓を開く・ツリーへの切り替えの
         // 着地点。`reloadExpandedChildren` はこの一覧の発行前に済んでいるので、ここで
         // 始めた展開の券はそれに無効化されない。
@@ -305,7 +281,7 @@ final class SidebarTreePresenter {
         guard fileListModel.hasLoadedEntries else { return }
         let previous = lastReveal?.directoryKey == directoryKey ? lastReveal : nil
         // フォーカス復帰のたびに通る経路。状態が同じなら候補を数えもしない。
-        // 同値の取り直しは `FileListModel.setGitStatus` が代入ごと弾くので、ここの比較は
+        // 同値の取り直しは `FileListModel.commit(_:)` が代入ごと弾くので、ここの比較は
         // 同一ストレージの早期 return で O(1) に終わる(TASK-646)。
         guard previous?.status != status else { return }
         // ponytail: 未追跡エントリごとに stat 1 回(メインアクター)。数千件の未追跡で

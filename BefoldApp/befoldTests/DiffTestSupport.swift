@@ -113,7 +113,11 @@ final class SequenceDiffReader: GitDiffReading, @unchecked Sendable {
 /// `.pending` へ戻し、負荷の高いマシン(CI)でだけ後続の期待が落ちる。
 @MainActor
 func preparePresentedDocument(in controller: ViewerWindowController, file: URL) async {
-    controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+    controller.fileListModel.setEntries(
+        [FileListEntry(url: file, kind: .file)],
+        for: controller.fileListModel.entriesDirectory,
+        didFailEnumeration: false
+    )
     controller.fileListModel.selection = file
     await settleDiffTestController(controller)
 }
@@ -145,7 +149,11 @@ func presentDocument(in controller: ViewerWindowController, file: URL) async {
 @MainActor
 func presentDocument(in controllers: [ViewerWindowController], file: URL) async {
     for controller in controllers {
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
         // 差分表示への切替そのものが取得を起こすため、待ち合わせはモードを変えた後に行う。
         controller.store.displayMode = .diff

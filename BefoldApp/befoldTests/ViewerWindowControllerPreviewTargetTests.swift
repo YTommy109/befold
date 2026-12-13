@@ -50,9 +50,9 @@ struct ViewerWindowControllerPreviewTargetTests {
     func selectionAloneDoesNotPresentFolder() {
         let controller = makeController()
         defer { controller.close() }
-        controller.fileListModel.entries = [
+        controller.fileListModel.setEntries([
             FileListEntry(url: file, kind: .file), FileListEntry(url: folder, kind: .folder),
-        ]
+        ], for: controller.fileListModel.entriesDirectory, didFailEnumeration: false)
 
         controller.fileListModel.selection = folder
         controller.fileListModel.selection = nil
