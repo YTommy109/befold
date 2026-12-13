@@ -3,12 +3,13 @@ import BefoldKit
 
 /// CLI 由来の表示オプションを、既に開いているウィンドウ 1 つへ適用する規則。
 ///
-/// 表示オプションが効く経路は 2 つある——新規ウィンドウは
-/// `ViewerWindowController.init` の override 引数、既存ウィンドウはここ。
-/// 後者に名前を与えて、適用規則そのものをウィンドウ生成なしに検証できるようにしている
-/// (素通りさせるとフラグが黙って捨てられる: TASK-413)。
+/// 上書きは `CLIDisplayOverrides` 1 つで表し、窓へは 1 回だけ当てる——新しい窓は
+/// `ViewerWindowController.init`(生成の順序に制約があるため)、既存の窓はここ(TASK-945.3)。
+/// **新しく作った窓へは呼ばない。** 呼ぶと同じ上書きが 2 回当たり、一覧を取り直す
+/// (`FolderWindowCLIOptionsTests` が落とす)。名前を与えてあるのは、適用規則をウィンドウ生成なしに
+/// 検証できるようにするため(素通りさせるとフラグが黙って捨てられる: TASK-413)。
 ///
-/// 知っているのは `CLIOpenOptions` の各フィールドと 1 つのコントローラへの適用順序だけ。
+/// どの値も窓のライブ値だけを変え、保存値は書かない(利用者が変えたわけではないため)。
 /// そのウィンドウが既存か新規か、他にいくつ窓が開いているか、前面化するかは知らない
 /// (前面化は呼び出し側の責務)。同一ファイルが複数ウィンドウで開いていても適用先を
 /// 1 つに揃えるのは、表示モードが窓ごとのライブ値だから(ADR 0002)。
@@ -20,34 +21,26 @@ enum ViewerDisplayOptionsApplier {
     static func apply(
         _ options: CLIOpenOptions, to controller: ViewerWindowController, forceSidebarVisible: Bool
     ) {
-        if let showLineNumbers = options.showLineNumbers {
+        let overrides = CLIDisplayOverrides(options)
+        if let showLineNumbers = overrides.showLineNumbers {
             controller.store.lineNumbersSetting.applyOverride(showLineNumbers)
         }
-        controller.applyCLIDisplay(CLIDisplayOverrides(options))
-        // 並び順は「指定があったときだけ」触る。viewerSortOrder は未指定でも既定値を
-        // 返すため、指定の有無は sortOrder の nil 判定で見る。
-        // ここはこの起動限りの窓単位の上書きなので、保存された既定値
-        // (SidebarDisplayDefaults.sortOrder)は意図的に書き換えない。利用者の操作は
-        // SidebarNavigator.setSortOrder(_:) を通り、そちらは既定値も更新する。
-        // その区別は `applyCLIOverride` / `apply` のメソッド名が持つ(TASK-604.6)。
-        if options.sortOrder != nil {
-            controller.fileListModel.display.applyCLIOverride(sortOrder: options.viewerSortOrder)
+        controller.applyCLIDisplay(overrides)
+        // 並び順は「指定があったときだけ」触り、指定されれば取り直す。
+        if let sortOrder = overrides.sortOrder {
+            controller.fileListModel.display.applyCLIOverride(sortOrder: sortOrder)
             controller.sidebar.refreshFileList()
         }
-        // 不可視ファイル表示も並び順と同じ「この起動限りの窓単位の上書き」。
-        // TASK-480.3 以前はアプリ全体の設定を書き換えて全窓へ配っていたが、4 値が窓ごとの
-        // ライブ値へ移ったため --sort と同じ扱いに揃えた(既定値は書き換えない)。
-        let hiddenFiles = options.showHiddenFiles
-        if hiddenFiles != nil, hiddenFiles != controller.fileListModel.display.showHiddenFiles {
-            controller.fileListModel.display.applyCLIOverride(showHiddenFiles: hiddenFiles == true)
+        let display = controller.fileListModel.display
+        if let hiddenFiles = overrides.showHiddenFiles, hiddenFiles != display.showHiddenFiles {
+            display.applyCLIOverride(showHiddenFiles: hiddenFiles)
             controller.sidebar.refreshFileList()
         }
-        // 開閉の解決順は新規ウィンドウ(openViewer)と同じ: CLI の明示指定 > フォルダーオープンの強制表示。
-        if let showSidebar = options.showSidebar {
-            controller.setSidebarCollapsed(!showSidebar)
-        } else if forceSidebarVisible {
-            controller.setSidebarCollapsed(false)
-        }
+        // 開閉の解決順は新しい窓と同じ関数が持つ(CLI の明示指定 > フォルダーオープンの強制表示)。
+        let collapsed = ViewerWindowOpenPolicy.requestedSidebarCollapsed(
+            showSidebar: overrides.showSidebar, forceSidebarVisible: forceSidebarVisible
+        )
+        if let collapsed { controller.setSidebarCollapsed(collapsed) }
         // store の直接書き換え(行番号の上書き)はツールバーへ通知されないため、
         // 他経路の間接発火に頼らずここで明示的に再同期する。
         controller.refreshUIState()

@@ -59,8 +59,8 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
 
     /// 文書の窓にしか効かない指定(表示モード・行番号・`--line`)があるか。ディレクトリだけを
     /// 開くときに警告するために使う(TASK-930.8)。フォルダーの一覧の窓が受けるのは並び順・
-    /// 不可視ファイル・開閉・比較基準・`--new-window` で、適用は
-    /// `ViewerDisplayOptionsApplier.apply(_:toFolderWindow:)`(アプリ側)。
+    /// 不可視ファイル・開閉・比較基準・`--new-window` で、適用は新しい窓なら窓の生成時、
+    /// 既存の窓なら `ViewerDisplayOptionsApplier`(アプリ側)。
     public var hasDocumentOnlyOptions: Bool {
         showLineNumbers != nil || line != nil || displayMode != nil
     }

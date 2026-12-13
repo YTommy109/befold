@@ -21,7 +21,7 @@ struct ViewerWindowControllerCLIOptionsTests {
     func sourceModeOverrideTakesPrecedenceOverRememberedValue() {
         let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, cliOverrides: CLIDisplayOverrides(mode: .source)
         ).controller
         defer { controller.close() }
 
@@ -40,7 +40,7 @@ struct ViewerWindowControllerCLIOptionsTests {
         let controller = ViewerWindowControllerFixture(
             file: image, extraFiles: [code], contents: "let a = 1",
             storage: InMemoryKeyValueStorage(),
-            displayModeOverride: .diff
+            cliOverrides: CLIDisplayOverrides(mode: .diff)
         ).controller
         defer { controller.close() }
         #expect(controller.store.displayMode == .rendered)
@@ -92,7 +92,7 @@ struct ViewerWindowControllerCLIOptionsTests {
     func sourceModeOverrideSurvivesRename() {
         let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, cliOverrides: CLIDisplayOverrides(mode: .source)
         ).controller
         defer { controller.close() }
         #expect(controller.isSourceMode)
@@ -107,7 +107,7 @@ struct ViewerWindowControllerCLIOptionsTests {
     func sourceModeOverrideIsDemotedOnUnsupportedRename() {
         let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", storage: storage, displayModeOverride: .source
+            file: file, contents: "# hi", storage: storage, cliOverrides: CLIDisplayOverrides(mode: .source)
         ).controller
         defer { controller.close() }
         #expect(controller.isSourceMode)
@@ -136,7 +136,7 @@ struct ViewerWindowControllerCLIOptionsTests {
         }
 
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", storage: storage, showLineNumbersOverride: override
+            file: file, contents: "# hi", storage: storage, cliOverrides: CLIDisplayOverrides(showLineNumbers: override)
         ).controller
         defer { controller.close() }
 
@@ -151,7 +151,7 @@ struct ViewerWindowControllerCLIOptionsTests {
         let storage = InMemoryKeyValueStorage()
 
         let controller = ViewerWindowControllerFixture(
-            file: file, contents: "# hi", storage: storage, initialSortOrder: .alphabetical
+            file: file, contents: "# hi", storage: storage, cliOverrides: CLIDisplayOverrides(sortOrder: .alphabetical)
         ).controller
         defer { controller.close() }
 

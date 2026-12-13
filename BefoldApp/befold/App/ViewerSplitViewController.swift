@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// 既存ウィンドウのサイドバー開閉を、ジェネリック型パラメータを消して操作するためのプロトコル。
-/// CLI の `--sidebar`/`--no-sidebar` をパス無し起動で既存ウィンドウへ適用する際に使う。
+/// CLI の `--sidebar`/`--no-sidebar` とフォルダーオープンの強制表示を、既に開いている窓へ当てる
+/// とき(`ViewerDisplayOptionsApplier`)に使う。
 @MainActor
 protocol SidebarCollapsible: AnyObject {
     func setSidebarCollapsed(_ collapsed: Bool)

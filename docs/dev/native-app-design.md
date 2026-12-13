@@ -222,7 +222,8 @@ BefoldApp/
 | `GlobalDisplayBroadcaster` | アプリ全体で 1 つの表示設定（ブックマーク・コードフォント・CSV の数値表示）を開いている全ウィンドウへ配る。窓ごとのライブ値と窓の状態（ADR 0002）は扱わず、`SidebarDisplayDefaults` も `ZoomStore` も型として持たない |
 | `RecentRepositoryRecorder` | 「最近使ったリポジトリ」への記録。git ルート/ラベルの解決は detached タスクで行い、反映のみ MainActor へ戻す |
 | `ViewerTabGrouping` | タブグループ規則（結合・タブ構成スナップショットの組み立て・Window メニューを選択中タブだけに揃える・Space からはぐれた窓の救出）。新しいタブ（`.newTab`）は**背面で開き、表示も焦点も起点に留める**（Safari の cmd+クリックと同じ。`present(select: false)` が表示後に起点タブへ選択を戻す）。セッション保存/復元と最近使ったリポジトリが同じ解釈を共有する単一の置き場。結合の置き場所は `NewTabPlacement`（同じファイルに置く）を**必須引数**で受け、`.end` はグループ末尾、`.afterSource` は起点タブの直後（同じ起点から続けて開いたときは直前の派生タブの直後で、クリック順に並ぶ。起点の `ViewerWindowController.lastSpawnedTab` が直前の派生タブを weak で覚え、同じグループに残っている間だけ使う）。開いた元が決める値で、サイドバー由来（`ViewerWindowController+FileList`）は `.end`、文書内リンク由来（`ViewerWindowController+References`）は `.afterSource` を `openFileElsewhere` クロージャで渡す（TASK-611。Safari がリンク由来のタブを現在のタブの隣に開くのと同じ考え方） |
-| `ViewerDisplayOptionsApplier` | 既に開いているウィンドウへの CLI 表示オプション適用規則 |
+| `ViewerDisplayOptionsApplier` | 既に開いているウィンドウへの CLI 表示オプション適用規則。新しい窓には呼ばない（生成時に当たっているので、呼ぶと 2 回当たる） |
+| `CLIDisplayOverrides` | CLI のこの起動限りの上書き（表示モード・比較基準・行・並び順・不可視ファイル・行番号・開閉）を 1 つにまとめた値。開く要求ごとに `CLIOpenOptions` から 1 回作り、新しい窓は `ViewerWindowController.init`、既存の窓は `ViewerDisplayOptionsApplier` で 1 回だけ当てる。どの値もライブ値だけを変え、保存値は書かない |
 | `ViewerWindowDependencies` | 窓の生成経路（`ViewerWindowManager` → `ViewerWindowController`）を素通しする共有物（アプリ全体で 1 つの表示設定・ストア）の束。init に既定値を持たないことが「渡し忘れが静かに別インスタンスになる」を塞ぐ担保（TASK-319 / TASK-558） |
 | `ViewerWindowOpenPolicy` | 窓を開くときの純粋な判定（disposition の解釈・要求を受ける文書の無い窓の判定・既存ウィンドウの再利用規則・サイドバー初期開閉の解決順）。副作用は持たず、候補も記憶も引数で受ける。再利用の判定は 2 段で、**種別の絞り込み（`acceptsReopen`）が disposition に関係なく先に掛かり**、そのあとに disposition ごとの規則が続く（TASK-613 / TASK-614）。`effectiveDisposition(_:relativeTo:)` は起点の窓の種別を見て `.newTab` を解釈し直し、起点がタブへ合流しない種別（スライド窓）なら `.newWindow` へ倒す。**起点の種別で分岐するのはこの型だけ**で、`openViewer` は戻り値を同名のローカルで shadow して以降が元の要求へ触れないようにする（TASK-615） |
 | `SessionRestorer` | 前回セッションのウィンドウ/タブ構成のスナップショット保存と復元 |
@@ -240,7 +241,7 @@ BefoldApp/
 | `ZoomStore` | ファイルごとのズーム倍率を永続化（0.5〜2.0、25% 刻み） |
 | `WindowPresentationMemory` | ファイルごとのスクロール位置（レンダリング/ソース別）・表示の側（レンダリング/ソース）・回転角（ファイル自身の向きに足した角度。最終角度ではない = #742）と、窓に 1 つの差分の有無（ファイルを切り替えても持ち越す = TASK-941）を、**その窓の生存期間だけ**記憶する。`UserDefaults` を型の依存として持たず、永続化できない。生成するのは `ViewerDocumentPresenter` の 1 箇所だけで、窓ごとに 1 個（TASK-565）。表は「記憶の種類」で並び、面（web / PDF）では分けない——どの面がどれを使うかは能力（`canRotate` 等）が決める（TASK-574.3）。**記憶へ位置が届く経路は両面とも「切替直前の pull」1 本**。かつて web 面だけが持っていたスクロールごとの継続通知は、位置を永続化していた頃の名残なので撤去した（`PresentationMemoryWriteDirectionTests` が復活を検知する） |
 | `PathKeyedTable` | メモリ上の「正規化パス → 値」表。`PathKeyedDictionary`（永続）とキーの規約と rename 追従を揃えつつ、`UserDefaults` を持たない |
-| `SidebarDisplayDefaults` | サイドバー表示 4 値（表示形式・不可視ファイル・変更ファイルのみ・並び順）の**新規ウィンドウの初期値**をアプリ全体で永続化。ライブ値は窓ごと（ADR 0002「窓の状態」）で、4 値をキーごとの `WindowDefault` で持ち、窓は `binding()` の出発点と読み取りを持たない記録口だけを受け取る |
+| `SidebarDisplayDefaults` | サイドバー表示 4 値（表示形式・不可視ファイル・変更ファイルのみ・並び順）の**新規ウィンドウの初期値**をアプリ全体で永続化。ライブ値は窓ごと（ADR 0002「窓の状態」）で、4 値をキーごとの `WindowDefault` で持ち、窓は `binding()` の出発点とキーごとの記録口（`SidebarDisplayRecorder`。読み取りを持たない）を受け取る。記録するのは利用者が変えたキーだけで、CLI で上書きした値は保存されない |
 | `AppStores.sidebarCollapseDefaults` | サイドバー開閉の保存値（`WindowDefault<Bool>`。キーは `SidebarLastToggledCollapsed`）。ADR 0002 の窓の状態で、アプリ全体に 1 つ。起点の窓が無い新規ウィンドウと再起動後の初期値にだけ使う。タブの初期値は起点の窓の現在値（`ViewerWindowOpenPolicy.initialSidebarCollapsed`）で、窓を開くだけでは書かない |
 | `FindOptionsPreference` | 検索の3トグル（大文字小文字区別・単語一致・正規表現）をアプリ全体で永続化 |
 | `NavigationHistory` | タブごとの戻る/進む履歴スタック（非永続） |
@@ -281,7 +282,7 @@ BefoldApp/
 | `ViewerStore` | 対象ファイル・表示モード・ファイル監視・削除検知を保持する `@Observable` の中核モデル |
 | `ViewerLoadStarter.start` | 読み込みの**開始**。`nonisolated` なのが要点で、ここで作る `Task` はアクターを継承せず協調プールで即座に走る。`@MainActor` の文脈で `Task {}` を作ると、切り替えで積まれた他の仕事が捌けるまで読み込みが開始すらしない（実測 2026-09-01: 開始待ちの中央値 19.23ms → 0.03ms、切り替え全体でも 21.98ms → 19.07ms / TASK-571）。**`@MainActor` を付け直すと `ViewerStoreLoadStartTests` が落ちる。** `Task.detached` は使わない（pre-commit が禁止） |
 | `ViewerContentState` | 読み込みが確定させた表示状態（content / fileType / filePath / rejectReason / 段階読み込み）の単一情報源。`ViewerStore.contentState` が窓ごとに 1 つ持つ |
-| `ShowLineNumbersSetting` | 行番号表示のライブ値と CLI の起動限り上書き。`ViewerStore` が窓ごとに 1 つ持ち、出発点と記録口は `AppStores.lineNumberDefaults`（`WindowDefault<Bool>`）から窓ごとに受け取る |
+| `ShowLineNumbersSetting` | 行番号表示のライブ値と CLI の起動限り上書き。記録口を呼ぶのは利用者の変更だけ。`ViewerStore` が窓ごとに 1 つ持ち、出発点と記録口は `AppStores.lineNumberDefaults`（`WindowDefault<Bool>`）から窓ごとに受け取る |
 | `ViewerWebView` | `WKWebView` を包む `NSViewRepresentable`。Mermaid/Markdown 等をレンダリング。HTML ファイルは直接ロードも可 |
 | `ViewerContentView` | プレビュー領域の SwiftUI ビュー。フォルダー一覧とファイルの描画面の出し分けだけを持つ |
 | `DocumentSurfaceStack` | 描画面への配線（倍率・スクロール位置・検索設定・参照クリック）と、非対応・読み込み中のオーバーレイ（スピナーの条件は `ViewerContentState.showsLoadingIndicator`。`FileType.rendersFromData` が true の種別＝PDF は `content` を使わないため、空判定だけだと見えている PDF の上に重なる）。**PDF だけを開いた窓では WKWebView を作らない**（生成の遅延であって破棄ではない。一度作った面は残す / TASK-564.7） |

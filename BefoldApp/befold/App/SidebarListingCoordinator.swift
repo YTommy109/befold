@@ -22,9 +22,9 @@ final class SidebarListingCoordinator {
     /// 返すのは **行に畳む前の材料**(DirectoryListing)。畳んだ配列を返させると、
     /// 展開を足す側がそれを分解して材料へ戻す往復が要る(TASK-442.1)。
     private let directoryLister: (URL, SortOrder, Bool) async -> DirectoryListing
-    /// アプリ全体の既定値への書き戻し口。**読み取りを持たない**プロトコルなので、
-    /// この窓が保存値を読み直す経路はコンパイル時に作れない(ADR 0002「窓の状態の規則」2)。
-    private let displayDefaults: any WindowDefaultRecording<SidebarDisplaySettings>
+    /// アプリ全体の既定値への書き戻し口。**読み取りを持たない**ので、この窓が保存値を
+    /// 読み直す経路はコンパイル時に作れない(ADR 0002「窓の状態の規則」2)。
+    private let displayDefaults: SidebarDisplayRecorder
     private let tree: SidebarTreePresenter
     private let gitStatus: SidebarGitStatusCoordinator
     private let baseDirectory: SidebarBaseDirectoryResolver
@@ -33,6 +33,9 @@ final class SidebarListingCoordinator {
     /// 発行した一覧取得タスクの世代番号。新しい要求が来たら古い結果の反映を捨てる
     /// (ViewerStore.loadGeneration と同型)。
     private var generation = 0
+    /// 発行した一覧取得の回数。テストが「一覧を何回取り直したか」を数えるためだけに公開する
+    /// (表示オプションの二重適用は一覧の取り直しとして現れる / TASK-945.3)。本番コードは読まない。
+    private(set) var requestCount = 0
     /// 直近に発行した一覧取得タスク。テストから完了を待つために公開する
     /// (通常の待ち合わせは `SidebarNavigator.awaitSettled()` が 3 本まとめて行う)。
     ///
@@ -43,7 +46,7 @@ final class SidebarListingCoordinator {
     init(
         fileListModel: FileListModel,
         directoryLister: @escaping (URL, SortOrder, Bool) async -> DirectoryListing,
-        displayDefaults: any WindowDefaultRecording<SidebarDisplaySettings>,
+        displayDefaults: SidebarDisplayRecorder,
         tree: SidebarTreePresenter,
         gitStatus: SidebarGitStatusCoordinator,
         baseDirectory: SidebarBaseDirectoryResolver
@@ -90,7 +93,7 @@ final class SidebarListingCoordinator {
         // ライブ値の書き換えは SidebarDisplayState が持つ(値ごとの分岐はそちらの
         // exhaustive switch。ここに残すのは値ごとに違う**後処理**だけ)。
         fileListModel.display.apply(change)
-        recordSettings()
+        displayDefaults.record(change, in: fileListModel.display.settings)
         switch change {
         case .toggleHiddenFiles, .toggleLayoutMode, .setSortOrder:
             refreshFileList()
@@ -103,11 +106,6 @@ final class SidebarListingCoordinator {
             guard fileListModel.display.showChangedFilesOnly else { return }
             gitStatus.refresh(policy: .always)
         }
-    }
-
-    /// この窓の現在値を、次に開く窓の既定値として書き戻す。後勝ちでよい。
-    private func recordSettings() {
-        displayDefaults.record(fileListModel.display.settings)
     }
 
     /// サイドバーのファイル一覧を現在のディレクトリで取り直し、現在ファイルを選択する。
@@ -176,6 +174,7 @@ final class SidebarListingCoordinator {
         let couplesGitStatus = fileListModel.display.showChangedFilesOnly
         let sortOrder = fileListModel.display.sortOrder
         generation += 1
+        requestCount += 1
         let generation = generation
         // 先に git 側のタスクを起こしてから列挙を待つ。どちらも本体は nonisolated async で
         // 走るため、待ち時間は直列にならず遅いほうに揃う。採番は券の内側に閉じている。

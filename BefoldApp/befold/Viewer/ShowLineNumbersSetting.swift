@@ -15,28 +15,26 @@ import Foundation
 final class ShowLineNumbersSetting {
     private let recording: any WindowDefaultRecording<Bool>
 
-    /// applyOverride 実行中だけ true になり、didSet の永続化書き込みを抑止する。
-    private var suppressPersistence = false
+    /// ライブ値。書き手は利用者の変更(`isEnabled` の set)と CLI の上書き(`applyOverride`)の 2 つ。
+    private var value: Bool
 
+    /// 利用者の変更は保存値へも記録する(次に開く窓の出発点)。
     var isEnabled: Bool {
-        didSet {
-            guard !suppressPersistence else { return }
-            recording.record(isEnabled)
+        get { value }
+        set {
+            value = newValue
+            recording.record(newValue)
         }
     }
 
     init(binding: WindowDefaultBinding<Bool>) {
         recording = binding.recording
-        isEnabled = binding.initialValue
+        value = binding.initialValue
     }
 
-    /// CLI の `--line-numbers`/`--no-line-numbers` から渡される、この起動限りの上書きを適用する。
-    /// didSet(永続化)を経由しないため、保存済みのグローバル設定は書き換えない。
-    /// store が呼び出し元から明示注入された場合でも、この起動限りの上書きが確実に反映される
-    /// よう、store 生成後に呼び出す想定。
+    /// CLI の `--line-numbers`/`--no-line-numbers` による、この起動限りの上書き。ライブ値だけを
+    /// 変え、記録口は呼ばない。store が注入された窓にも当たるよう、store の生成後に呼ぶ。
     func applyOverride(_ value: Bool) {
-        suppressPersistence = true
-        isEnabled = value
-        suppressPersistence = false
+        self.value = value
     }
 }

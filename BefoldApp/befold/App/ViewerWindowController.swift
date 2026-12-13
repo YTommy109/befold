@@ -274,15 +274,10 @@ final class ViewerWindowController: NSWindowController {
         initialSidebarCollapsed: Bool = true,
         kind: ViewerWindowKind = .viewer,
         initialFrameDescriptor: String? = nil,
-        // CLI の `--sort` による初期並び順の指定。nil なら保存された既定値から始める。
-        initialSortOrder: SortOrder? = nil,
-        // CLI の `--hidden-files`/`--no-hidden-files` による初期値の指定。
-        // nil なら保存された既定値から始める。この起動限りの上書きで既定値は書き換えない。
-        initialShowHiddenFiles: Bool? = nil,
         // 起点となった窓から引き継ぐ一覧・展開・位置(TASK-532 / TASK-914)。一覧を引き継げるかの
         // 判定は SidebarListingSeed.canApply(to:) が持つ。既定は空から始める。
         inheriting seed: SidebarInheritance.Seed = .none,
-        showLineNumbersOverride: Bool? = nil,
+        // CLI のこの起動限りの上書き。生成時に 1 回だけ当て、保存値は書き換えない(TASK-945.3)。
         cliOverrides: CLIDisplayOverrides = .none,
         store: ViewerStore? = nil,
         makeContentView: (() -> AnyView)? = nil,
@@ -310,15 +305,16 @@ final class ViewerWindowController: NSWindowController {
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
         let store = store ?? ViewerStore(lineNumbers: shared.lineNumberDefaults.binding())
         // store が呼び出し元から明示注入された場合でも上書きが反映されるよう、
-        // store の生成元にかかわらずここで一律に適用する(sourceModeOverride と同じ方針)。
-        if let showLineNumbersOverride { store.lineNumbersSetting.applyOverride(showLineNumbersOverride) }
+        // store の生成元にかかわらずここで一律に適用する。
+        if let showLineNumbers = cliOverrides
+            .showLineNumbers { store.lineNumbersSetting.applyOverride(showLineNumbers) }
         self.store = store
         currentDocument = CurrentDocumentRef(store: store, initialURL: opening.documentURL)
         presentationIntent = PresentationIntent(opening.initialTarget, hasDocument: currentDocument.hasDocument)
         let git = sidebarGit ?? SidebarGitReader(fileIndex: gitFileIndex, statusStore: gitStatusStore)
         sidebar = ViewerWindowAssembler.makeSidebarNavigator(
             opening: opening, shared: shared, git: git,
-            overrides: SidebarDisplayOverrides(sortOrder: initialSortOrder, showHiddenFiles: initialShowHiddenFiles)
+            overrides: cliOverrides.sidebar
         )
         let window = ViewerWindowChrome.makeWindow(opening: opening, kind: kind)
 
@@ -347,7 +343,11 @@ final class ViewerWindowController: NSWindowController {
         ViewerWindowAssembler.openInitialDocument(
             for: self, at: opening.documentURL, adopting: seed.listing, expanding: seed.expansion
         )
-        guard let fileURL = opening.documentURL else { return } // 文書無しの窓は最初の切替で提示を始める
+        // 文書無しの窓は最初の切替で提示を始める。比較基準(git 状態にも効く)だけはここで当てる。
+        guard let fileURL = opening.documentURL else {
+            applyCLIDisplay(cliOverrides)
+            return
+        }
         // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
         referenceCoordinator.warm(forFileAt: fileURL)
         // 直接開いた場合も、切替(performFileSwitch)と同じく保存済みのソース表示モードを復元する。
