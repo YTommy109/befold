@@ -98,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [windowManager] in
             ViewerTabGrouping.rescueWindowsDetachedFromSpace(
-                among: windowManager.allControllers.compactMap(\.window)
+                among: windowManager.controllers.compactMap(\.window)
             )
         }
         updater.start()

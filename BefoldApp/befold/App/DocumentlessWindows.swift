@@ -1,24 +1,27 @@
 import AppKit
 import BefoldKit
 
-/// 文書を持たない窓(⌘T の空タブ・フォルダーの一覧を本文に出す窓)の台帳と、それを開く口。
-/// 窓は文書の窓と同じ `ViewerWindowController` で、文書が入ると(最初の `switchFile`)
-/// `ViewerWindowManager.register` がここから外して文書の台帳へ移す(TASK-944.2)。
-/// 文書の台帳・セッション復元・利用履歴には載らない。
+/// 文書を持たない窓(⌘T の空タブ・フォルダーの一覧を本文に出す窓)を開く口。
+/// 窓は文書の窓と同じ `ViewerWindowController` で、台帳も文書の窓と同じ
+/// `ViewerWindowManager.controllers` に載る(文書が入っても載せ替えない / TASK-947.1)。
+/// 文書を開くまではセッション復元・利用履歴には載らない。
 @MainActor
 final class DocumentlessWindows {
-    private(set) var controllers: [ViewerWindowController] = []
     /// 窓の生成(マネージャの `makeController`)。共有依存の渡し先をマネージャ 1 か所に保つ。
     private let makeController: (ViewerWindowOpening, CLIOpenOptions, SidebarInheritance.Seed) -> ViewerWindowController
+    /// 台帳への登録(マネージャの `register`)。台帳の書き換え口をマネージャ 1 か所に保つ。
+    private let register: (ViewerWindowController) -> Void
     /// 開いている全ての窓(文書の窓と文書の無い窓)。フォルダー窓の再利用の候補。
     private let allControllers: () -> [ViewerWindowController]
 
     init(
         makeController: @escaping (ViewerWindowOpening, CLIOpenOptions, SidebarInheritance.Seed)
             -> ViewerWindowController,
+        register: @escaping (ViewerWindowController) -> Void,
         allControllers: @escaping () -> [ViewerWindowController]
     ) {
         self.makeController = makeController
+        self.register = register
         self.allControllers = allControllers
     }
 
@@ -64,18 +67,13 @@ final class DocumentlessWindows {
         return folderWindow
     }
 
-    /// 文書が入った窓・閉じた窓を外す。呼ぶのは `ViewerWindowManager` の `register` / `forget` だけ。
-    func remove(_ controller: ViewerWindowController) {
-        controllers.removeAll { $0 === controller }
-    }
-
     /// タブを足せる起点。スライド窓などタブに合流しない窓なら nil(新しい窓になる)。
     private static func tabSource(_ window: NSWindow?) -> NSWindow? {
         window is ViewerDocumentWindow && window?.tabbingMode != .disallowed ? window : nil
     }
 
     private func present(_ controller: ViewerWindowController, asTabOf source: NSWindow?, select: Bool) {
-        controllers.append(controller)
+        register(controller)
         ViewerTabGrouping.present(controller.window, asTabOf: source, placement: .end, select: select) {
             controller.showWindow(nil)
         }

@@ -26,7 +26,7 @@ struct ViewerWindowManagerDiffTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "DiffTests.clear")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.allControllers.first)
+        let controller = try #require(fixture.manager.controllers.first)
         await presentDocument(in: controller, file: file)
         controller.store.diffContent = .diff("@@ -1 +1 @@\n-a\n+b\n")
 
@@ -49,7 +49,7 @@ struct ViewerWindowManagerDiffTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: first)
         fixture.manager.openViewer(for: second)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
         for controller in controllers {
             let file = try #require(controller.fileURL)
@@ -81,7 +81,7 @@ struct ViewerWindowManagerDiffTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: first)
         fixture.manager.openViewer(for: second)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
         // 新しい窓は常に「このブランチの変更」から始まる(永続化しない)。
         #expect(controllers.allSatisfy { $0.comparisonTarget == .parentBranch })
@@ -109,7 +109,7 @@ struct ViewerWindowManagerDiffTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: first)
         fixture.manager.openViewer(for: second)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
 
         // 共有インスタンスを動かして観測する。
@@ -134,7 +134,7 @@ struct ViewerWindowManagerDiffTests {
         let loader = try #require(fixture.diffLoader)
         fixture.manager.openViewer(for: first)
         fixture.manager.openViewer(for: second)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
 
         let shared = controllers.filter { $0.diffLoader === loader }
@@ -165,7 +165,7 @@ struct ViewerWindowManagerDiffTests {
         // 2 窓に並ぶのもこの経路。
         fixture.manager.openViewer(for: shared)
         fixture.manager.openViewer(for: other)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
         try #require(controllers.first { $0.fileURL == other }).switchFile(to: shared)
         await presentDocument(in: controllers, file: shared)
@@ -210,7 +210,7 @@ struct ViewerWindowManagerDiffTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: first)
         fixture.manager.openViewer(for: second)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
         for controller in controllers {
             try await presentDocument(in: controller, file: #require(controller.fileURL))

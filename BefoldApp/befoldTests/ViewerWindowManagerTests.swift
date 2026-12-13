@@ -50,7 +50,7 @@ struct ViewerWindowManagerTests {
         #expect(fixture.manager.controllers.count == 1)
     }
 
-    @Test("ウィンドウクローズで管理辞書から除去されセッション記録も閉じられる")
+    @Test("ウィンドウクローズで台帳から除去されセッション記録も閉じられる")
     func closingWindowRemovesControllerAndNotesClosed() {
         let fixture = MockedViewerWindowManager(files: [file])
         defer { fixture.closeAll() }
@@ -58,9 +58,9 @@ struct ViewerWindowManagerTests {
         fixture.manager.openViewer(for: file)
         #expect(fixture.sessionStore.savedURLs().map(\.normalizedPathKey) == [file.normalizedPathKey])
 
-        fixture.manager.controllers[file.normalizedPathKey]?.first?.close()
+        fixture.manager.controllers(showing: file).first?.close()
 
-        #expect(fixture.manager.controllers.isEmpty)
+        #expect(fixture.manager.documentPaths.isEmpty)
         #expect(fixture.sessionStore.savedURLs().isEmpty)
     }
 
@@ -82,7 +82,7 @@ struct ViewerWindowManagerTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: old)
 
-        let controller = try #require(fixture.manager.controllers[old.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: old).first)
         fixture.manager.sessionSync.viewerWindow(controller, didRenameFrom: old, to: renamed)
 
         #expect(fixture.recentDocumentsStore.recentURLs().map(\.path) == [renamed.normalizedPathKey])
@@ -111,7 +111,7 @@ struct ViewerWindowManagerTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: old, disposition: .slide)
 
-        let controller = try #require(fixture.manager.controllers[old.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: old).first)
         fixture.manager.sessionSync.viewerWindow(controller, didRenameFrom: old, to: renamed)
 
         #expect(fixture.recentDocumentsStore.recentURLs().isEmpty)
@@ -123,7 +123,7 @@ struct ViewerWindowManagerTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file1, disposition: .slide)
 
-        let controller = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file1).first)
         fixture.manager.sessionSync.viewerWindow(controller, didSwitchFileFrom: file1, to: file2)
 
         #expect(fixture.recentDocumentsStore.recentURLs().isEmpty)
@@ -141,7 +141,7 @@ struct ViewerWindowManagerTests {
         let opened = try #require(fixture.manager.openViewer(for: file))
 
         #expect(opened.kind == .viewer)
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: file).count == 2)
         #expect(fixture.recentDocumentsStore.recentURLs().map(\.path) == [file.normalizedPathKey])
     }
 
@@ -156,17 +156,17 @@ struct ViewerWindowManagerTests {
         #expect(ViewerTabGrouping.viewerPath(of: window) == file.normalizedPathKey)
     }
 
-    @Test("switchFile で管理辞書のキーが付け替わりセッション記録が更新される")
+    @Test("switchFile で窓の引き当て先が新しいファイルに移り、セッション記録が更新される")
     func switchFileUpdatesControllerKeyAndSession() throws {
         let fixture = MockedViewerWindowManager(files: [file1, file2])
         defer { fixture.closeAll() }
 
         fixture.manager.openViewer(for: file1)
-        let controller = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
-        fixture.manager.sessionSync.viewerWindow(controller, didSwitchFileFrom: file1, to: file2)
+        let controller = try #require(fixture.manager.controllers(showing: file1).first)
+        controller.switchFile(to: file2)
 
-        #expect(fixture.manager.controllers[file1.normalizedPathKey] == nil)
-        #expect(fixture.manager.controllers[file2.normalizedPathKey] != nil)
+        #expect(fixture.manager.controllers(showing: file1).isEmpty)
+        #expect(!fixture.manager.controllers(showing: file2).isEmpty)
         let savedPaths = fixture.sessionStore.savedURLs().map(\.normalizedPathKey)
         #expect(savedPaths.contains(file2.normalizedPathKey))
         #expect(!savedPaths.contains(file1.normalizedPathKey))
@@ -178,21 +178,21 @@ struct ViewerWindowManagerTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file1)
         fixture.manager.openViewer(for: file2)
-        let first = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
-        let second = try #require(fixture.manager.controllers[file2.normalizedPathKey]?.first)
+        let first = try #require(fixture.manager.controllers(showing: file1).first)
+        let second = try #require(fixture.manager.controllers(showing: file2).first)
 
         // file2 が別ウィンドウ(second)で開いていても、操作中の first がそのまま file2 へ切り替わる。
         // 「1ファイル1ウィンドウ」制約は撤廃したため、file2 は 2 ウィンドウに映る。
         first.switchFile(to: file2)
 
         #expect(first.fileURL == file2)
-        // file2 のキーに first と second の両方が登録される(前面化・切替中止はしない)。
-        let file2Controllers = try #require(fixture.manager.controllers[file2.normalizedPathKey])
+        // file2 を出している窓として first と second の両方が引ける(前面化・切替中止はしない)。
+        let file2Controllers = fixture.manager.controllers(showing: file2)
         #expect(file2Controllers.count == 2)
         #expect(file2Controllers.contains { $0 === first })
         #expect(file2Controllers.contains { $0 === second })
-        // 元の file1 のキーからは first が外れる。
-        #expect(fixture.manager.controllers[file1.normalizedPathKey] == nil)
+        // file1 を出している窓としては first はもう引けない。
+        #expect(fixture.manager.controllers(showing: file1).isEmpty)
     }
 
     @Test("performFileSwitch は別ウィンドウで開いていても切替を完了する")
@@ -201,7 +201,7 @@ struct ViewerWindowManagerTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file1)
         fixture.manager.openViewer(for: file2)
-        let first = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
+        let first = try #require(fixture.manager.controllers(showing: file1).first)
 
         let outcome = first.performFileSwitch(to: file2)
 
@@ -217,13 +217,13 @@ struct ViewerWindowManagerTests {
         let fixture = MockedViewerWindowManager(files: [file1, file2])
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file1)
-        let first = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
+        let first = try #require(fixture.manager.controllers(showing: file1).first)
         // file1 -> file2 の切替で file1 が履歴に残る。
         first.switchFile(to: file2)
         // 戻る先(file1)を別ウィンドウで開いてから戻ろうとする。
         fixture.manager.openViewer(for: file1)
         let second = try #require(
-            fixture.manager.controllers[file1.normalizedPathKey]?.first { $0 !== first }
+            fixture.manager.controllers(showing: file1).first { $0 !== first }
         )
         first.window?.makeKeyAndOrderFront(nil)
 

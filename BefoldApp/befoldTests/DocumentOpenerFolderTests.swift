@@ -21,8 +21,8 @@ struct DocumentOpenerFolderTests {
 
         await opener.openViewer(for: tmp.url).value
 
-        #expect(fixture.manager.controllers.isEmpty, "ディレクトリの中のファイルを開いた")
-        let folderWindow = try #require(fixture.manager.documentless.controllers.first)
+        #expect(fixture.manager.documentPaths.isEmpty, "ディレクトリの中のファイルを開いた")
+        let folderWindow = try #require(fixture.manager.documentlessControllers.first)
         defer { folderWindow.close() }
         #expect(folderWindow.presentationIntent.target == .folder(tmp.url))
         #expect(folderWindow.presentedTarget == .folder(tmp.url))
@@ -53,8 +53,8 @@ struct DocumentOpenerFolderTests {
 
         #expect(folderWindow.presentationIntent.target == .folder(sub))
         #expect(folderWindow.window?.title == "sub")
-        #expect(fixture.manager.documentless.controllers.contains { $0 === folderWindow })
-        #expect(fixture.manager.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.contains { $0 === folderWindow })
+        #expect(fixture.manager.documentPaths.isEmpty)
     }
 
     /// 文書タブと同じく、サイドバーでフォルダー行を選ぶとその一覧を出す。
@@ -181,8 +181,8 @@ struct DocumentOpenerFolderTests {
         await opener.openViewer(for: tmp.url).value
         await opener.openViewer(for: tmp.url).value
 
-        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
-        #expect(fixture.manager.documentless.controllers.count == 1)
+        defer { fixture.manager.documentlessControllers.forEach { $0.close() } }
+        #expect(fixture.manager.documentlessControllers.count == 1)
     }
 
     /// 開き方ごとの規則は文書の窓と同じ表(`ViewerWindowOpenPolicy.reusableWindow`)を通る。
@@ -206,8 +206,8 @@ struct DocumentOpenerFolderTests {
             relativeTo: nil
         )
 
-        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
-        #expect(fixture.manager.documentless.controllers.count == expectedCount)
+        defer { fixture.manager.documentlessControllers.forEach { $0.close() } }
+        #expect(fixture.manager.documentlessControllers.count == expectedCount)
         #expect((first === second) == (expectedCount == 1))
     }
 
@@ -245,7 +245,7 @@ struct DocumentOpenerFolderTests {
             disposition: .currentTab,
             relativeTo: nil
         )
-        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
+        defer { fixture.manager.documentlessControllers.forEach { $0.close() } }
         var options = CLIOpenOptions()
         options.showHiddenFiles = true
         options.comparisonTarget = .head
@@ -273,7 +273,7 @@ struct DocumentOpenerFolderTests {
         )
 
         #expect(opened === documentWindow)
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 
     // MARK: - Open elsewhere (TASK-930.8)
@@ -292,7 +292,7 @@ struct DocumentOpenerFolderTests {
         let sub = base.appendingPathComponent("sub", isDirectory: true)
         let fixture = MockedViewerWindowManager(files: [doc], directories: [base, sub])
         defer { fixture.closeAll() }
-        defer { fixture.manager.documentless.controllers.forEach { $0.close() } }
+        defer { fixture.manager.documentlessControllers.forEach { $0.close() } }
         let sourceWindow: NSWindow
         switch source {
         case .documentWindow:
@@ -310,8 +310,8 @@ struct DocumentOpenerFolderTests {
             folder.fileListDidRequestOpenElsewhere(sub, disposition: disposition)
         }
 
-        let opened = try #require(fixture.manager.documentless.controllers.first { $0.presentedTarget == .folder(sub) })
-        #expect(fixture.manager.controllers.count == (source == .documentWindow ? 1 : 0), "フォルダーで文書の窓を作った")
+        let opened = try #require(fixture.manager.documentlessControllers.first { $0.presentedTarget == .folder(sub) })
+        #expect(fixture.manager.documentPaths.count == (source == .documentWindow ? 1 : 0), "フォルダーで文書の窓を作った")
         let sharesTabGroup = opened.window?.tabGroup != nil && opened.window?.tabGroup === sourceWindow.tabGroup
         #expect(sharesTabGroup == (disposition == .newTab))
     }

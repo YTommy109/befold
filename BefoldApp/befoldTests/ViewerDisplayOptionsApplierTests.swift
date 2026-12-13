@@ -23,7 +23,7 @@ struct ViewerDisplayOptionsApplierTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "ApplierSortOrder")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         controller.fileListModel.display.apply(.setSortOrder(.alphabetical))
 
         ViewerDisplayOptionsApplier.apply(
@@ -39,7 +39,7 @@ struct ViewerDisplayOptionsApplierTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "ApplierSidebar")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
 
         let sidebar = RecordingSidebarCollapsible()
         controller.sidebarCollapsible = sidebar

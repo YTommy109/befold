@@ -159,7 +159,7 @@ struct MockedViewerWindowManager {
 
     /// テスト終了時にウィンドウを閉じる。openViewer した全テストで呼ぶこと。
     func closeAll() {
-        manager.allControllers.forEach { $0.close() }
+        manager.controllers.forEach { $0.close() }
     }
 }
 

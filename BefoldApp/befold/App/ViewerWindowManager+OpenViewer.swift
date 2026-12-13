@@ -12,8 +12,7 @@ extension ViewerWindowManager {
     /// 特定経路(セッション復元など)だけ転送漏れする。
     ///
     /// 戻り値は、この呼び出しが対象としたコントローラ(新規生成、または前面化した既存)。
-    /// 開けなかった場合は nil。`controllers` は 1 パスに複数のコントローラを持ちうる
-    /// 多重マップなので、呼び出し直後に `window(forPath:)` で引き直すと**別のウィンドウ**を
+    /// 開けなかった場合は nil。同じファイルを複数の窓が出しうるので、呼び出し直後に `window(forPath:)` で引き直すと**別のウィンドウ**を
     /// 掴む(TASK-415)。開いたウィンドウに続けて触る呼び出し元はこの戻り値を使うこと。
     ///
     /// `tabPlacement` は `.newTab` のときだけ意味を持つ(TASK-611)。既定を `.end` にしてあるのは
@@ -55,11 +54,10 @@ extension ViewerWindowManager {
         // 文書なので、起点の直後に置いて手前に出す。
         let landsBesideSource = origin.disposition == .currentTab && disposition == .newTab
 
-        let key = url.normalizedPathKey
         // 既存ウィンドウを再利用できる条件は disposition ごとに reusableController が決める。
         // 再利用時の前面化・タブ選択・表示オプション適用はこの 1 ブロックへ集約する。
         if let existing = ViewerWindowOpenPolicy.reusableController(
-            from: controllers[key] ?? [], disposition: disposition, relativeTo: sourceWindow
+            from: controllers(showing: url), disposition: disposition, relativeTo: sourceWindow
         ) {
             // 開き直しは同じ URL への切り替えとして扱い、本文に文書を出すのを最優先にする
             // (ADR 0013)。フォルダー一覧を出していた窓でも、ここで文書の提示へ戻る。
@@ -86,7 +84,7 @@ extension ViewerWindowManager {
             kind: disposition == .slide ? .slide : .viewer,
             inheriting: seed
         )
-        register(controller, forKey: key)
+        register(controller)
         controller.delegate = sessionSync
         NSApp.activate()
         // タブ結合と表示の順序は ViewerTabGrouping.present が持つ(先に表示すると

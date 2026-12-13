@@ -144,7 +144,7 @@ final class DocumentOpener {
             var anchor = sourceWindow
             var selected: NSWindow?
             await SequentialOpener.open(urls) { url in
-                let alreadyOpen = Set(windowManager.allControllers.map(ObjectIdentifier.init))
+                let alreadyOpen = Set(windowManager.controllers.map(ObjectIdentifier.init))
                 guard let opened = await openViewer(
                     for: url, options: CLIOpenOptions(),
                     disposition: ViewerWindowOpenPolicy.tabBatchDisposition(relativeTo: anchor), relativeTo: anchor,

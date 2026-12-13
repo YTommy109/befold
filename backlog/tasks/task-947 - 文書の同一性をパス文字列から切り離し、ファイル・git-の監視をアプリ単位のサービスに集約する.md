@@ -1,9 +1,10 @@
 ---
 id: TASK-947
 title: 文書の同一性をパス文字列から切り離し、ファイル・git の監視をアプリ単位のサービスに集約する
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T01:32:02Z'
+updated_date: '2026-12-13T12:30:20Z'
 labels:
   - refactor
   - design-audit
@@ -46,3 +47,18 @@ ordinal: 874000
 - [ ] #4 同じリポジトリを複数の窓で開いても .git/index の監視とリポジトリのハンドルは 1 つで、窓は変更を購読する
 - [ ] #5 サイドバーの一覧・git 状態・展開が 1 つのスナップショットとして 1 回で反映される
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-13 棚卸し(Explore 4 本)の要点と、説明からの訂正:
+- git の 4 ストア(GitStatusStore / GitCommandFileIndex / GitDiffLoader / WorktreeCatalog)はすでにアプリで 1 個ずつ(ViewerWindowManager / AppStores が保持)。窓ごとに分かれているのは .git/index の監視(SidebarGitStatusCoordinator.gitIndexWatch)だけ
+- サイドバーのディレクトリ監視は存在しない(契機は windowDidBecomeKey の refreshFileList のみ)。FileWatcher を作るのは ViewerStore と GitIndexWatch の 2 か所
+- libgit2 の git_repository はスレッド間で共有できない(GitLibrary.withRepository の doc、open を他ファイルで禁じる swiftlint 規則、TASK-462)。AC#4 の「リポジトリのハンドルは 1 つ」は、Swift 側の論理的な登録(indexURL ごとの監視と購読者)を 1 つにし、libgit2 は操作ごとに開く、と読み替える(TASK-947.5 の AC に反映)
+- normalizedPathKey の出現は本体 142 / BefoldKit 27 / RenderKit 2 / テスト 498
+- ADR 0003 は FileListModel に appliedGitStatusSequence / pendingGitStatus があると書くが、判定は FileListGitStatusGate へ移っている(TASK-947.6 で ADR を直す)
+- サイドバーの一覧と git 状態はすでに 1 ターンで反映される経路がある。分かれるのは展開(子リストの着地ごとに setEntries)
+- 潜在不具合: ViewerDocumentPresenter.sourceToggleReturn(⌘U の戻り先)はパスで照合し、リネーム時に移していない
+- 窓の寿命の記憶のうち JS 側 docPath と描画済みミラーの filePath は、スクロール・倍率の保存キーとして通知にパスを載せているため(TASK-393 / 401)リネームで付け替えている。AC#2 を満たすため、通知の鍵をパスから文書 ID へ替えるサブタスク(947.3)を立てる
+分割: 947.1 窓の台帳(AC#1) → 947.2 窓内の文書の記録(AC#2 の Swift 側) → 947.3 JS 通知の鍵を文書 ID に(AC#2 の残り) → 947.4 読み込み・監視の型を ViewerStore から分ける(AC#3)。947.5 index 監視のハブ(AC#4)と 947.6 サイドバーのスナップショット(AC#5)は独立。1 サブタスク = 1 PR。
+<!-- SECTION:NOTES:END -->
