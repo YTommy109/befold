@@ -31,7 +31,7 @@ struct ViewerWindowControllerFixture {
         contents: String = "graph TD;",
         realFileSystem: Bool = false,
         prefix: String = "ViewerWindowControllerFixture",
-        storage: any KeyValueStorage? = nil,
+        storage: (any KeyValueStorage)? = nil,
         zoomStore: ZoomStore? = nil,
         bookmarkStore: BookmarkStore? = nil,
         displayDefaults: SidebarDisplayDefaults? = nil,

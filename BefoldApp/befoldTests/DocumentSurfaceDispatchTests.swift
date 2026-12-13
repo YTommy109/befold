@@ -282,7 +282,7 @@ struct DocumentSurfaceDispatchTests {
         web: RecordingSurface,
         pdf: RecordingSurface,
         store: ViewerStore? = nil,
-        storage: any KeyValueStorage? = nil
+        storage: (any KeyValueStorage)? = nil
     ) -> DocumentCommandController {
         let storage = storage ?? InMemoryKeyValueStorage()
         let store = store ?? ViewerStore(settingsStorage: storage)

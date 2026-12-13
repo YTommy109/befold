@@ -241,7 +241,7 @@ struct RecentRepositoriesStoreTests {
     /// pruneMissing が見るのは fileReader.isDirectory だけなので、実ファイルシステムは
     /// 検証価値を持たない。存在するディレクトリだけを持つインメモリ実装で置き換える。
     private func makeStore(
-        storage: any KeyValueStorage? = nil, existingDirectories: [URL]
+        storage: (any KeyValueStorage)? = nil, existingDirectories: [URL]
     ) -> RecentRepositoriesStore {
         RecentRepositoriesStore(
             storage: storage ?? self.storage,
