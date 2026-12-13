@@ -13,15 +13,15 @@ import Testing
 @MainActor
 struct ViewerWindowManagerDisplayOverridesIntegrationTests {
     private func makeManager(
-        defaults: UserDefaults = makeIsolatedDefaults(prefix: "ViewerWindowManagerDisplayOverridesTests")
+        storage: any KeyValueStorage = InMemoryKeyValueStorage()
     ) -> ViewerWindowManager {
         ViewerWindowManager(
-            sessionStore: SessionStore(defaults: defaults),
-            recentDocumentsStore: RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in }),
-            shared: makeViewerWindowDependencies(defaults: defaults),
-            windowFrame: WindowFrameStore(defaults: defaults),
+            sessionStore: SessionStore(storage: storage),
+            recentDocumentsStore: RecentDocumentsStore(storage: storage, noteSystemRecent: { _ in }),
+            shared: makeViewerWindowDependencies(storage: storage),
+            windowFrame: WindowFrameStore(storage: storage),
             makeContentView: placeholderViewerContent,
-            recentRepositoriesStore: RecentRepositoriesStore(defaults: defaults)
+            recentRepositoriesStore: RecentRepositoriesStore(storage: storage)
         )
     }
 

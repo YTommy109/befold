@@ -77,7 +77,7 @@ Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-
 | 関心 | ヘルパー | 自作したら違反になるパターン |
 |------|---------|------------------------------|
 | 一時ディレクトリ | `TempDir` | `temporaryDirectory` + `UUID` + `defer` 削除の手組み |
-| 独立した UserDefaults | `makeIsolatedDefaults(prefix:)` | `UserDefaults(suiteName:)` + `removePersistentDomain` の手書き |
+| 独立した設定の置き場 | `InMemoryKeyValueStorage()`（BefoldKit） | `UserDefaults(suiteName:)` + `removePersistentDomain` の手書き |
 | `Sendable` クロージャからの記録・カウント | `LockedBox<Value>` | `NSLock` + `@unchecked Sendable` ボックスの自作 |
 | 条件成立までの待機 | `waitUntil(timeout:_:)` | 固定 `Task.sleep` の連打や独自ポーリングループ |
 
@@ -253,9 +253,9 @@ struct BoolProperty: Sendable, CustomTestStringConvertible {
 
 @Test("トグルした値は次のインスタンスへ引き継がれる", arguments: boolProperties)
 func togglePersistsAcrossInstances(_ property: BoolProperty) {
-    let defaults = makeIsolatedDefaults(prefix: "FindOptionsPreferenceTests")
-    property.set(FindOptionsPreference(defaults: defaults))
-    #expect(property.get(FindOptionsPreference(defaults: defaults)) == true)
+    let storage = InMemoryKeyValueStorage()
+    property.set(FindOptionsPreference(storage: storage))
+    #expect(property.get(FindOptionsPreference(storage: storage)) == true)
 }
 ```
 

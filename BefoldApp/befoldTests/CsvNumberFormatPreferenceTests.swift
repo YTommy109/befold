@@ -7,25 +7,25 @@ import Testing
 @MainActor
 @Suite
 struct CsvNumberFormatPreferenceTests {
-    private func makeDefaults() -> UserDefaults {
-        makeIsolatedDefaults(prefix: "CsvNumberFormatPreferenceTests")
+    private func makeDefaults() -> InMemoryKeyValueStorage {
+        InMemoryKeyValueStorage()
     }
 
     @Test("未設定なら桁区切りはオン、負の数は通常表記")
     func defaultsWhenUnset() {
-        let pref = CsvNumberFormatPreference(defaults: makeDefaults())
+        let pref = CsvNumberFormatPreference(storage: makeDefaults())
         #expect(pref.grouping)
         #expect(pref.negativeStyle == .plain)
     }
 
     @Test("設定値が UserDefaults に永続化され再読込で復元される")
     func persistsAndRestores() {
-        let defaults = makeDefaults()
-        let pref = CsvNumberFormatPreference(defaults: defaults)
+        let storage = makeDefaults()
+        let pref = CsvNumberFormatPreference(storage: storage)
         pref.grouping = false
         pref.negativeStyle = .triangleRed
 
-        let reloaded = CsvNumberFormatPreference(defaults: defaults)
+        let reloaded = CsvNumberFormatPreference(storage: storage)
         #expect(reloaded.grouping == false)
         #expect(reloaded.negativeStyle == .triangleRed)
     }
@@ -35,18 +35,18 @@ struct CsvNumberFormatPreferenceTests {
     /// 未設定との区別が効いていることを測る。
     @Test("明示的なオフは未設定と区別して復元される")
     func distinguishesExplicitOffFromUnset() {
-        let defaults = makeDefaults()
-        CsvNumberFormatPreference(defaults: defaults).grouping = false
-        #expect(CsvNumberFormatPreference(defaults: defaults).grouping == false)
+        let storage = makeDefaults()
+        CsvNumberFormatPreference(storage: storage).grouping = false
+        #expect(CsvNumberFormatPreference(storage: storage).grouping == false)
 
-        defaults.removeObject(forKey: "CsvNumberGrouping")
-        #expect(CsvNumberFormatPreference(defaults: defaults).grouping)
+        storage.removeObject(forKey: "CsvNumberGrouping")
+        #expect(CsvNumberFormatPreference(storage: storage).grouping)
     }
 
     @Test("未知の表記名は既定へ倒す")
     func unknownStyleFallsBackToPlain() {
-        let defaults = makeDefaults()
-        defaults.set("bogus", forKey: "CsvNegativeStyle")
-        #expect(CsvNumberFormatPreference(defaults: defaults).negativeStyle == .plain)
+        let storage = makeDefaults()
+        storage.set("bogus", forKey: "CsvNegativeStyle")
+        #expect(CsvNumberFormatPreference(storage: storage).negativeStyle == .plain)
     }
 }

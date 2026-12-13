@@ -18,7 +18,7 @@ struct SidebarNavigatorSortOrderTests {
 
     private func makePreference() -> SidebarDisplayDefaults {
         SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorSortOrderTests")
+            storage: InMemoryKeyValueStorage()
         )
     }
 

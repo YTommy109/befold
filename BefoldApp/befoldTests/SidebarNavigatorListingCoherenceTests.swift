@@ -28,7 +28,7 @@ struct SidebarNavigatorListingCoherenceTests {
         let changed = dirB.appendingPathComponent("changed.md")
         let clean = dirB.appendingPathComponent("clean.md")
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorListingCoherenceTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let navigator = SidebarNavigator(
@@ -78,7 +78,7 @@ struct SidebarNavigatorListingCoherenceTests {
         let changed = dirB.appendingPathComponent("changed.md")
         let clean = dirB.appendingPathComponent("clean.md")
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorListingCoherenceTests-off")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = false }
         let gate = AsyncGate()
@@ -138,7 +138,7 @@ struct SidebarNavigatorListingCoherenceTests {
         let changed = dirB.appendingPathComponent("changed.md")
         let clean = dirB.appendingPathComponent("clean.md")
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorListingCoherenceTests-race")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         let navigator = SidebarNavigator(
@@ -257,7 +257,7 @@ struct SidebarNavigatorListingCoherenceTests {
         let changed = dirB.appendingPathComponent("changed.md")
         let clean = dirB.appendingPathComponent("clean.md")
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: prefix)
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.showChangedFilesOnly = true }
         return SidebarNavigator(

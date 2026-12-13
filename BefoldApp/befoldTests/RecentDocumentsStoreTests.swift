@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -17,13 +18,13 @@ private final class SystemRecentSpy {
 @Suite
 @MainActor
 struct RecentDocumentsStoreTests {
-    private let defaults = makeIsolatedDefaults(prefix: "RecentDocumentsStoreTests")
+    private let storage = InMemoryKeyValueStorage()
 
     private func makeStore(
         maximumCount: Int = 10, spy: SystemRecentSpy = SystemRecentSpy()
     ) -> RecentDocumentsStore {
         RecentDocumentsStore(
-            defaults: defaults, maximumCount: maximumCount, noteSystemRecent: { spy.note($0) }
+            storage: storage, maximumCount: maximumCount, noteSystemRecent: { spy.note($0) }
         )
     }
 
@@ -71,7 +72,7 @@ struct RecentDocumentsStoreTests {
     /// 既定の上限はメニューに並ぶ件数そのものなので、変更したらここが落ちる。
     @Test("既定の上限は 25 件")
     func defaultMaximumCountIs25() {
-        let store = RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in })
+        let store = RecentDocumentsStore(storage: storage, noteSystemRecent: { _ in })
 
         for index in 0 ..< 26 {
             store.noteOpened(url("file\(index).md"), kind: .viewer)

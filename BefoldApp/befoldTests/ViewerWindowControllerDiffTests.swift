@@ -53,14 +53,14 @@ struct ViewerWindowControllerDiffTests {
     ) -> ViewerWindowController {
         ViewerWindowControllerFixture(
             file: file ?? self.file, contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerDiffTests"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: preference,
             diffLoader: diffReader.map { GitDiffLoader(reader: $0) }
         ).controller
     }
 
     private func makePreference() -> DiffDisplayPreference {
-        DiffDisplayPreference(defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerDiffTests.pref"))
+        DiffDisplayPreference(storage: InMemoryKeyValueStorage())
     }
 
     @Test("文書を提示している間は差分モードを選べる")
@@ -152,7 +152,7 @@ struct ViewerWindowControllerDiffTests {
         let preference = makePreference()
         let controller = ViewerWindowControllerFixture(
             file: file, contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "DiffTests.gitStatusApplied"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: preference,
             // コミット後を模す。差分が無くなった結果を返す取得器を注入する。
             diffLoader: GitDiffLoader(reader: StubDiffReader(result: .noChanges)),
@@ -229,7 +229,7 @@ struct ViewerWindowControllerDiffTests {
         let reader = RecordingDiffReader()
         let controller = ViewerWindowControllerFixture(
             file: file, extraFiles: [csv], contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "DiffTests.switchGate"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: preference,
             diffLoader: GitDiffLoader(reader: reader),
             // 既定の索引は /mock 配下でリポジトリルートを返さず、取得へ到達しない。
@@ -272,7 +272,7 @@ struct ViewerWindowControllerDiffTests {
         let reader = RecordingDiffReader()
         let controller = ViewerWindowControllerFixture(
             file: markdown, contents: "# note",
-            defaults: makeIsolatedDefaults(prefix: "DiffTests.sourceModeSwitch"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: preference,
             diffLoader: GitDiffLoader(reader: reader),
             // 既定の索引は /mock 配下でリポジトリルートを返さず、取得へ到達しない。
@@ -311,7 +311,7 @@ struct ViewerWindowControllerDiffTests {
         let index = SlowRootGitFileIndex()
         let controller = ViewerWindowControllerFixture(
             file: file, contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerDiffTests.slowRoot"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: makePreference(),
             // 機能ゲートが無効なビルドでは既定の diffLoader が nil で、refreshDiff が
             // ルート解決へ到達しない(それでは何も測れない)。取得器を明示的に注入する。

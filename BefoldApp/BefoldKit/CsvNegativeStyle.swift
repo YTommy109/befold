@@ -21,10 +21,4 @@ public enum CsvNegativeStyle: String, CaseIterable, Sendable {
     case red
     /// ▲ 表記 + 赤字。
     case triangleRed
-
-    /// 未知の文字列(古い UserDefaults の値など)は既定へ倒す。
-    public static func from(rawValue: String?) -> CsvNegativeStyle {
-        guard let rawValue, let style = CsvNegativeStyle(rawValue: rawValue) else { return .plain }
-        return style
-    }
 }

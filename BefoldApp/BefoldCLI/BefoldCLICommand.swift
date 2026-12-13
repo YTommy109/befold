@@ -146,7 +146,7 @@ struct BefoldCLICommand: AsyncParsableCommand {
     /// suiteName に明示して同じ永続化領域を指す。
     @MainActor
     private static let bookmarkStore = BookmarkStore(
-        defaults: UserDefaults(suiteName: AppBundle.identifier) ?? .standard
+        storage: UserDefaults(suiteName: AppBundle.identifier) ?? .standard
     )
 }
 

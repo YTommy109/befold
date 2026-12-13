@@ -57,6 +57,7 @@ func makeStore(
     watcherDebounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay
 ) -> ViewerStore {
     ViewerStore(
+        settingsStorage: InMemoryKeyValueStorage(),
         watcherFactory: { _, _, onChange, onRename in
             onChangeBox?.set(onChange)
             onRenameBox?.set(onRename)
@@ -65,7 +66,6 @@ func makeStore(
         watcherDebounceDelay: watcherDebounceDelay,
         fileReader: reader,
         chunkedReaderFactory: chunkedReaderFactory,
-        defaults: makeIsolatedDefaults(prefix: "ViewerStoreTests"),
         clock: clock
     )
 }

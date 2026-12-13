@@ -12,26 +12,42 @@ import Foundation
 /// 受け取り側が同じ `AppStores` を持っている限り、共有は構造として保たれる。
 @MainActor
 struct AppStores {
-    let sessionStore = SessionStore()
-    let recentDocumentsStore = RecentDocumentsStore()
-    let bookmarkStore = BookmarkStore(defaults: .standard)
-    let recentRepositoriesStore = RecentRepositoriesStore()
-    let displayDefaults = SidebarDisplayDefaults()
-    let diffDisplayPreference = DiffDisplayPreference(defaults: .standard)
-    let findOptionsPreference = FindOptionsPreference()
-    let headingJumpLevelDefaults = HeadingJumpLevelDefaults()
-    let codeFontPreference = CodeFontPreference()
-    let csvNumberFormatPreference = CsvNumberFormatPreference()
-    let zoomStore = ZoomStore(defaults: .standard)
-    let sidebarState = SidebarStateStore(defaults: .standard)
+    /// 設定の置き場。ストアはすべてこれを受け取る。本番では `AppDelegate` が `UserDefaults.standard` を渡す。
+    let storage: any KeyValueStorage
+    let sessionStore: SessionStore
+    let recentDocumentsStore: RecentDocumentsStore
+    let bookmarkStore: BookmarkStore
+    let recentRepositoriesStore: RecentRepositoriesStore
+    let displayDefaults: SidebarDisplayDefaults
+    let diffDisplayPreference: DiffDisplayPreference
+    let findOptionsPreference: FindOptionsPreference
+    let headingJumpLevelDefaults: HeadingJumpLevelDefaults
+    let codeFontPreference: CodeFontPreference
+    let csvNumberFormatPreference: CsvNumberFormatPreference
+    let zoomStore: ZoomStore
+    let sidebarState: SidebarStateStore
     /// 新しいウィンドウの出発点になる寸法。アプリ全体で 1 個(TASK-583)。
-    let windowFrame = WindowFrameStore(defaults: .standard)
+    let windowFrame: WindowFrameStore
     /// 「最近使ったリポジトリ」メニューの階層化に使う worktree 一覧キャッシュ。
     /// git 呼び出しは起動時と新規リポジトリ記録時の非同期解決だけで、メニュー構築では読むだけ。
     let worktreeCatalog = WorktreeCatalog()
 
-    init() {
-        Self.removeRetiredDisplayStateKeys(from: .standard)
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        Self.removeRetiredDisplayStateKeys(from: storage)
+        sessionStore = SessionStore(storage: storage)
+        recentDocumentsStore = RecentDocumentsStore(storage: storage)
+        bookmarkStore = BookmarkStore(storage: storage)
+        recentRepositoriesStore = RecentRepositoriesStore(storage: storage)
+        displayDefaults = SidebarDisplayDefaults(storage: storage)
+        diffDisplayPreference = DiffDisplayPreference(storage: storage)
+        findOptionsPreference = FindOptionsPreference(storage: storage)
+        headingJumpLevelDefaults = HeadingJumpLevelDefaults(storage: storage)
+        codeFontPreference = CodeFontPreference(storage: storage)
+        csvNumberFormatPreference = CsvNumberFormatPreference(storage: storage)
+        zoomStore = ZoomStore(storage: storage)
+        sidebarState = SidebarStateStore(storage: storage)
+        windowFrame = WindowFrameStore(storage: storage)
     }
 
     /// 永続化をやめた表示状態(スクロール位置・表示モード)が使っていたキーを既存ユーザーの
@@ -49,9 +65,9 @@ struct AppStores {
     ///
     /// `SidebarCollapsedStates` はファイル単位のサイドバー開閉(TASK-909 で廃止)。**移行しない**——
     /// `WindowFrames` と同じ理由で、全体の値は `SidebarLastToggledCollapsed` に既にある。
-    static func removeRetiredDisplayStateKeys(from defaults: UserDefaults) {
+    static func removeRetiredDisplayStateKeys(from storage: any KeyValueStorage) {
         for key in retiredDisplayStateKeys {
-            defaults.removeObject(forKey: key)
+            storage.removeObject(forKey: key)
         }
     }
 

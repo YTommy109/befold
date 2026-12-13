@@ -18,14 +18,14 @@ import Testing
 @MainActor
 struct ViewerWindowControllerIntegrationTests {
     /// テスト用に隔離済み UserDefaults(既定は使い捨て)と ZoomStore / SourceModeStore を注入したコントローラーを作る。
-    /// 呼び出し側で defaults / zoomStore / sourceModeStore を後から参照したい場合は明示的に渡す。
+    /// 呼び出し側で storage / zoomStore / sourceModeStore を後から参照したい場合は明示的に渡す。
     private func makeController(
         file: URL,
         zoomStore: ZoomStore? = nil,
-        defaults: UserDefaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
+        storage: any KeyValueStorage = InMemoryKeyValueStorage()
     ) -> ViewerWindowController {
         ViewerWindowControllerFixture(
-            file: file, realFileSystem: true, defaults: defaults,
+            file: file, realFileSystem: true, storage: storage,
             zoomStore: zoomStore
         ).controller
     }
@@ -36,12 +36,12 @@ struct ViewerWindowControllerIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         _ = try tmp.file(named: ".hidden.mmd", contents: "graph TD;")
         let visible = try tmp.file(named: "visible.mmd", contents: "graph TD;")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let preference = SidebarDisplayDefaults(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let preference = SidebarDisplayDefaults(storage: storage)
         preference.record { $0.showHiddenFiles = true }
 
         let controller = ViewerWindowControllerFixture(
-            file: visible, realFileSystem: true, defaults: defaults, displayDefaults: preference
+            file: visible, realFileSystem: true, storage: storage, displayDefaults: preference
         ).controller
         defer { controller.close() }
 
@@ -58,11 +58,11 @@ struct ViewerWindowControllerIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         _ = try tmp.file(named: ".hidden.mmd", contents: "graph TD;")
         let visible = try tmp.file(named: "visible.mmd", contents: "graph TD;")
-        let defaults = makeIsolatedDefaults(prefix: "ViewerWindowControllerTests")
-        let preference = SidebarDisplayDefaults(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let preference = SidebarDisplayDefaults(storage: storage)
 
         let controller = ViewerWindowControllerFixture(
-            file: visible, realFileSystem: true, defaults: defaults, displayDefaults: preference
+            file: visible, realFileSystem: true, storage: storage, displayDefaults: preference
         ).controller
         defer { controller.close() }
 
@@ -103,10 +103,10 @@ struct ViewerWindowControllerIntegrationTests {
         let tmp = try TempDir()
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "smoke.mmd", contents: "graph TD;")
-        let defaults = makeIsolatedDefaults(prefix: "Smoke")
+        let storage = InMemoryKeyValueStorage()
         let controller = ViewerWindowController(
             opening: .document(file),
-            shared: makeViewerWindowDependencies(defaults: defaults)
+            shared: makeViewerWindowDependencies(storage: storage)
         )
         defer { controller.close() }
         #expect(controller.window != nil)
@@ -150,7 +150,7 @@ extension ViewerWindowControllerIntegrationTests {
         let fileA = try tmp.file(named: "a.md", contents: "# A")
         let subDir = tmp.url.appendingPathComponent("sub", isDirectory: true)
         _ = try tmp.file(atPath: "sub/target.md", contents: "# Target")
-        let controller = makeController(file: fileA, defaults: makeIsolatedDefaults(prefix: "OpenReference"))
+        let controller = makeController(file: fileA, storage: InMemoryKeyValueStorage())
         defer { controller.close() }
         let originalDirectory = controller.fileListModel.currentDirectory
 

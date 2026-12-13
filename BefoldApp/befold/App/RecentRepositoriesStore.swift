@@ -35,17 +35,15 @@ extension RecentRepositoryEntry {
 /// アップデートのたびに失われる)で、自前に持つ。
 @MainActor
 final class RecentRepositoriesStore {
-    private static let defaultsKey = "RecentRepositories"
-
-    private let defaults: UserDefaults
+    private let storage: any KeyValueStorage
     private let maximumCount: Int
     private let fileReader: any FileReading
 
     init(
-        defaults: UserDefaults = .standard, maximumCount: Int = 10,
+        storage: any KeyValueStorage, maximumCount: Int = 10,
         fileReader: any FileReading = DefaultFileReader()
     ) {
-        self.defaults = defaults
+        self.storage = storage
         self.maximumCount = maximumCount
         self.fileReader = fileReader
     }
@@ -110,7 +108,7 @@ final class RecentRepositoriesStore {
     /// 待たされうるため、MainActor 外(withBlockingWork)で行う。呼び出しは起動時1回で足り、
     /// メニュー表示(menuNeedsUpdate)からは呼ばない(保存済みリストをそのまま出す)。
     func pruneMissingAsync() async {
-        guard case let .decoded(entries) = loadEntries() else { return }
+        guard case let .decoded(entries) = storage.load(SettingKeys.recentRepositories) else { return }
         let fileReader = fileReader
         let filtered = await withBlockingWork {
             entries.filter { fileReader.isDirectory(at: URL(fileURLWithPath: $0.rootPath)) }
@@ -124,30 +122,14 @@ final class RecentRepositoriesStore {
         save([])
     }
 
-    /// defaults の生データを「未保存」と「デコード不能」で区別して読み込む。
-    private enum LoadResult {
-        case absent
-        case decoded([RecentRepositoryEntry])
-        case corrupted
-    }
-
-    private func loadEntries() -> LoadResult {
-        guard let data = defaults.data(forKey: Self.defaultsKey) else { return .absent }
-        guard let entries = try? JSONDecoder().decode([RecentRepositoryEntry].self, from: data) else {
-            return .corrupted
-        }
-        return .decoded(entries)
-    }
-
     /// 表示・記録用の一覧取得では、未保存/デコード不能のどちらも空扱いで構わない
     /// (record/updateLastTabGroup/entries は新規追加や表示だけで、壊れたデータの温存が問題にならないため)。
     private func savedEntries() -> [RecentRepositoryEntry] {
-        guard case let .decoded(entries) = loadEntries() else { return [] }
+        guard case let .decoded(entries) = storage.load(SettingKeys.recentRepositories) else { return [] }
         return entries
     }
 
     private func save(_ entries: [RecentRepositoryEntry]) {
-        guard let data = try? JSONEncoder().encode(entries) else { return }
-        defaults.set(data, forKey: Self.defaultsKey)
+        storage.set(entries, for: SettingKeys.recentRepositories)
     }
 }

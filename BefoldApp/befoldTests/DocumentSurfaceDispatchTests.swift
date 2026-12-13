@@ -92,7 +92,7 @@ struct DocumentSurfaceDispatchTests {
         let pdf = RecordingSurface()
         let surfaces = DocumentSurfaces(
             webRenderer: web, pdfRenderer: pdf,
-            findOptions: FindOptionsPreference(defaults: makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests"))
+            findOptions: FindOptionsPreference(storage: InMemoryKeyValueStorage())
         )
 
         #expect(surfaces.syncingAll.count == 2)
@@ -108,7 +108,7 @@ struct DocumentSurfaceDispatchTests {
         let pdf = RecordingSurface()
         let surfaces = DocumentSurfaces(
             webRenderer: web, pdfRenderer: pdf,
-            findOptions: FindOptionsPreference(defaults: makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests"))
+            findOptions: FindOptionsPreference(storage: InMemoryKeyValueStorage())
         )
         let webTypes: [FileType] = [
             .markdown, .mmd, .svg, .html, .csv(delimiter: ","),
@@ -133,7 +133,7 @@ struct DocumentSurfaceDispatchTests {
         let surfaces = DocumentSurfaces(
             webRenderer: web, pdfRenderer: pdf,
             findOptions: FindOptionsPreference(
-                defaults: makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests.focus")
+                storage: InMemoryKeyValueStorage()
             )
         )
 
@@ -241,10 +241,10 @@ struct DocumentSurfaceDispatchTests {
     func operationsReachThePDFSurfaceWhileShowingPDF() {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
-        let defaults = makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests")
-        let store = ViewerStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let store = ViewerStore(settingsStorage: storage)
         _ = store.contentState.applyDisplayState(Self.pdfDisplayState())
-        let controller = Self.makeController(web: web, pdf: pdf, store: store, defaults: defaults)
+        let controller = Self.makeController(web: web, pdf: pdf, store: store, storage: storage)
 
         controller.zoomIn()
         controller.printDocument(over: nil)
@@ -268,8 +268,8 @@ struct DocumentSurfaceDispatchTests {
     /// 画面と宛先がずれる（`DocumentSurfaces.operating(on:)` の doc）。
     @Test("宛先は提示予定の URL ではなく描画が確定した種別から決まる")
     func dispatchUsesRenderedFileTypeNotPendingURL() {
-        let defaults = makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests")
-        let store = ViewerStore(defaults: defaults)
+        let storage = InMemoryKeyValueStorage()
+        let store = ViewerStore(settingsStorage: storage)
         let ref = CurrentDocumentRef(store: store, initialURL: URL(fileURLWithPath: "/mock/a.pdf"))
 
         // まだ何も読み込んでいないので、確定した種別は既定のまま。
@@ -282,18 +282,18 @@ struct DocumentSurfaceDispatchTests {
         web: RecordingSurface,
         pdf: RecordingSurface,
         store: ViewerStore? = nil,
-        defaults: UserDefaults? = nil
+        storage: any KeyValueStorage? = nil
     ) -> DocumentCommandController {
-        let defaults = defaults ?? makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests")
-        let store = store ?? ViewerStore(defaults: defaults)
+        let storage = storage ?? InMemoryKeyValueStorage()
+        let store = store ?? ViewerStore(settingsStorage: storage)
         return DocumentCommandController(
             surfaces: DocumentSurfaces(
                 webRenderer: web, pdfRenderer: pdf,
                 findOptions: FindOptionsPreference(
-                    defaults: makeIsolatedDefaults(prefix: "DocumentSurfaceDispatchTests")
+                    storage: InMemoryKeyValueStorage()
                 )
             ),
-            zoomStore: ZoomStore(defaults: defaults),
+            zoomStore: ZoomStore(storage: storage),
             currentDocument: CurrentDocumentRef(
                 store: store, initialURL: URL(fileURLWithPath: "/mock/a.md")
             ),

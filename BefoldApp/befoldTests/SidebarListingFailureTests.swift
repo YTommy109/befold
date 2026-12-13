@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -23,7 +24,7 @@ struct SidebarListingFailureTests {
             selection: nil,
             home: FileManager.default.temporaryDirectory,
             displayDefaults: SidebarDisplayDefaults(
-                defaults: makeIsolatedDefaults(prefix: "SidebarListingFailureTests")
+                storage: InMemoryKeyValueStorage()
             ),
             directoryLister: { url, _, _ in listing(url) },
             git: SidebarGitReadingStub()

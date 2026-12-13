@@ -265,7 +265,7 @@ final class ViewerWindowController: NSWindowController {
     /// 受け渡しではなく「git 状態を持たない縮退状態」を表す(`gitFileIndex` の既定が
     /// `DisabledGitFileIndex` なのと同じ)。
     init(
-        opening: ViewerWindowOpening, defaults: UserDefaults = .standard,
+        opening: ViewerWindowOpening,
         shared: ViewerWindowDependencies,
         diffLoader: GitDiffLoader? = nil,
         gitFileIndex: any GitFileIndexing = DisabledGitFileIndex(),
@@ -308,7 +308,7 @@ final class ViewerWindowController: NSWindowController {
         self.externalOpener = externalOpener
         // 後段の makeWebViewCommands と makeSplitViewController が両方これを読む。
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
-        let store = store ?? ViewerStore(defaults: defaults)
+        let store = store ?? ViewerStore(settingsStorage: shared.settingsStorage)
         // store が呼び出し元から明示注入された場合でも上書きが反映されるよう、
         // store の生成元にかかわらずここで一律に適用する(sourceModeOverride と同じ方針)。
         if let showLineNumbersOverride { store.lineNumbersSetting.applyOverride(showLineNumbersOverride) }

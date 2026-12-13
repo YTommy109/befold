@@ -12,6 +12,7 @@ on:
       - 'scripts/check-no-home-test-dirs.sh'
       - 'scripts/check-befoldkit-platform-free.sh'
       - 'scripts/check-app-no-cli-dependency.sh'
+      - 'scripts/check-setting-keys.sh'
       - 'scripts/worktree-reset.sh'
       - 'scripts/worktree-clean.sh'
       - 'scripts/lib/branch-completion.sh'
@@ -32,6 +33,7 @@ on:
       - 'scripts/check-no-home-test-dirs.sh'
       - 'scripts/check-befoldkit-platform-free.sh'
       - 'scripts/check-app-no-cli-dependency.sh'
+      - 'scripts/check-setting-keys.sh'
       - 'scripts/worktree-reset.sh'
       - 'scripts/worktree-clean.sh'
       - 'scripts/lib/branch-completion.sh'
@@ -110,7 +112,7 @@ jobs:
             exit 0
           fi
           files=$(printf '%s' "$compare" | jq -r '.files[]?.filename')
-          if printf '%s\n' "$files" | grep -qE '^(BefoldApp/|\.github/workflows/ci\.yml$|\.ox(lint|fmt)rc\.json$|scripts/(check-type-group-size\.sh|type-group-exceptions\.txt|check-no-detached-blocking\.sh|check-no-home-test-dirs\.sh|check-befoldkit-platform-free\.sh|check-app-no-cli-dependency\.sh|worktree-reset\.sh|worktree-clean\.sh|lib/branch-completion\.sh|test-watchdog\.sh|check-backlog-hygiene\.sh)$)'; then
+          if printf '%s\n' "$files" | grep -qE '^(BefoldApp/|\.github/workflows/ci\.yml$|\.ox(lint|fmt)rc\.json$|scripts/(check-type-group-size\.sh|type-group-exceptions\.txt|check-no-detached-blocking\.sh|check-no-home-test-dirs\.sh|check-befoldkit-platform-free\.sh|check-app-no-cli-dependency\.sh|check-setting-keys\.sh|worktree-reset\.sh|worktree-clean\.sh|lib/branch-completion\.sh|test-watchdog\.sh|check-backlog-hygiene\.sh)$)'; then
             echo 'app=true' >> "$GITHUB_OUTPUT"
           else
             echo 'app=false' >> "$GITHUB_OUTPUT"
@@ -157,6 +159,12 @@ jobs:
         run: |
           scripts/check-app-no-cli-dependency.sh --self-test
           scripts/check-app-no-cli-dependency.sh
+
+      # 設定の読み書きを型付きのキー定義に通し、キー名の重複を止める(TASK-945.1)。
+      - name: 設定の読み書きが SettingKeys を通っていることを検査する
+        run: |
+          scripts/check-setting-keys.sh --self-test
+          scripts/check-setting-keys.sh
 
       # 完了判定が誤って「未マージ」と止めたり、未プッシュコミットを見逃して切り直したり
       # しないこと(TASK-670)。判定が壊れた状態でグリーンになるのを防ぐ。

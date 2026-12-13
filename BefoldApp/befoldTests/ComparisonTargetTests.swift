@@ -27,9 +27,9 @@ struct ComparisonTargetTests {
         defer { gate.open() }
         let controller = ViewerWindowControllerFixture(
             file: file, contents: "let a = 1",
-            defaults: makeIsolatedDefaults(prefix: "ComparisonTargetTests.landing"),
+            storage: InMemoryKeyValueStorage(),
             diffDisplayPreference: DiffDisplayPreference(
-                defaults: makeIsolatedDefaults(prefix: "ComparisonTargetTests.landing.pref")
+                storage: InMemoryKeyValueStorage()
             ),
             diffLoader: GitDiffLoader(reader: TargetEchoDiffReader(held: .parentBranch, gate: gate)),
             gitFileIndex: ImmediateRootGitFileIndex()
@@ -53,7 +53,7 @@ struct ComparisonTargetTests {
 
     @Test("新しい窓の基準は常に「このブランチの変更」")
     func newWindowStartsFromParentBranch() {
-        #expect(ViewerStore().comparisonTarget == .parentBranch)
+        #expect(ViewerStore(settingsStorage: InMemoryKeyValueStorage()).comparisonTarget == .parentBranch)
     }
 
     @Test("スタック全体の変更は親ブランチがデフォルトと異なるときだけ選べる")

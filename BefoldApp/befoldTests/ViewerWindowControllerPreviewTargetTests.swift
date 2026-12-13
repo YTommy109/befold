@@ -1,5 +1,6 @@
 import AppKit
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -18,7 +19,7 @@ struct ViewerWindowControllerPreviewTargetTests {
     private func makeController() -> ViewerWindowController {
         ViewerWindowControllerFixture(
             file: file, contents: "# hi",
-            defaults: makeIsolatedDefaults(prefix: "ViewerWindowControllerPreviewTargetTests")
+            storage: InMemoryKeyValueStorage()
         ).controller
     }
 

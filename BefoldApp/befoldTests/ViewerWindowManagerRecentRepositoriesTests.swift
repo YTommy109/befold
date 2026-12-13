@@ -91,7 +91,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
     /// - Parameter gitFileIndex: 既定は root を固定で返すフェイク。解決の順序を操るテストだけが
     ///   独自の索引を渡す。
     private func makeFixture(
-        files: [URL], root: URL?, defaults: UserDefaults,
+        files: [URL], root: URL?, storage: any KeyValueStorage,
         gitFileIndex: (any GitFileIndexing)? = nil,
         resolveIdentity: @escaping @Sendable (URL) -> RepositoryIdentity = {
             RepositoryIdentity(label: $0.lastPathComponent, mainRoot: $0)
@@ -100,21 +100,21 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         let fileReader = InMemoryFileReader(
             files: Dictionary(uniqueKeysWithValues: files.map { ($0.path, "graph TD;") })
         )
-        let sessionStore = SessionStore(defaults: defaults)
-        let recentDocumentsStore = RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in })
-        let recentRepositoriesStore = RecentRepositoriesStore(defaults: defaults)
+        let sessionStore = SessionStore(storage: storage)
+        let recentDocumentsStore = RecentDocumentsStore(storage: storage, noteSystemRecent: { _ in })
+        let recentRepositoriesStore = RecentRepositoriesStore(storage: storage)
         let gitFileIndex = gitFileIndex ?? FixedRootGitFileIndex(root: root)
         let manager = ViewerWindowManager(
             sessionStore: sessionStore,
             recentDocumentsStore: recentDocumentsStore,
-            shared: makeViewerWindowDependencies(defaults: defaults),
-            windowFrame: WindowFrameStore(defaults: defaults),
+            shared: makeViewerWindowDependencies(storage: storage),
+            windowFrame: WindowFrameStore(storage: storage),
             fileReader: fileReader,
             makeStore: {
                 ViewerStore(
+                    settingsStorage: storage,
                     watcherFactory: { _, _, _, _ in MockFileWatcher() },
-                    fileReader: fileReader,
-                    defaults: defaults
+                    fileReader: fileReader
                 )
             },
             makeContentView: placeholderViewerContent,
@@ -139,10 +139,10 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("git リポジトリ内のファイルを開くと最近使ったリポジトリに記録される")
     func openingFileInsideRepositoryRecordsIt() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let file = URL(fileURLWithPath: "/repo/a.md")
         let root = URL(fileURLWithPath: "/repo")
-        let fixture = makeFixture(files: [file], root: root, defaults: defaults)
+        let fixture = makeFixture(files: [file], root: root, storage: storage)
 
         let controller = try await openAndAwaitRecording(fixture, file: file)
 
@@ -155,12 +155,12 @@ struct ViewerWindowManagerRecentRepositoriesTests {
     /// 本体リポジトリそのものなら nil。両方向を見ないと「常に埋める」実装でも通ってしまう。
     @Test("worktree を開いたときだけ本体ルートが記録される")
     func recordsMainRootOnlyForWorktree() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentReposWorktree")
+        let storage = InMemoryKeyValueStorage()
         let file = URL(fileURLWithPath: "/wt/a.md")
         let root = URL(fileURLWithPath: "/wt")
         let mainRoot = URL(fileURLWithPath: "/main-repo")
         let fixture = makeFixture(
-            files: [file], root: root, defaults: defaults,
+            files: [file], root: root, storage: storage,
             resolveIdentity: { _ in RepositoryIdentity(label: "wt", mainRoot: mainRoot) }
         )
 
@@ -172,10 +172,10 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("git 管理外のファイルを開いても記録されない")
     func openingFileOutsideRepositoryDoesNotRecordAnything() async {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let file = URL(fileURLWithPath: "/standalone/a.md")
         let index = FixedRootGitFileIndex(root: nil)
-        let fixture = makeFixture(files: [file], root: nil, defaults: defaults, gitFileIndex: index)
+        let fixture = makeFixture(files: [file], root: nil, storage: storage, gitFileIndex: index)
 
         fixture.manager.openViewer(for: file)
 
@@ -198,7 +198,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
     /// この比較が落ちる。
     @Test("スライドモードで開いても最近使ったリポジトリに記録されない")
     func openingFileInSlideModeDoesNotRecordRepository() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentReposSlide")
+        let storage = InMemoryKeyValueStorage()
         let slideFile = URL(fileURLWithPath: "/slide-repo/deck.md")
         let viewerFile = URL(fileURLWithPath: "/repo/a.md")
         let slideRoot = URL(fileURLWithPath: "/slide-repo")
@@ -209,7 +209,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
             gatedPath: "/never-gated"
         )
         let fixture = makeFixture(
-            files: [slideFile, viewerFile], root: nil, defaults: defaults, gitFileIndex: index
+            files: [slideFile, viewerFile], root: nil, storage: storage, gitFileIndex: index
         )
 
         fixture.manager.openViewer(for: slideFile, disposition: .slide)
@@ -225,10 +225,10 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("リポジトリのウィンドウを閉じるとタブ構成が記録される")
     func closingWindowRecordsLastTabGroup() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let file = URL(fileURLWithPath: "/repo/a.md")
         let root = URL(fileURLWithPath: "/repo")
-        let fixture = makeFixture(files: [file], root: root, defaults: defaults)
+        let fixture = makeFixture(files: [file], root: root, storage: storage)
         let controller = try await openAndAwaitRecording(fixture, file: file)
 
         controller.close()
@@ -240,11 +240,11 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("アクティブ化でタブ構成が記録され、1枚ずつ閉じても縮まない")
     func closingTabsOneByOneKeepsFullTabGroup() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let fileA = URL(fileURLWithPath: "/repo/a.md")
         let fileB = URL(fileURLWithPath: "/repo/b.md")
         let root = URL(fileURLWithPath: "/repo")
-        let fixture = makeFixture(files: [fileA, fileB], root: root, defaults: defaults)
+        let fixture = makeFixture(files: [fileA, fileB], root: root, storage: storage)
         let controllerA = try await openAndAwaitRecording(fixture, file: fileA)
         let controllerB = try await openAndAwaitRecording(fixture, file: fileB)
         try #require(controllerA.window).addTabbedWindow(try #require(controllerB.window), ordered: .above)
@@ -263,11 +263,11 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("recordAllRecentRepositoryTabGroups は現在のタブ構成を記録する")
     func recordAllRecordsCurrentTabGroups() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let fileA = URL(fileURLWithPath: "/repo/a.md")
         let fileB = URL(fileURLWithPath: "/repo/b.md")
         let root = URL(fileURLWithPath: "/repo")
-        let fixture = makeFixture(files: [fileA, fileB], root: root, defaults: defaults)
+        let fixture = makeFixture(files: [fileA, fileB], root: root, storage: storage)
         let controllerA = try await openAndAwaitRecording(fixture, file: fileA)
         let controllerB = try await openAndAwaitRecording(fixture, file: fileB)
         try #require(controllerA.window).addTabbedWindow(try #require(controllerB.window), ordered: .above)
@@ -283,10 +283,10 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
     @Test("recordAllRecentRepositoryTabGroups は保存済みの大きいタブ構成も上書きする")
     func recordAllOverwritesStaleLargerTabGroup() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentRepos")
+        let storage = InMemoryKeyValueStorage()
         let file = URL(fileURLWithPath: "/repo/a.md")
         let root = URL(fileURLWithPath: "/repo")
-        let fixture = makeFixture(files: [file], root: root, defaults: defaults)
+        let fixture = makeFixture(files: [file], root: root, storage: storage)
         _ = try await openAndAwaitRecording(fixture, file: file)
         // ユーザーが以前より少ないタブで終了した状況(保存済みの方が大きい)を作る
         fixture.store.updateLastTabGroup(
@@ -307,7 +307,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
     /// 同じであることを確認しないと、切替前のリポジトリが現在のリポジトリとして書き込まれる。
     @Test("解決の着地前に別リポジトリへ切り替わったら記録もルートの書き込みも行わない")
     func switchingFileBeforeResolutionLandsRecordsNothing() async throws {
-        let defaults = makeIsolatedDefaults(prefix: "VWMRecentReposSwitch")
+        let storage = InMemoryKeyValueStorage()
         let fileA = URL(fileURLWithPath: "/repoA/a.md")
         let fileB = URL(fileURLWithPath: "/repoB/b.md")
         let rootA = URL(fileURLWithPath: "/repoA")
@@ -318,7 +318,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
             roots: ["/repoA": rootA, "/repoB": rootB], gatedPath: fileA.normalizedPathKey
         )
         let fixture = makeFixture(
-            files: [fileA, fileB, fileC], root: nil, defaults: defaults, gitFileIndex: index
+            files: [fileA, fileB, fileC], root: nil, storage: storage, gitFileIndex: index
         )
 
         // 途中の #require で抜けても、解決を走らせている専用スレッドを残さない。

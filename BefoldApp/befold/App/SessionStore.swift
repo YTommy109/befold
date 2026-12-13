@@ -41,22 +41,18 @@ struct SessionLayout: Codable, Equatable {
     }
 }
 
-/// 開いているファイルの一覧を UserDefaults に永続化し、次回起動時の状態復元に使う。
+/// 開いているファイルの一覧を永続化し、次回起動時の状態復元に使う。
 /// パスはシンボリックリンク解決後の絶対パスで正規化して保持する。
 @MainActor
 final class SessionStore {
-    private static let defaultsKey = "SessionOpenFilePaths"
-    private static let layoutKey = "SessionLayout"
-    private static let activeKey = "SessionActiveFilePath"
-
-    private let defaults: UserDefaults
-    private let openFilePaths: PathListDefaults
+    private let storage: any KeyValueStorage
+    private let openFilePaths: PathListDefaults<SettingScopes.Session>
     /// アプリ終了処理中はウィンドウクローズを記録しない(リストが空になるのを防ぐ)。
     private var isFrozen = false
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        openFilePaths = PathListDefaults(defaults: defaults, key: Self.defaultsKey)
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        openFilePaths = PathListDefaults(storage: storage, key: SettingKeys.sessionOpenFilePaths)
     }
 
     /// 前回セッションで開いていたファイルの URL 一覧を開いた順で返す。
@@ -75,7 +71,7 @@ final class SessionStore {
         guard !isFrozen else { return }
         openFilePaths.remove(url)
         if savedActivePath() == url.normalizedPathKey {
-            defaults.removeObject(forKey: Self.activeKey)
+            storage.remove(SettingKeys.sessionActiveFilePath)
         }
     }
 
@@ -86,17 +82,13 @@ final class SessionStore {
 
     /// 終了時のウィンドウ/タブ構成を保存する。
     func saveLayout(_ layout: SessionLayout) {
-        guard let data = try? JSONEncoder().encode(layout) else { return }
-        defaults.set(data, forKey: Self.layoutKey)
+        storage.set(layout, for: SettingKeys.sessionLayout)
     }
 
     /// 保存済みのウィンドウ/タブ構成を返す。未保存・パース不能・空の場合は nil(フォールバック用)。
     func savedLayout() -> SessionLayout? {
-        guard let data = defaults.data(forKey: Self.layoutKey),
-              let layout = try? JSONDecoder().decode(SessionLayout.self, from: data),
-              !layout.groups.isEmpty
-        else { return nil }
-        return layout
+        let layout = storage.value(SettingKeys.sessionLayout)
+        return layout.groups.isEmpty ? nil : layout
     }
 
     /// アクティブ(キーウィンドウ)になったファイルを記録する。freeze 後は無視する
@@ -112,12 +104,12 @@ final class SessionStore {
     func noteActivated(_ url: URL, kind: ViewerWindowKind) {
         guard kind.isRestorable else { return }
         guard !isFrozen else { return }
-        defaults.set(url.normalizedPathKey, forKey: Self.activeKey)
+        storage.set(url.normalizedPathKey, for: SettingKeys.sessionActiveFilePath)
     }
 
     /// 前回アクティブだったファイルの正規化パスを返す。
     func savedActivePath() -> String? {
-        defaults.string(forKey: Self.activeKey)
+        storage.value(SettingKeys.sessionActiveFilePath)
     }
 
     /// rename / move をセッション記録に反映する。
@@ -129,7 +121,7 @@ final class SessionStore {
         guard oldPath != newPath else { return }
 
         if savedActivePath() == oldPath {
-            defaults.set(newPath, forKey: Self.activeKey)
+            storage.set(newPath, for: SettingKeys.sessionActiveFilePath)
         }
         guard let layout = savedLayout() else { return }
         let renamed = layout.groups.map { group in

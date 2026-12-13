@@ -1,6 +1,7 @@
+import BefoldKit
 import Foundation
 
-/// 行番号付きコード表示を有効にするかどうかの設定。値は UserDefaults に永続化する。
+/// 行番号付きコード表示を有効にするかどうかの設定。値は永続化する。
 ///
 /// 粒度は**窓ごと**（`ViewerStore` が init で 1 つ生成して `let` で保持する）。保存先の
 /// キーはアプリ全体で 1 つだが、生きている窓どうしを同期はしない — 保存値は「次に窓を
@@ -13,9 +14,7 @@ import Foundation
 @MainActor
 @Observable
 final class ShowLineNumbersSetting {
-    private static let key = "ShowLineNumbers"
-
-    private let defaults: UserDefaults
+    private let storage: any KeyValueStorage
 
     /// applyOverride 実行中だけ true になり、didSet の永続化書き込みを抑止する。
     private var suppressPersistence = false
@@ -23,17 +22,17 @@ final class ShowLineNumbersSetting {
     var isEnabled: Bool {
         didSet {
             guard !suppressPersistence else { return }
-            defaults.set(isEnabled, forKey: Self.key)
+            storage.set(isEnabled, for: SettingKeys.showLineNumbers)
         }
     }
 
-    init(defaults: UserDefaults) {
-        self.defaults = defaults
-        isEnabled = defaults.bool(forKey: Self.key)
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        isEnabled = storage.value(SettingKeys.showLineNumbers)
     }
 
     /// CLI の `--line-numbers`/`--no-line-numbers` から渡される、この起動限りの上書きを適用する。
-    /// didSet(UserDefaults への永続化)を経由しないため、保存済みのグローバル設定は書き換えない。
+    /// didSet(永続化)を経由しないため、保存済みのグローバル設定は書き換えない。
     /// store が呼び出し元から明示注入された場合でも、この起動限りの上書きが確実に反映される
     /// よう、store 生成後に呼び出す想定。
     func applyOverride(_ value: Bool) {

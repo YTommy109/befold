@@ -62,7 +62,7 @@ final class FileNotFoundPresentationRecorder {
 /// 実列挙そのものが対象のテストは Integration に残すこと。
 @MainActor
 struct MockedViewerWindowManager {
-    let defaults: UserDefaults
+    let storage: any KeyValueStorage
     let fileReader: InMemoryFileReader
     let sessionStore: SessionStore
     let recentDocumentsStore: RecentDocumentsStore
@@ -76,7 +76,7 @@ struct MockedViewerWindowManager {
     /// 差分に無関心なテストが実リポジトリへの差分取得を起こさないことを保証する。
     /// 差分を測るテストは init の diffReader へスタブを渡す。
     let diffLoader: GitDiffLoader
-    /// 本番 UserDefaults へ書かないよう、隔離 defaults で明示的に生成して注入する。
+    /// 本番 UserDefaults へ書かないよう、隔離 storage で明示的に生成して注入する。
     let bookmarkStore: BookmarkStore
     /// 生成される全ウィンドウが共有する git 索引。実 `git` を起動しない記録用フェイク。
     let gitFileIndex: RecordingGitFileIndex
@@ -94,13 +94,13 @@ struct MockedViewerWindowManager {
     /// テスト用の `ViewerStore` を作る口。init の行数を上限内に収めるため外へ出してある
     /// （`function_body_length`）。
     private static func makeStoreFactory(
-        fileReader: InMemoryFileReader, defaults: UserDefaults
+        fileReader: InMemoryFileReader, storage: any KeyValueStorage
     ) -> () -> ViewerStore {
         {
             ViewerStore(
+                settingsStorage: storage,
                 watcherFactory: { _, _, _, _ in MockFileWatcher() },
-                fileReader: fileReader,
-                defaults: defaults
+                fileReader: fileReader
             )
         }
     }
@@ -110,27 +110,27 @@ struct MockedViewerWindowManager {
         contents: String = "graph TD;", repositoryRoot: URL? = nil,
         diffReader: (any GitDiffReading)? = nil
     ) {
-        let defaults = makeIsolatedDefaults(prefix: prefix)
+        let storage = InMemoryKeyValueStorage()
         let fileReader = InMemoryFileReader(
             files: Dictionary(uniqueKeysWithValues: files.map { ($0.path, contents) }),
             directories: Set(directories.map(\.path))
         )
-        self.defaults = defaults
+        self.storage = storage
         self.fileReader = fileReader
-        sessionStore = SessionStore(defaults: defaults)
-        recentDocumentsStore = RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in })
-        zoomStore = ZoomStore(defaults: defaults)
-        windowFrame = WindowFrameStore(defaults: defaults)
-        displayDefaults = SidebarDisplayDefaults(defaults: defaults)
-        let diffDisplayPreference = DiffDisplayPreference(defaults: defaults)
+        sessionStore = SessionStore(storage: storage)
+        recentDocumentsStore = RecentDocumentsStore(storage: storage, noteSystemRecent: { _ in })
+        zoomStore = ZoomStore(storage: storage)
+        windowFrame = WindowFrameStore(storage: storage)
+        displayDefaults = SidebarDisplayDefaults(storage: storage)
+        let diffDisplayPreference = DiffDisplayPreference(storage: storage)
         self.diffDisplayPreference = diffDisplayPreference
         let diffLoader = diffReader.map { GitDiffLoader(reader: $0) } ?? GitDiffLoader()
         self.diffLoader = diffLoader
-        let bookmarkStore = BookmarkStore(defaults: defaults)
+        let bookmarkStore = BookmarkStore(storage: storage)
         self.bookmarkStore = bookmarkStore
         let gitFileIndex = RecordingGitFileIndex(repositoryRoot: repositoryRoot)
         self.gitFileIndex = gitFileIndex
-        let recentRepositoriesStore = RecentRepositoriesStore(defaults: defaults)
+        let recentRepositoriesStore = RecentRepositoriesStore(storage: storage)
         self.recentRepositoriesStore = recentRepositoriesStore
         let fileNotFoundPresentations = FileNotFoundPresentationRecorder()
         self.fileNotFoundPresentations = fileNotFoundPresentations
@@ -138,7 +138,7 @@ struct MockedViewerWindowManager {
             sessionStore: sessionStore,
             recentDocumentsStore: recentDocumentsStore,
             shared: makeViewerWindowDependencies(
-                defaults: defaults, displayDefaults: displayDefaults,
+                storage: storage, displayDefaults: displayDefaults,
                 diffDisplayPreference: diffDisplayPreference,
                 zoomStore: zoomStore, bookmarkStore: bookmarkStore
             ),
@@ -148,7 +148,7 @@ struct MockedViewerWindowManager {
             presentFileNotFound: { url, onRemoveBookmark in
                 fileNotFoundPresentations.record(url: url, onRemoveBookmark: onRemoveBookmark)
             },
-            makeStore: Self.makeStoreFactory(fileReader: fileReader, defaults: defaults),
+            makeStore: Self.makeStoreFactory(fileReader: fileReader, storage: storage),
             makeContentView: placeholderViewerContent,
             gitFileIndex: gitFileIndex,
             recentRepositoriesStore: recentRepositoriesStore
@@ -162,8 +162,8 @@ struct MockedViewerWindowManager {
 }
 
 extension MockedViewerWindowManager {
-    /// 窓が書き込むものと同じ defaults を見る。保存値の実体は defaults だけなので別インスタンスでよい。
+    /// 窓が書き込むものと同じ storage を見る。保存値の実体は storage だけなので別インスタンスでよい。
     var sidebarState: SidebarStateStore {
-        SidebarStateStore(defaults: defaults)
+        SidebarStateStore(storage: storage)
     }
 }

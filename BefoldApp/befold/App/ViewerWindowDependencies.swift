@@ -32,6 +32,8 @@ struct ViewerWindowDependencies {
     let zoomStore: ZoomStore
     let sidebarState: SidebarStateStore
     let bookmarkStore: BookmarkStore
+    /// 窓ごとの設定(行番号)が出発点を読み書きする置き場。`AppStores.storage` と同じもの。
+    let settingsStorage: any KeyValueStorage
     /// サイドバーの上位フォルダー移動の上限(TASK-705)。本番値を指定するのは `ViewerWindowManagerFactory` だけ。
     let home: URL
 }

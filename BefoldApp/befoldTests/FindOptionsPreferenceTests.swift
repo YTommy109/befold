@@ -9,7 +9,7 @@ import Testing
 struct FindOptionsPreferenceTests {
     @Test("デフォルトはすべて false(大文字小文字区別なし・単語マッチなし・正規表現なし)")
     func defaultsToAllFalseWhenUnsaved() {
-        let preference = FindOptionsPreference(defaults: makeIsolatedDefaults(prefix: "FindOptionsPreferenceTests"))
+        let preference = FindOptionsPreference(storage: InMemoryKeyValueStorage())
 
         #expect(preference.caseSensitive == false)
         #expect(preference.wholeWord == false)
@@ -39,10 +39,10 @@ struct FindOptionsPreferenceTests {
         arguments: boolProperties
     )
     func togglePersistsAcrossInstances(_ property: BoolProperty) {
-        let defaults = makeIsolatedDefaults(prefix: "FindOptionsPreferenceTests")
+        let storage = InMemoryKeyValueStorage()
 
-        property.set(FindOptionsPreference(defaults: defaults))
+        property.set(FindOptionsPreference(storage: storage))
 
-        #expect(property.get(FindOptionsPreference(defaults: defaults)) == true)
+        #expect(property.get(FindOptionsPreference(storage: storage)) == true)
     }
 }

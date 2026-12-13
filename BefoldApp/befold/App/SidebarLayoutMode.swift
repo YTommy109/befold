@@ -11,10 +11,4 @@ enum SidebarLayoutMode: String, Sendable, CaseIterable {
     /// Finder のリスト表示相当。開閉三角でサブフォルダをその場に展開し、
     /// 複数のフォルダを同時に開いたままにできる。
     case tree
-
-    /// 保存値・未知の文字列から読む。キーが無い/壊れているときは従来表示へ倒す。
-    /// 新しい表示のほうを既定にすると、保存値を読めなかっただけで見た目が変わる。
-    static func stored(_ rawValue: String?) -> SidebarLayoutMode {
-        rawValue.flatMap(SidebarLayoutMode.init(rawValue:)) ?? .drillDown
-    }
 }

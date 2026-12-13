@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -42,7 +43,11 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(watcherFactory: Self.fastWatcherFactory(), watcherDebounceDelay: testDebounceDelay)
+        let store = ViewerStore(
+            settingsStorage: InMemoryKeyValueStorage(),
+            watcherFactory: Self.fastWatcherFactory(),
+            watcherDebounceDelay: testDebounceDelay
+        )
         let firedCount = LockedBox(0)
         store.onFileGone = { firedCount.update { $0 += 1 } }
         store.openFile(file)
@@ -77,7 +82,11 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(watcherFactory: Self.fastWatcherFactory(), watcherDebounceDelay: testDebounceDelay)
+        let store = ViewerStore(
+            settingsStorage: InMemoryKeyValueStorage(),
+            watcherFactory: Self.fastWatcherFactory(),
+            watcherDebounceDelay: testDebounceDelay
+        )
         store.openFile(file)
         // 読み込みは非同期のため、完了を待ってから検証する。
         await store.loadTask?.value

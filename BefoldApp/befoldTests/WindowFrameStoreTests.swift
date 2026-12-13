@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
@@ -12,9 +13,9 @@ import Testing
 @MainActor
 @Suite
 struct WindowFrameStoreTests {
-    private func makeStore(_ prefix: String = "WindowFrameStoreTests") -> (WindowFrameStore, UserDefaults) {
-        let defaults = makeIsolatedDefaults(prefix: prefix)
-        return (WindowFrameStore(defaults: defaults), defaults)
+    private func makeStore(_ prefix: String = "WindowFrameStoreTests") -> (WindowFrameStore, InMemoryKeyValueStorage) {
+        let storage = InMemoryKeyValueStorage()
+        return (WindowFrameStore(storage: storage), storage)
     }
 
     @Test("調整していなければ nil（呼び出し側が既定サイズへ縮退する）")
@@ -43,12 +44,12 @@ struct WindowFrameStoreTests {
         #expect(store.lastUserAdjustedFrameDescriptor(for: .viewer) == "10 10 1400 1000 0 0 1920 1080")
     }
 
-    @Test("同じ defaults を見る別インスタンスからも読める（永続化されている）")
+    @Test("同じ storage を見る別インスタンスからも読める（永続化されている）")
     func persistsAcrossInstances() {
-        let (store, defaults) = makeStore()
+        let (store, storage) = makeStore()
         store.recordUserAdjustedFrame("0 0 1280 800 0 0 1920 1080", for: .viewer)
 
-        let reopened = WindowFrameStore(defaults: defaults)
+        let reopened = WindowFrameStore(storage: storage)
 
         #expect(reopened.lastUserAdjustedFrameDescriptor(for: .viewer) == "0 0 1280 800 0 0 1920 1080")
     }
@@ -57,8 +58,8 @@ struct WindowFrameStoreTests {
     /// （`AppStores.retiredDisplayStateKeys` が消す）、値が残っていても影響しない。
     @Test("旧キー WindowFrames が残っていても読まない")
     func ignoresTheRetiredPerFileDictionary() {
-        let (store, defaults) = makeStore()
-        defaults.set(["/tmp/a.md": "9 9 400 300 0 0 1920 1080"], forKey: "WindowFrames")
+        let (store, storage) = makeStore()
+        storage.set(["/tmp/a.md": "9 9 400 300 0 0 1920 1080"], forKey: "WindowFrames")
 
         #expect(store.lastUserAdjustedFrameDescriptor(for: .viewer) == nil)
     }
@@ -100,8 +101,8 @@ struct WindowFrameStoreTests {
     /// 旧実装と同じ `WindowFrameLastUserAdjusted` のまま。
     @Test("通常窓は既存の保存キーをそのまま読む")
     func viewerKeepsReadingTheExistingKey() {
-        let (store, defaults) = makeStore()
-        defaults.set("7 7 1234 567 0 0 1920 1080", forKey: "WindowFrameLastUserAdjusted")
+        let (store, storage) = makeStore()
+        storage.set("7 7 1234 567 0 0 1920 1080", forKey: "WindowFrameLastUserAdjusted")
 
         #expect(store.lastUserAdjustedFrameDescriptor(for: .viewer) == "7 7 1234 567 0 0 1920 1080")
     }

@@ -12,29 +12,21 @@ import Foundation
 /// 担保する。注入先の初期化引数には**既定値を付けない**(既定値を付けると、
 /// 渡し忘れがコンパイルエラーにならず静かに別インスタンスになる)。
 @MainActor final class CsvNumberFormatPreference {
-    private static let groupingKey = "CsvNumberGrouping"
-    private static let negativeStyleKey = "CsvNegativeStyle"
-
-    private let defaults: UserDefaults
+    private let storage: any KeyValueStorage
 
     /// 数値列に桁区切りを入れるか。既定はオン。
     var grouping: Bool {
-        didSet { defaults.set(grouping, forKey: Self.groupingKey) }
+        didSet { storage.set(grouping, for: SettingKeys.csvNumberGrouping) }
     }
 
     /// 負の数の表記。既定は通常表記。
     var negativeStyle: CsvNegativeStyle {
-        didSet { defaults.set(negativeStyle.rawValue, forKey: Self.negativeStyleKey) }
+        didSet { storage.set(negativeStyle, for: SettingKeys.csvNegativeStyle) }
     }
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        // 未設定と「明示的にオフ」を区別する必要があるため bool(forKey:) を直に
-        // 使わない(未設定でも false が返るため、既定のオンにできない)。
-        let storedGrouping = defaults.object(forKey: Self.groupingKey) as? Bool
-        grouping = storedGrouping ?? true
-        negativeStyle = CsvNegativeStyle.from(
-            rawValue: defaults.string(forKey: Self.negativeStyleKey)
-        )
+    init(storage: any KeyValueStorage) {
+        self.storage = storage
+        grouping = storage.value(SettingKeys.csvNumberGrouping)
+        negativeStyle = storage.value(SettingKeys.csvNegativeStyle)
     }
 }

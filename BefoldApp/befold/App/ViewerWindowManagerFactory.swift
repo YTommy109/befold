@@ -21,6 +21,7 @@ enum ViewerWindowManagerFactory {
                 zoomStore: stores.zoomStore,
                 sidebarState: stores.sidebarState,
                 bookmarkStore: stores.bookmarkStore,
+                settingsStorage: stores.storage,
                 home: DirectoryLister.defaultHome
             ),
             windowFrame: stores.windowFrame,

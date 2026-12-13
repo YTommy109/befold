@@ -66,7 +66,7 @@ struct SidebarLayoutTransitionTests {
             DirectoryListing(rootChildren: listings[url.normalizedPathKey] ?? [])
         }
         let preference = SidebarDisplayDefaults(
-            defaults: makeIsolatedDefaults(prefix: "SidebarLayoutTransitionTests")
+            storage: InMemoryKeyValueStorage()
         )
         preference.record { $0.layoutMode = .tree }
         let navigator = SidebarNavigator(

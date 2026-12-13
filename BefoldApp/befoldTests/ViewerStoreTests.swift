@@ -93,7 +93,7 @@ struct ViewerStoreTests {
         reader.setFile("B", at: URL(fileURLWithPath: "/files/b.mmd"))
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(watcherFactory: { _, _, _, _ in
+        let store = ViewerStore(settingsStorage: InMemoryKeyValueStorage(), watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -114,7 +114,7 @@ struct ViewerStoreTests {
         reader.setFile("A", at: file)
 
         nonisolated(unsafe) var stopCount = 0
-        let store = ViewerStore(watcherFactory: { _, _, _, _ in
+        let store = ViewerStore(settingsStorage: InMemoryKeyValueStorage(), watcherFactory: { _, _, _, _ in
             StopCountingWatcher { stopCount += 1 }
         }, fileReader: reader)
 
@@ -132,20 +132,20 @@ struct ViewerStoreTests {
         store.close()
     }
 
-    @Test("showLineNumbers のトグルが UserDefaults に永続化される")
-    func showLineNumbersPersistedToUserDefaults() {
-        let defaults = makeIsolatedDefaults(prefix: "ViewerStoreTests-showLineNumbers")
+    @Test("showLineNumbers のトグルが永続化される")
+    func showLineNumbersPersisted() {
+        let storage = InMemoryKeyValueStorage()
         let store = ViewerStore(
+            settingsStorage: storage,
             watcherFactory: { _, _, _, _ in MockFileWatcher() },
-            fileReader: InMemoryFileReader(),
-            defaults: defaults
+            fileReader: InMemoryFileReader()
         )
 
         store.showLineNumbers = true
-        #expect(defaults.bool(forKey: "ShowLineNumbers") == true)
+        #expect(storage.value(SettingKeys.showLineNumbers) == true)
 
         store.showLineNumbers = false
-        #expect(defaults.bool(forKey: "ShowLineNumbers") == false)
+        #expect(storage.value(SettingKeys.showLineNumbers) == false)
 
         store.close()
     }

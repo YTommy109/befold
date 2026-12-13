@@ -9,7 +9,7 @@ import Testing
 @MainActor
 struct CLIBookmarkCommandTests {
     private func makeStore() -> BookmarkStore {
-        BookmarkStore(defaults: makeIsolatedDefaults(prefix: "CLIBookmarkCommandTests"))
+        BookmarkStore(storage: InMemoryKeyValueStorage())
     }
 
     @Test("存在するパスをブックマークに追加する")

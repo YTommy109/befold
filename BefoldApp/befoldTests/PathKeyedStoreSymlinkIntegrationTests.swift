@@ -13,7 +13,7 @@ import Testing
 struct PathKeyedStoreSymlinkIntegrationTests {
     @Test("BookmarkStore: シンボリックリンク経由で add しても実体パスで isBookmarked と判定される")
     func bookmarkResolvesSymlinkToRealPath() throws {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: "BookmarkStoreSymlinkTests"))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         let tmp = try TempDir()
         defer { withExtendedLifetime(tmp) {} }
         let (real, link) = try tmp.symlinkedFile()
@@ -25,7 +25,7 @@ struct PathKeyedStoreSymlinkIntegrationTests {
 
     @Test("ZoomStore: シンボリックリンク経由でも同一ファイルとして扱う")
     func zoomResolvesSymlinkToSamePath() throws {
-        let store = ZoomStore(defaults: makeIsolatedDefaults(prefix: "ZoomStoreTests"))
+        let store = ZoomStore(storage: InMemoryKeyValueStorage())
         let tmp = try TempDir(prefix: "ZoomStoreTests")
         defer { withExtendedLifetime(tmp) {} }
         let (real, link) = try tmp.symlinkedFile()

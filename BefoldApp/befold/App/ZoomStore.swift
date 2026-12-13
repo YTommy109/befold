@@ -15,8 +15,8 @@ final class ZoomStore {
 
     private let zooms: PathKeyedDictionary<Double>
 
-    init(defaults: UserDefaults = .standard) {
-        zooms = PathKeyedDictionary(defaults: defaults, key: "ViewerZoomLevels")
+    init(storage: any KeyValueStorage) {
+        zooms = PathKeyedDictionary(storage: storage, key: SettingKeys.viewerZoomLevels)
     }
 
     /// 指定ファイルの保存済み倍率を返す。保存がなければデフォルト、範囲外は clamp する。

@@ -13,7 +13,7 @@ struct MissingBookmarksPrunerTests {
     private let missing = URL(fileURLWithPath: "/deleted-worktree/gone.md")
 
     private func makeStore(_ urls: [URL], prefix: String) -> BookmarkStore {
-        let store = BookmarkStore(defaults: makeIsolatedDefaults(prefix: prefix))
+        let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         urls.forEach { store.add($0) }
         return store
     }

@@ -38,7 +38,7 @@ struct SidebarNavigatorReviewExpansionTests {
     ) -> Fixture {
         let prefix = "SidebarNavigatorReviewExpansionTests-\(name)"
         let base = givenBase ?? Self.home.appendingPathComponent(prefix)
-        let preference = SidebarDisplayDefaults(defaults: makeIsolatedDefaults(prefix: prefix))
+        let preference = SidebarDisplayDefaults(storage: InMemoryKeyValueStorage())
         preference.record {
             $0.layoutMode = layoutMode
             $0.showChangedFilesOnly = changedFilesOnly
@@ -293,7 +293,7 @@ struct SidebarNavigatorReviewExpansionTests {
                     entries: [], selection: nil,
                     home: FileManager.default.temporaryDirectory,
                     displayDefaults: SidebarDisplayDefaults(
-                        defaults: makeIsolatedDefaults(prefix: "SidebarNavigatorReviewExpansionTests-trap")
+                        storage: InMemoryKeyValueStorage()
                     ),
                     directoryLister: { _, _, _ in .empty },
                     git: SidebarGitReadingStub(repositoryRoot: { _ in nil })

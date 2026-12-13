@@ -37,7 +37,7 @@ type_exists() {
 
 # 関数宣言を(複数行にまたがる引数リストごと)取り出す。宣言が改行で折り返される例があるため
 # -U で複数行にまたがって拾う(MainMenuBuilder.addDisplayModeItems が実際にこの形)。
-# イニシャライザは `func` が付かない(`init(defaults:)`)ため別パターンで探す。呼び出し側の
+# イニシャライザは `func` が付かない(`init(storage:)`)ため別パターンで探す。呼び出し側の
 # `Foo.init(` / `self.init(` を拾わないよう、行頭 + アクセス修飾子だけを前置として許し、
 # -r で修飾子を落として `init(...)` の形に揃える。
 func_decls() {
@@ -140,7 +140,7 @@ self_test() {
   cat > "$tmp" <<'EOF'
 削除済みの例: `BookmarkShortcut.keyEquivalent(isSourceDiffEnabled:)`
 実在する例: `ViewerDisplayMode.switchingSide(toSource:canSelect:)`
-実在する init: `ZoomStore.init(defaults:)`
+実在する init: `ZoomStore.init(storage:)`
 存在しないラベルの init: `ZoomStore.init(nonexistentLabel:)`
 EOF
   local out
@@ -158,7 +158,7 @@ EOF
     echo "$out" >&2
     return 1
   fi
-  if echo "$out" | grep -q 'init(defaults:)'; then
+  if echo "$out" | grep -q 'init(storage:)'; then
     echo "self-test 失敗: 実在するイニシャライザを誤検知しました" >&2
     echo "$out" >&2
     return 1

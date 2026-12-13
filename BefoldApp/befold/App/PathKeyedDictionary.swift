@@ -1,14 +1,14 @@
 import BefoldKit
 import Foundation
 
-/// UserDefaults 上の「正規化パス → 値」辞書を読み書きする共通基盤。
+/// 設定の置き場にある「正規化パス → 値」辞書を読み書きする共通基盤。
 /// キーの正規化(normalizedPathKey)と rename 時のキー付け替えの規約をここに集約する。
-struct PathKeyedDictionary<Value> {
-    private let defaults: UserDefaults
-    private let key: String
+struct PathKeyedDictionary<Value: Sendable> {
+    private let storage: any KeyValueStorage
+    private let key: PerPathSetting<[String: Value]>
 
-    init(defaults: UserDefaults, key: String) {
-        self.defaults = defaults
+    init(storage: any KeyValueStorage, key: PerPathSetting<[String: Value]>) {
+        self.storage = storage
         self.key = key
     }
 
@@ -21,7 +21,7 @@ struct PathKeyedDictionary<Value> {
     func setValue(_ value: Value, for url: URL) {
         var dict = values()
         dict[url.normalizedPathKey] = value
-        defaults.set(dict, forKey: key)
+        storage.set(dict, for: key)
     }
 
     /// ファイルの rename / move に伴い、旧パスの値を新パスへ引き継ぐ。
@@ -33,10 +33,10 @@ struct PathKeyedDictionary<Value> {
         var dict = values()
         guard let value = dict.removeValue(forKey: oldKey) else { return }
         dict[newKey] = value
-        defaults.set(dict, forKey: key)
+        storage.set(dict, for: key)
     }
 
     private func values() -> [String: Value] {
-        defaults.dictionary(forKey: key) as? [String: Value] ?? [:]
+        storage.value(key)
     }
 }

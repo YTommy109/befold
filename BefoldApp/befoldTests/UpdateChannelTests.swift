@@ -1,4 +1,5 @@
 @testable import befold
+import BefoldKit
 import BefoldTestSupport
 import Testing
 
@@ -6,22 +7,22 @@ import Testing
 struct UpdateChannelTests {
     @Test
     func defaultChannelIsStable() {
-        let defaults = makeIsolatedDefaults(prefix: "UpdateChannelTests")
-        #expect(UpdateChannel.read(from: defaults) == .stable)
+        let storage = InMemoryKeyValueStorage()
+        #expect(UpdateChannel.read(from: storage) == .stable)
     }
 
     @Test
     func developChannelIsReadFromDefaults() {
-        let defaults = makeIsolatedDefaults(prefix: "UpdateChannelTests")
-        defaults.set("develop", forKey: "UpdateChannel")
-        #expect(UpdateChannel.read(from: defaults) == .develop)
+        let storage = InMemoryKeyValueStorage()
+        storage.set("develop", forKey: "UpdateChannel")
+        #expect(UpdateChannel.read(from: storage) == .develop)
     }
 
     @Test
     func unknownValueFallsBackToStable() {
-        let defaults = makeIsolatedDefaults(prefix: "UpdateChannelTests")
-        defaults.set("unknown", forKey: "UpdateChannel")
-        #expect(UpdateChannel.read(from: defaults) == .stable)
+        let storage = InMemoryKeyValueStorage()
+        storage.set("unknown", forKey: "UpdateChannel")
+        #expect(UpdateChannel.read(from: storage) == .stable)
     }
 
     @Test("stable チャネルの feedURLString は配布サイトの appcast.xml を指す")

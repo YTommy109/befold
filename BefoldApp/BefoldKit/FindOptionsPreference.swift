@@ -4,27 +4,24 @@ import Foundation
 /// ファイル単位ではなくアプリ全体で共有する単一の状態(ZoomStore の per-file 方式とは異なる)。
 @MainActor
 public final class FindOptionsPreference {
-    private let defaults: UserDefaults
-    private static let caseSensitiveKey = "FindCaseSensitive"
-    private static let wholeWordKey = "FindWholeWord"
-    private static let useRegexKey = "FindUseRegex"
+    private let storage: any KeyValueStorage
 
     public var caseSensitive: Bool {
-        didSet { defaults.set(caseSensitive, forKey: Self.caseSensitiveKey) }
+        didSet { storage.set(caseSensitive, for: SettingKeys.findCaseSensitive) }
     }
 
     public var wholeWord: Bool {
-        didSet { defaults.set(wholeWord, forKey: Self.wholeWordKey) }
+        didSet { storage.set(wholeWord, for: SettingKeys.findWholeWord) }
     }
 
     public var useRegex: Bool {
-        didSet { defaults.set(useRegex, forKey: Self.useRegexKey) }
+        didSet { storage.set(useRegex, for: SettingKeys.findUseRegex) }
     }
 
-    public init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
-        caseSensitive = defaults.bool(forKey: Self.caseSensitiveKey)
-        wholeWord = defaults.bool(forKey: Self.wholeWordKey)
-        useRegex = defaults.bool(forKey: Self.useRegexKey)
+    public init(storage: any KeyValueStorage) {
+        self.storage = storage
+        caseSensitive = storage.value(SettingKeys.findCaseSensitive)
+        wholeWord = storage.value(SettingKeys.findWholeWord)
+        useRegex = storage.value(SettingKeys.findUseRegex)
     }
 }

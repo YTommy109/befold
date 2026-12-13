@@ -77,11 +77,11 @@ struct AppQuickOpenEnvironmentTests {
         originDirectory: URL?,
         fileReader: any FileReading = DefaultFileReader()
     ) -> AppQuickOpenEnvironment {
-        let defaults = makeIsolatedDefaults(prefix: "AppQuickOpenEnvironmentTests")
+        let storage = InMemoryKeyValueStorage()
         return AppQuickOpenEnvironment(
             gitIndex: gitIndex,
-            recentDocumentsStore: RecentDocumentsStore(defaults: defaults, noteSystemRecent: { _ in }),
-            bookmarkStore: BookmarkStore(defaults: defaults),
+            recentDocumentsStore: RecentDocumentsStore(storage: storage, noteSystemRecent: { _ in }),
+            bookmarkStore: BookmarkStore(storage: storage),
             includesHiddenFiles: false,
             originDirectory: originDirectory,
             fileReader: fileReader
