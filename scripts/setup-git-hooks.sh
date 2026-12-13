@@ -48,6 +48,8 @@ install_hook post-checkout scripts/worktree-init.sh
 # ArgumentParser に依存しないことを固定する（共有型は BefoldKit に置く。TASK-698）。
 # check-setting-keys.sh は設定の読み書きが SettingKeys のキーを通ることと、キー名の
 # 重複・廃止キーとの衝突が無いことを固定する（TASK-945.1）。
+# check-optional-existential.sh は optional の存在型を `(any P)?` と書かせる（手元の Swift は
+# `any P?` を通すが CI の Xcode が拒否するため。CI は自分のコンパイラで落とすので pre-commit だけ）。
 # oxc-lint.sh は JS/TS の Oxlint と Oxfmt を見る（CI と同じチェック。lint も整形も
 # その場で機械的に直せるので、警告ではなく落とす側にしてある）。
 # warn-type-group-growth.sh は型グループ（Foo.swift + Foo+*.swift の合算）の肥大化を見る。
@@ -58,5 +60,5 @@ install_hook pre-commit scripts/block-main-commits.sh scripts/swiftformat-lint.s
   scripts/check-task-id-uniqueness.sh \
   scripts/check-analytics-query-guard.sh scripts/check-no-detached-blocking.sh scripts/check-no-home-test-dirs.sh \
   scripts/check-befoldkit-platform-free.sh scripts/check-app-no-cli-dependency.sh \
-  scripts/check-setting-keys.sh \
+  scripts/check-setting-keys.sh scripts/check-optional-existential.sh \
   scripts/warn-type-group-growth.sh

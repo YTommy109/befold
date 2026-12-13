@@ -50,6 +50,10 @@ paths:
     「外から呼んでよいのはどれか」を doc コメントで明示して補う
     （実測: TASK-361 の分割 6 回のうち 3 回、この取りこぼしでビルドを往復した）
   - 分割は新規ファイルの追加なので `xcodegen generate` を忘れない
+- **optional の存在型は `(any P)?` と括弧で書く。** 手元の Swift（6.4.2）は `any P?` を通すが、
+  CI の Xcode 26.6 は `optional 'any' type must be written '(any P)?'` で落とす（TASK-945.1 で
+  CI が 1 回落ちた）。手元のビルドでは気づけないので、`scripts/check-optional-existential.sh` が
+  pre-commit で落とす
 - **`Localizable.xcstrings` に文字列を追加するときはキー順にソートし直さない。**
   Xcode の出力は厳密なキー順ではないため、sort すると 200 行超の無関係な並べ替え差分が出る。
   既存の並び順を保ち、近縁キー（同じ prefix のもの）の直後に挿入する
