@@ -23,23 +23,24 @@ per-file へ移す等）変更では、**キーの読み手を消した時点で
 - **移行するなら、旧値の意味を保って新形式へ写す。** 旧キーが複数ある場合は
   組み合わせを潰さない（例: app-global の「差分 ON」と per-file の「source 表示」の
   積が `.diff` にあたる、という関係を落とさない）。
-- **移行経路は 1 本に畳む。** 既存の一度きり移行があるならそこへ合流させ、
-  キーごとに移行関数を増やさない。
+- **移行経路は 1 本に畳む。** 移行は `SettingsMigration`（`BefoldKit/SettingsMigration.swift`）の
+  表に段を**末尾へ**足す（TASK-945.4）。段は版数で 1 度だけ走る。ストアの `init` や起動処理に
+  個別の移行を書かない。
 - **旧キーは必ず削除する。** 宣言が残るキーは `storage.remove(_:)`、宣言を消したキーは
   `removeObject(forKey:)` で消す。移行がスキップされる経路
   （新キーが既にある等の早期 return）でも消えるよう `defer` に置く。残した stale キーは
-  次に同名のキーを再利用したとき誤って読まれる。
+  次に同名のキーを再利用したとき誤って読まれる。廃止キーを既存の段の一覧へ足しても、その段を済ませた
+  利用者には届かない。廃止するキーは新しい段を末尾に足して消し、その一覧は `retired…Keys` という
+  名前の配列に置く（`scripts/check-setting-keys.sh` がこの名前の配列をすべて拾う）。
 - **ユニットテストで担保する。** 最低 3 ケース——(a) 旧値あり → 新形式へ移行される、
   (b) 旧値なし → 既定値のまま何も起きない、(c) 移行済み（新キーあり）→ 移行は
   走らないが stale キーは消える。テストは `InMemoryKeyValueStorage()` の上で
   書く（standard を汚さない）。
 
-参考実装（移行しない側）: `AppStores.removeRetiredDisplayStateKeys` が
-「移行先が無いので移行せず、旧キーを一括削除する」形
-（`RetiredDisplayStateKeysTests` が旧値あり／旧値なし／一覧の縮みを見る）。
-移行する側の前例は表示モードの一度きり移行にあった（合流した移行 + `defer` での
-stale キー削除 + 3 ケースのテスト）が、TASK-565 で表示モードの永続化ごと廃止したため
-コードには残っていない。読みたい場合は git 履歴の `DisplayModeStore.swift` を参照すること。
+参考実装: 移行しない側は `SettingsMigration` の版 1（`removeRetiredDisplayStateKeys`）で、
+移行先が無いので旧キーを一括削除する。`RetiredDisplayStateKeysTests` が旧値あり／旧値なし／
+一覧の縮みを見る。移行する側は版 2（`migrateBookmarks`）で、旧キーを `defer` で削除し、
+`BookmarkStoreMigrationTests` が 3 ケースを見る。段が版数どおりに走ることは `SettingsMigrationTests` が見る。
 
 根拠（TASK-372 の実測）: 差分表示のユーザー設定を app-global の `SourceDiffEnabled`
 から per-file の表示モードへ移す際、per-file の旧 source Bool だけを移行し、

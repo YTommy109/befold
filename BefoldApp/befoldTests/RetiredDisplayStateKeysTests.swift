@@ -1,11 +1,11 @@
 @testable import befold
-import BefoldKit
+@testable import BefoldKit
 import BefoldTestSupport
 import Foundation
 import Testing
 
 /// 読み手が無くなった旧キーが、既存ユーザーの storage から確実に消えることを検証する
-/// （CLAUDE.md「UserDefaults キーの廃止・改名」）。いずれも**移行しない**。
+/// （`.claude/rules/userdefaults.md`）。いずれも**移行しない**。`SettingsMigration` の版 1 の段を直に呼ぶ。
 ///
 /// - スクロール位置・表示モード（TASK-565）: 永続化そのものをやめたので移行先が無い
 /// - `WindowFrames`（TASK-583）: ファイル単位の寸法。実測 104 件あったが、そのどれを
@@ -28,9 +28,9 @@ struct RetiredDisplayStateKeysTests {
         storage.set([markdown.normalizedPathKey: "0 0 900 700 0 0 1920 1080"], forKey: "WindowFrames")
         storage.set([markdown.normalizedPathKey: false], forKey: "SidebarCollapsedStates")
 
-        AppStores.removeRetiredDisplayStateKeys(from: storage)
+        SettingsMigration.removeRetiredDisplayStateKeys(from: storage)
 
-        for key in AppStores.retiredDisplayStateKeys {
+        for key in SettingsMigration.retiredDisplayStateKeys {
             #expect(storage.object(forKey: key) == nil, "\(key) が残っている")
         }
     }
@@ -41,10 +41,10 @@ struct RetiredDisplayStateKeysTests {
         let storage = InMemoryKeyValueStorage()
         storage.set([markdown.normalizedPathKey: 1.25], forKey: "ViewerZoomLevels")
 
-        AppStores.removeRetiredDisplayStateKeys(from: storage)
+        SettingsMigration.removeRetiredDisplayStateKeys(from: storage)
 
         #expect((storage.object(forKey: "ViewerZoomLevels") as? [String: Any]) != nil)
-        for key in AppStores.retiredDisplayStateKeys {
+        for key in SettingsMigration.retiredDisplayStateKeys {
             #expect(storage.object(forKey: key) == nil)
         }
     }
@@ -58,17 +58,18 @@ struct RetiredDisplayStateKeysTests {
         storage.set(false, forKey: "SidebarLastToggledCollapsed")
         storage.set([markdown.normalizedPathKey: "0 0 900 700 0 0 1920 1080"], forKey: "WindowFrames")
 
-        AppStores.removeRetiredDisplayStateKeys(from: storage)
+        SettingsMigration.removeRetiredDisplayStateKeys(from: storage)
 
         #expect((storage.object(forKey: "WindowFrameLastUserAdjusted") as? String) == "0 0 1400 1000 0 0 1920 1080")
         #expect(storage.object(forKey: "SidebarLastToggledCollapsed") as? Bool == false)
         #expect(storage.object(forKey: "WindowFrames") == nil)
     }
 
-    /// 掃除の一覧そのものが縮んでいないこと。キーを 1 つ落とすと上のテストは通ってしまう。
-    @Test("掃除する旧キーの一覧が変わっていない")
+    /// 掃除の一覧は凍結している。縮めると上のテストは通ってしまい、足しても版 1 を済ませた利用者には
+    /// 届かない(段は版数で 1 度だけ走る)。次に廃止するキーは `SettingsMigration.steps` の末尾に新しい段を足して消す。
+    @Test("掃除する旧キーの一覧が変わっていない(凍結。足すなら新しい段へ)")
     func listsExactlyTheRetiredKeys() {
-        #expect(AppStores.retiredDisplayStateKeys == [
+        #expect(SettingsMigration.retiredDisplayStateKeys == [
             "ViewerScrollPositions.rendered",
             "ViewerScrollPositions.source",
             "ViewerDisplayModes",

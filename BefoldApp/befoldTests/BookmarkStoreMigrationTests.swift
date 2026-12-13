@@ -6,8 +6,8 @@ import Testing
 /// 旧キー `BookmarkedPaths`(正規化パスの配列)から新キー `Bookmarks`(JSON の `BookmarkLibrary`)への
 /// 一度きり移行(CLAUDE.md「UserDefaults キーの廃止・改名」の 3 ケース)。
 ///
-/// 移行は `BookmarkStore.init` に閉じているので、観測はストアを作って `library()` と storage の
-/// キーを見る形で行う。
+/// 移行は `SettingsMigration` の版 2 の段。観測は本番と同じく `run(on:)` の後にストアを作り、
+/// `library()` と storage のキーを見る形で行う。下準備で書くストアは移行を通さずに作る。
 @Suite
 @MainActor
 struct BookmarkStoreMigrationTests {
@@ -21,7 +21,7 @@ struct BookmarkStoreMigrationTests {
         let storage = InMemoryKeyValueStorage()
         storage.set([note.path, diagram.path], forKey: legacyKey)
 
-        let store = BookmarkStore(storage: storage)
+        let store = Self.migratedStore(storage)
 
         #expect(store.library().entries == [
             BookmarkEntry(path: diagram.path), BookmarkEntry(path: note.path),
@@ -41,7 +41,7 @@ struct BookmarkStoreMigrationTests {
         let storage = InMemoryKeyValueStorage()
         storage.set(Data(Self.unorderedJSON.utf8), forKey: newKey)
 
-        let store = BookmarkStore(storage: storage)
+        let store = Self.migratedStore(storage)
 
         #expect(store.library().entries.map(\.displayName) == ["diagram.mmd", "note.md", "Zulu"])
         #expect(store.library().hasManualOrder == true)
@@ -57,7 +57,7 @@ struct BookmarkStoreMigrationTests {
         seeded.add(diagram)
         let written = try #require((storage.object(forKey: newKey) as? Data))
 
-        let store = BookmarkStore(storage: storage)
+        let store = Self.migratedStore(storage)
 
         #expect(store.bookmarkedURLs() == [note, diagram])
         #expect((storage.object(forKey: newKey) as? Data) == written)
@@ -76,7 +76,7 @@ struct BookmarkStoreMigrationTests {
         let storage = InMemoryKeyValueStorage()
         storage.set([note.path], forKey: "RecentDocumentPaths")
 
-        let store = BookmarkStore(storage: storage)
+        let store = Self.migratedStore(storage)
 
         #expect(store.library() == BookmarkLibrary())
         #expect((storage.object(forKey: newKey) as? Data) == nil)
@@ -93,10 +93,15 @@ struct BookmarkStoreMigrationTests {
         seeded.setAlias("Kept", for: diagram)
         storage.set([note.path], forKey: legacyKey)
 
-        let store = BookmarkStore(storage: storage)
+        let store = Self.migratedStore(storage)
 
         #expect(store.library().entries == [BookmarkEntry(path: diagram.path, alias: "Kept")])
         #expect(!store.isBookmarked(note))
         #expect(storage.object(forKey: legacyKey) == nil)
+    }
+
+    private static func migratedStore(_ storage: InMemoryKeyValueStorage) -> BookmarkStore {
+        SettingsMigration.run(on: storage)
+        return BookmarkStore(storage: storage)
     }
 }

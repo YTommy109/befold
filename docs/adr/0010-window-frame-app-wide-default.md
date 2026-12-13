@@ -63,7 +63,7 @@
 - **`WindowFrameStore` に URL を引数に取る API を置かない。** 粒度を doc コメントではなく
   型の形で守る（ファイル単位で読む書き方がコンパイルできない）。
 - **`WindowFrames` は移行しない。** 読み手が 0 になったキーとして
-  `AppStores.retiredDisplayStateKeys` へ入れて削除する。104 件のうちどれを
+  `SettingsMigration.retiredDisplayStateKeys` へ入れて削除する。104 件のうちどれを
   「アプリ全体で 1 個」の値に選ぶかに根拠が無く、選べば必ず 103 件を捨てることになる。
   現役の `WindowFrameLastUserAdjusted` はそのまま使うので、利用者が最後に調整した寸法は残る。
 

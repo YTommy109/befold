@@ -39,7 +39,7 @@ struct AppStores {
 
     init(storage: any KeyValueStorage) {
         self.storage = storage
-        Self.removeRetiredDisplayStateKeys(from: storage)
+        SettingsMigration.run(on: storage)
         sessionStore = SessionStore(storage: storage)
         recentDocumentsStore = RecentDocumentsStore(storage: storage)
         bookmarkStore = BookmarkStore(storage: storage)
@@ -55,36 +55,4 @@ struct AppStores {
         lineNumberDefaults = WindowDefault(storage: storage, key: SettingKeys.showLineNumbers)
         windowFrame = WindowFrameStore(storage: storage)
     }
-
-    /// 永続化をやめた表示状態(スクロール位置・表示モード)が使っていたキーを既存ユーザーの
-    /// defaults から消す。
-    ///
-    /// **移行はしない。** 移行先が無い(永続化そのものをやめた = TASK-565)。読み手が 0 に
-    /// なったキーを残すと、次に同名のキーを再利用したとき誤って読まれる
-    /// (CLAUDE.md「UserDefaults キーの廃止・改名」)。
-    ///
-    /// `ViewerSourceModes` / `SourceDiffEnabled` は、消えた `DisplayModeStore` の
-    /// 一度きり移行が掃除していた旧キー。担い手が消えるのでここへ引き取る。
-    ///
-    /// `WindowFrames` はファイル単位のウィンドウ寸法(TASK-583 で廃止)。**移行しない**——
-    /// 記録は実測 104 件あったが、そのどれを「アプリ全体で 1 個」の値に選ぶかに根拠が無い。
-    ///
-    /// `SidebarCollapsedStates` はファイル単位のサイドバー開閉(TASK-909 で廃止)。**移行しない**——
-    /// `WindowFrames` と同じ理由で、全体の値は `SidebarLastToggledCollapsed` に既にある。
-    static func removeRetiredDisplayStateKeys(from storage: any KeyValueStorage) {
-        for key in retiredDisplayStateKeys {
-            storage.removeObject(forKey: key)
-        }
-    }
-
-    /// テストが同じ一覧を参照できるよう内部可視性にしてある。
-    static let retiredDisplayStateKeys = [
-        "ViewerScrollPositions.rendered",
-        "ViewerScrollPositions.source",
-        "ViewerDisplayModes",
-        "ViewerSourceModes",
-        "SourceDiffEnabled",
-        "WindowFrames",
-        "SidebarCollapsedStates",
-    ]
 }

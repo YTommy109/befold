@@ -55,7 +55,7 @@ struct WindowFrameStoreTests {
     }
 
     /// 旧実装が使っていたファイル単位の辞書は読まない。移行もしないと決めたので
-    /// （`AppStores.retiredDisplayStateKeys` が消す）、値が残っていても影響しない。
+    /// （`SettingsMigration` の版 1 が消す）、値が残っていても影響しない。
     @Test("旧キー WindowFrames が残っていても読まない")
     func ignoresTheRetiredPerFileDictionary() {
         let storage = InMemoryKeyValueStorage()

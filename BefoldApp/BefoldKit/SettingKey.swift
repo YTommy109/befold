@@ -54,6 +54,12 @@ public extension SettingKey where Value == Bool {
     }
 }
 
+public extension SettingKey where Value == Int {
+    static func int(_ name: String, default defaultValue: Int) -> Self {
+        Self(name, default: defaultValue, decode: { $0 as? Int }, encode: { $0 })
+    }
+}
+
 public extension SettingKey where Value == String {
     static func string(_ name: String, default defaultValue: String) -> Self {
         Self(name, default: defaultValue, decode: { $0 as? String }, encode: { $0 })

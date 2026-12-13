@@ -7,10 +7,13 @@ import Foundation
 /// BefoldKit から宣言できない)。キー名の重複と廃止キーとの衝突は
 /// `scripts/check-setting-keys.sh` が両ファイルから名前を拾って検査する。
 public enum SettingKeys {
+    /// `SettingsMigration` が済ませた版。未設定は 0(移行前)。
+    public static let settingsSchemaVersion = AppSetting<Int>.int("SettingsSchemaVersion", default: 0)
+
     // MARK: - ブックマーク
 
     public static let bookmarks = AppSetting<BookmarkLibrary>.json("Bookmarks", default: BookmarkLibrary())
-    /// 旧形式(パスの配列)。読むのは `BookmarkStore` の移行だけで、読んだら消す。
+    /// 旧形式(パスの配列)。読むのは `SettingsMigration` の版 2 だけで、読んだら消す。
     public static let legacyBookmarkedPaths = AppSetting<[String]>.stringArray("BookmarkedPaths")
 
     // MARK: - 検索オプション

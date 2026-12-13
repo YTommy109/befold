@@ -14,16 +14,12 @@ import Foundation
 /// この前提が破れるので、その場合はここを毎回読む形へ戻すこと。
 @MainActor
 public final class BookmarkStore {
-    // 旧形式 `SettingKeys.legacyBookmarkedPaths` は `init` で一度だけ移行し、必ず消す。
-    // `SettingKeys.bookmarks` もエントリの配列順に意味を持たせた(手動の並び。TASK-620.3)ため、
-    // 印の無い値は同じ移行で表示名順へ並べ直す。
-
     private let storage: any KeyValueStorage
     private var cached: BookmarkLibrary?
 
+    /// 旧形式からの移行は `SettingsMigration.run(on:)` が担う。呼び手はこれより先に済ませておく。
     public init(storage: any KeyValueStorage) {
         self.storage = storage
-        Self.migrateIfNeeded(storage: storage)
     }
 
     /// 現在のブックマーク全体。表示や一覧の組み立てはこの値から行う。
@@ -133,21 +129,5 @@ public final class BookmarkStore {
             cached = after
         }
         return result
-    }
-
-    /// 未保存とデコード不能はどちらも空として読む。フィールドは optional でしか足さない方針
-    /// (`BookmarkEntry` の doc)なので、デコード不能は本来到達しない。
-    private static func migrateIfNeeded(storage: any KeyValueStorage) {
-        defer { storage.remove(SettingKeys.legacyBookmarkedPaths) }
-        let stored: BookmarkLibrary
-        if storage.hasValue(SettingKeys.bookmarks) {
-            stored = storage.value(SettingKeys.bookmarks)
-        } else if case let .decoded(paths) = storage.load(SettingKeys.legacyBookmarkedPaths) {
-            stored = BookmarkLibrary.migrated(fromPaths: paths)
-        } else {
-            return
-        }
-        guard stored.hasManualOrder != true else { return }
-        storage.set(stored.orderedManually(), for: SettingKeys.bookmarks)
     }
 }
