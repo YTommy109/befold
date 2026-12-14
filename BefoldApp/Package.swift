@@ -5,6 +5,8 @@ let package = Package(
     name: "befold",
     defaultLocalization: "en",
     platforms: [.macOS("14.2")],
+    // 外部パッケージの版の指定とターゲットの依存は project.yml にも同じものを書く。ずれると
+    // PackageProjectDependencyParityTests が落ちる（TASK-954）。
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.0.0"),
         .package(url: "https://github.com/apple/swift-argument-parser", from: "1.5.0"),

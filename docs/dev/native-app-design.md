@@ -67,8 +67,9 @@ BefoldQuickLook.appex (QuickLook 拡張)
 `CLIInstaller` は `NSAppleScript` を使う本体メニューの実体なので本体側にある。
 
 破れないよう `scripts/check-app-no-cli-dependency.sh` が、`befold` と `BefoldRenderKit` の
-import、`BefoldApp/Package.swift` の `befold` ターゲット、`BefoldApp/project.yml` の
-`befold` ブロックを検査する（pre-commit と CI の両方）。
+import と、`BefoldApp/Package.swift` の `befold` ターゲットを検査する（pre-commit と CI の両方）。
+`BefoldApp/project.yml` の依存は Package.swift と一致することを
+`PackageProjectDependencyParityTests` が見るので、こちらでは見ない（TASK-954）。
 
 ### `BefoldKit` はプラットフォーム非依存に保つ
 

@@ -8,10 +8,11 @@ set -euo pipefail
 # 本体が CLI 実装と ArgumentParser を抱えると、本体の変更が CLI のビルドを巻き込み、
 # 共有すべき型(CLIRequest など)の置き場が BefoldCLI に引っ張られる。共有型は
 # BefoldKit、CLIInstaller は本体に置くのが現在の構造で、依存方向は
-# befold-cli → BefoldCLI → BefoldKit の一方向。「気をつける」では戻るので、次の 3 点を固定する。
+# befold-cli → BefoldCLI → BefoldKit の一方向。「気をつける」では戻るので、次の 2 点を固定する。
 #   (a) befold / BefoldRenderKit の *.swift に import BefoldCLI / ArgumentParser が無い
 #   (b) BefoldApp/Package.swift の befold ターゲットの dependencies に BefoldCLI / ArgumentParser が無い
-#   (c) BefoldApp/project.yml の befold(application)ブロックに target: BefoldCLI が無い
+# project.yml は見ない。依存が Package.swift と一致することを PackageProjectDependencyParityTests が
+# 見るので、(b) が通れば project.yml にも無い（TASK-954）。
 #
 # grep / awk で検索する(rg は GitHub Actions の ubuntu ランナーに入っていない)。
 
@@ -34,23 +35,9 @@ package_block() {
   ' "$1"
 }
 
-# (c) project.yml のトップレベル targets 直下 `  befold:` のうち type: application のブロック。
-yml_app_block() {
-  awk '
-    function flush() { if (buf ~ /type:[[:space:]]*application/) printf "%s", buf; buf = "" }
-    /^  [^ #]/ { flush(); in_block = ($0 ~ /^  befold:[[:space:]]*$/) }
-    /^[^ #]/ { flush(); in_block = 0 }
-    in_block && $0 !~ /^[[:space:]]*#/ { buf = buf $0 "\n" }
-    END { flush() }
-  ' "$1"
-}
-
 find_manifest_violations() {
-  local pkg="$1" yml="$2"
-  package_block "$pkg" | grep -E "\"${FORBIDDEN}\"|package:[[:space:]]*\"swift-argument-parser\"" \
+  package_block "$1" | grep -E "\"${FORBIDDEN}\"|package:[[:space:]]*\"swift-argument-parser\"" \
     | sed 's/^/Package.swift: /' || true
-  yml_app_block "$yml" | grep -E "target:[[:space:]]*BefoldCLI\b|package:[[:space:]]*ArgumentParser\b" \
-    | sed 's/^/project.yml: /' || true
 }
 
 if [[ "${1:-}" == "--self-test" ]]; then
@@ -66,7 +53,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   printf 'import Foundation\nimport BefoldKit\n// import BefoldCLI\nimport BefoldCLIFoo\n' > "$tmp/V.swift"
   [[ -z "$(find_import_violations "$tmp")" ]] || fail "許可ケースの import で鳴っている"
 
-  # (b)(c) 違反ケース。befold 以外のブロックにある BefoldCLI は許可。
+  # (b) 違反ケース。befold 以外のブロックにある BefoldCLI は許可。
   cat > "$tmp/bad-Package.swift" <<'EOP'
         .target(name: "BefoldCLI", dependencies: [.product(name: "ArgumentParser", package: "swift-argument-parser")]),
         .executableTarget(
@@ -81,23 +68,6 @@ if [[ "${1:-}" == "--self-test" ]]; then
             dependencies: ["BefoldCLI"]
         ),
 EOP
-  cat > "$tmp/bad-project.yml" <<'EOP'
-schemes:
-  befold:
-    build:
-      targets:
-        befold: all
-targets:
-  befold:
-    type: application
-    dependencies:
-      - target: BefoldKit
-      - target: BefoldCLI
-  befold-cli:
-    type: tool
-    dependencies:
-      - target: BefoldCLI
-EOP
   cat > "$tmp/ok-Package.swift" <<'EOP'
         .executableTarget(
             name: "befold",
@@ -111,34 +81,17 @@ EOP
             dependencies: ["BefoldCLI"]
         ),
 EOP
-  cat > "$tmp/ok-project.yml" <<'EOP'
-schemes:
-  befold:
-    build:
-      targets:
-        befold: all
-targets:
-  befold:
-    type: application
-    dependencies:
-      - target: BefoldKit
-  befold-cli:
-    type: tool
-    dependencies:
-      - target: BefoldCLI
-EOP
-  out="$(find_manifest_violations "$tmp/bad-Package.swift" "$tmp/bad-project.yml")"
+  out="$(find_manifest_violations "$tmp/bad-Package.swift")"
   grep -q '^Package.swift:' <<< "$out" || fail "Package.swift の BefoldCLI 依存を検知できていない"
-  grep -q '^project.yml:' <<< "$out" || fail "project.yml の BefoldCLI 依存を検知できていない"
-  [[ -z "$(find_manifest_violations "$tmp/ok-Package.swift" "$tmp/ok-project.yml")" ]] \
+  [[ -z "$(find_manifest_violations "$tmp/ok-Package.swift")" ]] \
     || fail "許可ケース(befold-cli や他ブロックの BefoldCLI)で鳴っている"
 
-  echo "self-test OK: import・Package.swift・project.yml の違反を検知し、許可ケースでは鳴らない"
+  echo "self-test OK: import と Package.swift の違反を検知し、許可ケースでは鳴らない"
   exit 0
 fi
 
 violations="$(find_import_violations "$ROOT/BefoldApp/befold" "$ROOT/BefoldApp/BefoldRenderKit")"
-manifest="$(find_manifest_violations "$ROOT/BefoldApp/Package.swift" "$ROOT/BefoldApp/project.yml")"
+manifest="$(find_manifest_violations "$ROOT/BefoldApp/Package.swift")"
 
 if [[ -n "$violations$manifest" ]]; then
   echo "本体アプリ(befold)と BefoldRenderKit は BefoldCLI / ArgumentParser に依存しません:" >&2

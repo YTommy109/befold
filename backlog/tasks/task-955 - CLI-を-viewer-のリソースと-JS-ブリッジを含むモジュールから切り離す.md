@@ -4,7 +4,7 @@ title: CLI を viewer のリソースと JS ブリッジを含むモジュール
 status: To Do
 assignee: []
 created_date: '2026-12-14T02:28:15Z'
-updated_date: '2026-12-14T02:30:57Z'
+updated_date: '2026-12-14T04:15:56Z'
 labels:
   - refactor
   - design-audit
@@ -33,3 +33,9 @@ TASK-948.2 から分けた（AC3）。BefoldKit には、3 つのホストが共
 - [ ] #1 befold-cli が viewer のリソースと JS ブリッジを含むモジュールにリンクしない
 - [ ] #2 befold-cli --check の判定が分割の前後で変わらない
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-14 TASK-954 は、宣言を 2 か所に残して照合テストで落とす形で完了した。同梱の形（BefoldKit・BefoldPDFProbe・BefoldRenderKit を動的 framework として Contents/Frameworks に置く形）は変わっていない。新しい framework を作るなら、project.yml の framework ターゲットと Package.swift の target を両方に足し、依存を一致させる（PackageProjectDependencyParityTests が見る）
+<!-- SECTION:NOTES:END -->
