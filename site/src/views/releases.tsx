@@ -19,7 +19,7 @@ const PAGE_DESCRIPTION: Localized = {
   en: 'Every stable release of befold, newest first. If the latest version has a problem, download an earlier one here and roll back.',
 }
 
-/** 旧バージョンの配信ルート。`public.tsx` の登録と対になる。 */
+/** 旧バージョンの配信ルート。`routes/distribution.ts` の登録と対になる。 */
 export const ARCHIVE_PREFIX = '/releases'
 
 /** 旧バージョンの DMG を取りに行く URL。計測のため必ず Worker 配下を通す。 */

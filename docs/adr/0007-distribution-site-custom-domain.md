@@ -54,7 +54,7 @@ appcast.xml の各エントリは旧ホストの `/dl/` を指している。
 ### 移行の難しさを下げている事実
 
 - `/dl/` と `/appcast*.xml` は R2 を正として読む。無ければ GitHub Releases へ落ちる
-  （`site/src/routes/public.tsx`、`site/src/lib/dist.ts`、
+  （`site/src/routes/distribution.ts`、`site/src/lib/dist.ts`、
   `site/src/lib/github.ts`）。**どちらの経路もホスト名に依存しない**ため、
   同一 Worker が応答する限り旧ホストでも新ドメインでも同じ内容を返せる。
 - サイト側の絶対 URL は原則リクエスト origin 由来で、ホスト名のハードコードは
@@ -74,7 +74,7 @@ appcast.xml の各エントリは旧ホストの `/dl/` を指している。
   （`site/src/lib/referrer.ts`）、`selfHost` には呼び出し元がリクエストホストを
   そのまま渡す（`site/src/events.ts`）。このままホストが 2 つになると、
   旧ホスト → 新ドメインの遷移が「外部参照元」として D1 に記録される。
-- **appcast のキャッシュキーがリクエスト URL 全体。** `site/src/routes/public.tsx` は
+- **appcast のキャッシュキーがリクエスト URL 全体。** `site/src/routes/distribution.ts` は
   `new URL(c.req.url).toString()` をキーにするため、ホストごとに独立したキャッシュに
   なる。内容は同一なので不整合は起きないが、キャッシュ効率は 2 分割される。
 - **ダッシュボード保護の前提コメントが古い。** `site/wrangler.toml` と
@@ -134,7 +134,7 @@ appcast.xml の各エントリは旧ホストの `/dl/` を指している。
 （allow-list）ことで、列挙漏れは「リダイレクトされない」= 安全側に倒れる。
 
 `/download` はリダイレクトしない。LP 由来のダウンロード計測（`source:'lp'`、
-`site/src/routes/public.tsx`）が 301 を挟むことで別ホストの計測へ散るのを避ける。
+`site/src/routes/distribution.ts`）が 301 を挟むことで別ホストの計測へ散るのを避ける。
 
 LP を言語ごとの URL（`/en`・`/en/features`）に分けた。これにより、列挙を
 必要とする場所が 5 つ（ルート登録・この 301・sitemap・hreflang・`og:locale`）に
@@ -217,7 +217,7 @@ staging の存在意義は「本番にしか存在しない条件を本番の前
 
 - **旧ホストは無期限に生き続ける。** Worker のルーティングは常に 2 ホストを想定した
   ものになり、テストもホスト非依存であることを前提に書く必要がある。
-- appcast のキャッシュがホストごとに分かれる（`site/src/routes/public.tsx`）。
+- appcast のキャッシュがホストごとに分かれる（`site/src/routes/distribution.ts`）。
   内容は同一なのでユーザーへの影響は無いが、オリジンへの到達回数は増える。
 - 計測データに移行前後の断層が残る。参照元の集計（`site/src/analytics/breakdowns.ts` の
   `breakdown(db,'referrer')`）は、自己ホスト集合を入れる前に記録された旧ホスト →
