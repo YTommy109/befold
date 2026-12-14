@@ -50,7 +50,7 @@ extension ViewerToolbarController {
         let label = ViewerCommandTitles.diff(isShown: isShown)
         control.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
         control.setAccessibilityLabel(label)
-        Self.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
+        ToolbarSegmentControls.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
         item.toolTip = label
         item.menuFormRepresentation?.title = label
     }
@@ -60,41 +60,11 @@ extension ViewerToolbarController {
     func applyDiffLayoutState(to item: NSToolbarItem) {
         guard let host, let control = item.view as? NSSegmentedControl else { return }
         control.isEnabled = host.capabilities.canToggleDiffLayout
-        Self.setToggleSegment(control, symbol: Self.diffLayoutSymbol, isOn: host.isDiffLayoutSideBySide)
-    }
-
-    /// オン・オフのセグメントへ状態を反映する。1 区画のセグメントは選択中のアイコンを白で描き、
-    /// 地のグレーに埋もれる(macOS 27 で実測。モード切替の選択は黒のまま)。選択中だけ文字色で塗った
-    /// 画像に差し替えて、モード切替の選択と見た目を揃える。
-    static func setToggleSegment(_ control: NSSegmentedControl, symbol: String, isOn: Bool) {
-        control.setSelected(isOn, forSegment: 0)
-        let label = control.accessibilityLabel() ?? ""
-        control.setImage(isOn ? selectedSymbolImage(symbol) : symbolImage(symbol, label: label), forSegment: 0)
-    }
-
-    /// 選択中のオン・オフセグメントのアイコン。文字色(外観に追従する動的色)で塗る。
-    private static func selectedSymbolImage(_ symbol: String) -> NSImage {
-        let key = symbol + "#selected"
-        if let cached = symbolImages[key] { return cached }
-        let image = symbolImage(symbol, label: "")
-            .withSymbolConfiguration(.init(paletteColors: [.labelColor]))!
-        symbolImages[key] = image
-        return image
-    }
-
-    /// セグメントのアイコン。`refreshToolbarState` は再読込のたびに走るため、
-    /// シンボル名ごとに 1 枚だけ作って使い回す。
-    private static var symbolImages: [String: NSImage] = [:]
-
-    /// シンボル名ごとに 1 枚だけ作って使い回すため、同じシンボルからは常に同一インスタンスが
-    /// 返る。テストはこの同一性でアイテムへの反映を確かめる。
-    /// 共有物なので説明は作成時の `label` のまま書き換えない(窓ごとに違う状態を載せると、
-    /// 別の窓の状態が読み上げられる)。状態で変わる説明はボタン側へ付ける。
-    static func symbolImage(_ symbol: String, label: String) -> NSImage {
-        if let cached = symbolImages[symbol] { return cached }
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)!
-        symbolImages[symbol] = image
-        return image
+        ToolbarSegmentControls.setToggleSegment(
+            control,
+            symbol: Self.diffLayoutSymbol,
+            isOn: host.isDiffLayoutSideBySide
+        )
     }
 
     /// 行番号アイテムの有効/無効・オンオフ表示・ツールチップを現在の表示状態に合わせて反映する。
@@ -103,7 +73,11 @@ extension ViewerToolbarController {
         let canToggle = host.capabilities.canToggleLineNumbers
         control.isEnabled = canToggle
         // 設定はレンダリング表示中も残るが、行番号を出せない間はオンに見せない(押せないのに選択中に見える)。
-        Self.setToggleSegment(control, symbol: "list.number", isOn: canToggle && host.store.showLineNumbers)
+        ToolbarSegmentControls.setToggleSegment(
+            control,
+            symbol: "list.number",
+            isOn: canToggle && host.store.showLineNumbers
+        )
         item.toolTip = ViewerCommandTitles.lineNumbers(isShown: host.store.showLineNumbers)
         control.setAccessibilityLabel(item.toolTip)
         item.menuFormRepresentation?.title = item.toolTip ?? item.label
@@ -117,7 +91,11 @@ extension ViewerToolbarController {
         let isBookmarked = host.isBookmarked
         let label = ViewerCommandTitles.bookmark(isBookmarked: isBookmarked)
         control.setAccessibilityLabel(label)
-        Self.setToggleSegment(control, symbol: isBookmarked ? "bookmark.fill" : "bookmark", isOn: isBookmarked)
+        ToolbarSegmentControls.setToggleSegment(
+            control,
+            symbol: isBookmarked ? "bookmark.fill" : "bookmark",
+            isOn: isBookmarked
+        )
         item.toolTip = label
     }
 }
