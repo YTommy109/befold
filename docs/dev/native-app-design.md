@@ -163,7 +163,7 @@ BefoldApp/
 ├── BefoldCore/                 # CLI と 3 つのホストが共有する核（com.degino.befold.core）。
 │   │                           # BefoldKit が再公開する。CLI はここにだけリンクする（TASK-955）
 │   ├── ContentLoader.swift / ViewerLoadPipeline.swift  # 読込可否・種別分岐
-│   ├── FileReading.swift / StringChunkReader.swift      # 読込抽象化・チャンク読み
+│   ├── FileReading.swift / StringChunkReader.swift / ChunkBoundary.swift  # 読込抽象化・チャンク読み・種別ごとの区切り方
 │   ├── FileType.swift              # 拡張子→種別マッピングとレンダリング可否判定
 │   ├── XSLStylesheetResolver.swift # XML に添えられた .xsl の探索と読み出し（XSLT 表示）
 │   ├── JapaneseLawStylesheet.swift # 法令標準XML の判定と内蔵 XSL の供給
