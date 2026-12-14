@@ -1,4 +1,4 @@
-import BefoldKit
+import BefoldCore
 import Foundation
 import Testing
 

@@ -13,7 +13,7 @@ Swift 側の**読み込み**（チャンク分割・エンコーディング・�
 
 ## FileType — 種別・レンダラ・同梱アセット対応
 
-`BefoldApp/BefoldKit/FileType.swift`。`enum FileType` は 8 ケース（`mmd /
+`BefoldApp/BefoldCore/FileType.swift`。`enum FileType` は 8 ケース（`mmd /
 markdown / svg / html / csv(delimiter:) / image(mimeType:) / pdf /
 code(language:)`）。plaintext は独立ケースではなく `.code(language: "plaintext")`
 として表現する。拡張子→種別は `typeByExtension`（唯一の情報源）で決まり、未知
@@ -44,7 +44,7 @@ code(language:)`）。plaintext は独立ケースではなく `.code(language: 
 
 ## 読み込み側の 3 分類（概要）
 
-`BefoldApp/BefoldKit/ViewerLoadPipeline.load(...)` が種別を 3 つに分けて `Outcome`
+`BefoldApp/BefoldCore/ViewerLoadPipeline.load(...)` が種別を 3 つに分けて `Outcome`
 （`.missing` / `.chunked` / `.full`）を返す。詳細は
 [テキスト読み込みデータフロー](./text-loading-dataflow.md)。
 

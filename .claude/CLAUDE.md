@@ -27,16 +27,17 @@ macOS 向けのドキュメント・ダイアグラムビューアアプリ。
 | ターゲット | 責務 |
 |---|---|
 | `befold/` | 本体アプリ（AppKit + SwiftUI）。`App/`（ライフサイクル・ウィンドウ管理・各種永続化ストア）、`Viewer/`（`DocumentSource` / `ViewerStore` / `ViewerWebView` / サイドバー・検索）、`FileWatching/`（`FileWatcher` / `Debouncer`）、`Updates/`（`UpdateChannel`） |
-| `BefoldKit/` | コアロジック＋レンダリングアセット（`ContentLoader` / `FileType` / `ViewerBridge` / `RendererFeatures` ほか、`Resources/` に viewer.html・mermaid・markdown-it 等を同梱） |
+| `BefoldKit/` | レンダリングアセットと JS ブリッジ（`ViewerBridge` / `RendererFeatures` ほか、`Resources/` に viewer.html・mermaid・markdown-it 等を同梱） |
+| `BefoldCore/` | CLI と 3 つのホストが共有する核（`FileType` / `ViewerLoadPipeline` / CLI のワイヤ型 / 設定キーほか）。`BefoldKit` が `@_exported import` で再公開し、CLI はここにだけリンクする（TASK-955） |
 | `BefoldPDFProbe/` | PDF の解釈（`PDFDocument` の生成）だけを持つ最小の層。PDFKit を要する判定を `BefoldKit` から隔離する（TASK-598） |
 | `BefoldRenderKit/` | 描画エンジン `ViewerRenderer`（WKWebView ドライバ）。本体アプリと QuickLook 拡張で共有 |
 | `BefoldQuickLook/` | QuickLook 拡張（appex）。`ViewerRenderer` を直接使い 1 回描画 |
-| `BefoldCLI/` / `befold-cli/` | CLI のコマンド定義（ArgumentParser）と `befold` 実行ファイル。本体は依存しない（本体と共有する型は `BefoldKit`、`CLIInstaller` は本体側） |
+| `BefoldCLI/` / `befold-cli/` | CLI のコマンド定義（ArgumentParser）と `befold` 実行ファイル。本体は依存しない（本体と共有する型は `BefoldCore`、`CLIInstaller` は本体側） |
 | `BefoldTestSupport/` / `befoldTests/` / `befoldWebKitTests/` / `befoldPDFTests/` / `befoldCLITests/` | テスト共有ヘルパーと Swift Testing テスト（置き分けはテスト規約の節） |
 
 - ファイル変更は `FileWatcher → DocumentSource → ViewerRenderer(evaluateJavaScript)` の
   同一プロセス内伝搬で反映する。
-- CLI 起動は `befold-cli → BefoldCLI → befold.app` で伝搬する。依存は `befold-cli → BefoldCLI → BefoldKit` の一方向で、本体（`befold`）は `BefoldCLI` / ArgumentParser を import しない（`scripts/check-app-no-cli-dependency.sh` が検査）。
+- CLI 起動は `befold-cli → BefoldCLI → befold.app` で伝搬する。依存は `befold-cli → BefoldCLI → BefoldCore` の一方向で、本体（`befold`）は `BefoldCLI` / ArgumentParser を import しない（`scripts/check-app-no-cli-dependency.sh` が検査）。
 - 自動アップデートは Sparkle 2（`AppDelegate` が保持する `AppUpdaterController` が `SPUStandardUpdaterController` を持つ）。
 
 ## 技術スタック
@@ -86,7 +87,7 @@ SPM がディレクトリを走査するため通ってしまい、`.app` バン
 ビルドされていないとは限らない。反映を確かめるなら
 `Contents/MacOS/befold` と `Contents/Frameworks/*.framework` の**更新時刻**を見る。
 
-**`strings` で確認するときはメイン実行体だけを見ない。** BefoldRenderKit / BefoldKit の
+**`strings` で確認するときはメイン実行体だけを見ない。** BefoldRenderKit / BefoldKit / BefoldCore の
 コードは `Contents/Frameworks/<名前>.framework` 側に入るため、メイン実行体を探して
 「入っていない」と誤結論する（実測で 1 回やった。診断ログは framework 側にあった）。
 

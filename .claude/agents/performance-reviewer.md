@@ -27,7 +27,7 @@ tools: Read, Grep, Glob, Bash
 差分がパフォーマンスに無関係なら「対象なし」と報告して終える。
 
 - `BefoldApp/befold/FileWatching/` 配下（`FileWatcher`, `Debouncer`）
-- `BefoldApp/BefoldKit/StringChunkReader.swift`, `ContentLoader.swift`, `ViewerLoadPipeline.swift`
+- `BefoldApp/BefoldCore/StringChunkReader.swift`, `ContentLoader.swift`, `ViewerLoadPipeline.swift`
 - `BefoldApp/befold/Viewer/ViewerStore.swift`（`ViewerStore+*.swift` を含む）, `ViewerWebView.swift`
 - `BefoldApp/BefoldRenderKit/` 配下（`ViewerRenderer` ほか `evaluateJavaScript` を呼ぶ層）
 

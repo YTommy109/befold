@@ -3,7 +3,7 @@
  * 検証するためのパーサ。
  *
  * 拡張子の単一情報源は Swift 側の `FileType.typeByExtension`
- * （BefoldApp/BefoldKit/FileType.swift）であって、この表ではない。
+ * （BefoldApp/BefoldCore/FileType.swift）であって、この表ではない。
  * ここに書いた一覧は表示用の並び・ラベルを与えるだけで、拡張子の集合が
  * Swift 側とずれたら test/file-types.test.ts が落ちる。
  */

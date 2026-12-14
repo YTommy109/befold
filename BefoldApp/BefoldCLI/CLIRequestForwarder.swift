@@ -1,5 +1,5 @@
 import AppKit
-import BefoldKit
+import BefoldCore
 import Foundation
 
 /// CLI 起動時、既に起動中の befold インスタンスがあればそちらへ要求を転送する。

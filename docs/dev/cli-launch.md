@@ -15,7 +15,7 @@ CLI は 2 つのターゲットに分かれる。
 | `befold-cli`（実行ファイル） | `BefoldApp/befold-cli/` | `BefoldCLIEntryPoint.run()` を呼ぶだけの薄い入口 |
 | `BefoldCLI`（ライブラリ） | `BefoldApp/BefoldCLI/` | コマンド定義（ArgumentParser）と送信側の関心すべて（宛先探索・起動・再送・ACK 待ち・`--check` / `--bookmark`）。本体 GUI はリンクしない |
 
-ワイヤ表現（`CLIRequest` / `CLIOpenOptions` / `CLIRequestWire`）は `BefoldKit` にあり、
+ワイヤ表現（`CLIRequest` / `CLIOpenOptions` / `CLIRequestWire`）は `BefoldCore` にあり、
 送信側（`BefoldCLI`）と受信側（本体）の両方が参照する。本体 GUI の受信は
 `BefoldApp/befold/App/AppCLIRequestReceiver.swift`。
 
@@ -110,11 +110,11 @@ flowchart TD
 
 引数変換の境界は `OpenCLIOptions`（`BefoldCLI/OpenCLIOptions.swift`）。
 ArgumentParser 依存の Flag を、`cliOpenOptions` プロパティで ArgumentParser 非依存
-の `CLIOpenOptions`（BefoldKit）へ変換する。3 値意味論（nil = 保存済み設定を維持）。
+の `CLIOpenOptions`（BefoldCore）へ変換する。3 値意味論（nil = 保存済み設定を維持）。
 
 ## ワイヤプロトコル
 
-要求型 `CLIRequest`（`BefoldKit/CLIRequest.swift`）:
+要求型 `CLIRequest`（`BefoldCore/CLIRequest.swift`）:
 
 ```swift
 enum CLIRequest: Equatable, Codable, Sendable {
@@ -147,7 +147,7 @@ Codable 適合がワイヤ表現の唯一の情報源。
   ファイルへ切り替えても保たれる（TASK-941）。表示の側（レンダリング / ソース）はこの起動限りの上書きとして
   記憶へ書かない。
 
-シリアライズ層 `CLIRequestWire`（`BefoldKit/CLIRequestWire.swift`）:
+シリアライズ層 `CLIRequestWire`（`BefoldCore/CLIRequestWire.swift`）:
 
 - 通知名: `requestNotificationName = "dev.befold.cli.openRequest"`、
   `ackNotificationName = "dev.befold.cli.openRequestAck"`

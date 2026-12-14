@@ -75,7 +75,7 @@ custom_rules:
   # テストは実 WebView を要る統合テスト（実 JS の実行・KVC の読み出し）が作るため対象外。
   webview_creation_outside_webkit_layer:
     name: "WebKit 層以外での WKWebView 生成"
-    included: "BefoldApp/(befold|BefoldKit|BefoldCLI|BefoldRenderKit|BefoldQuickLook)/.*\\.swift$"
+    included: "BefoldApp/(befold|BefoldCore|BefoldKit|BefoldCLI|BefoldRenderKit|BefoldQuickLook)/.*\\.swift$"
     excluded:
       - "BefoldApp/BefoldRenderKit/ViewerWebViewFactory\\.swift$"
     regex: 'WKWebView\('
@@ -93,7 +93,7 @@ custom_rules:
   # テストは fixture 生成で `PDFDocument()` を直接使うため対象外にしてある。
   pdf_document_creation_outside_probe:
     name: "PDFDataProbe 以外での PDFDocument 生成"
-    included: "BefoldApp/(befold|BefoldKit|BefoldCLI|BefoldRenderKit|BefoldQuickLook)/.*\\.swift$"
+    included: "BefoldApp/(befold|BefoldCore|BefoldKit|BefoldCLI|BefoldRenderKit|BefoldQuickLook)/.*\\.swift$"
     regex: 'PDFDocument\(data:'
     # コメントで規約を説明するときに `PDFDocument(data:)` と書けるよう、
     # 型名として現れた場合だけを見る（doc コメントで自分自身が鳴ると、

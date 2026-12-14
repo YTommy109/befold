@@ -24,7 +24,7 @@ public typealias SessionSetting<Value: Sendable> = SettingKey<Value, SettingScop
 
 /// 設定 1 つの宣言: 保存先のキー名・既定値・範囲・保存形式との変換。
 ///
-/// 宣言は `SettingKeys`(BefoldKit とアプリの 2 ファイル)にだけ置く。読み書きは
+/// 宣言は `SettingKeys`(BefoldCore とアプリの 2 ファイル)にだけ置く。読み書きは
 /// `KeyValueStorage` の拡張が行い、未設定(キーが無い)・型違い・読めない値は
 /// すべて既定値として読む。
 public struct SettingKey<Value: Sendable, Scope: SettingScope>: Sendable {

@@ -52,6 +52,10 @@ BefoldQuickLook.appex (QuickLook 拡張)
 描画エンジン `ViewerRenderer`（+ `viewer.html`）は `BefoldRenderKit` に切り出し、
 本体アプリの `ViewerWebView` と QuickLook 拡張の双方から共有する。
 コアロジックとレンダリングアセットは `BefoldKit` に置き、各ターゲットから参照する。
+そのうち CLI も使う核（`FileType`・`ViewerLoadPipeline`・CLI のワイヤ型・設定キーなど）は
+`BefoldCore` に分けてあり、`BefoldKit` が `@_exported import` で再公開する。本体・QuickLook 拡張・
+`BefoldRenderKit` は `import BefoldKit` だけで両方を使う。CLI がリンクするのは、viewer のリソースと
+JS ブリッジを持たない `BefoldCore` だけである（TASK-955）。
 
 ファイル変更は `FileWatcher → DocumentSource → evaluateJavaScript` という
 同一プロセス内の伝搬で反映する（詳細は
@@ -59,10 +63,10 @@ BefoldQuickLook.appex (QuickLook 拡張)
 
 ### 本体は `BefoldCLI` / ArgumentParser に依存しない
 
-依存は `befold-cli → BefoldCLI → BefoldKit` の一方向で、本体（`befold`）と
+依存は `befold-cli → BefoldCLI → BefoldCore` の一方向で、本体（`befold`）と
 `BefoldRenderKit` は `BefoldCLI` も ArgumentParser も import しない。本体と CLI が
 共有する型（`CLIOpenOptions` / `CLISortOrderOption` / `CLIRequest` / `CLIRequestWire` /
-`AppBundle` / `AppVersion`）は `BefoldKit` に置く。ArgumentParser への適合
+`AppBundle` / `AppVersion`）は `BefoldCore` に置く。ArgumentParser への適合
 （`CLISortOrderOption` の `ExpressibleByArgument`）は `BefoldCLI` 側の extension に残す。
 `CLIInstaller` は `NSAppleScript` を使う本体メニューの実体なので本体側にある。
 
@@ -70,13 +74,15 @@ BefoldQuickLook.appex (QuickLook 拡張)
 import と、`BefoldApp/Package.swift` の `befold` ターゲットを検査する（pre-commit と CI の両方）。
 `BefoldApp/project.yml` の依存は Package.swift と一致することを
 `PackageProjectDependencyParityTests` が見るので、こちらでは見ない（TASK-954）。
+`befold-cli` の推移的な依存に `BefoldKit` が無いことは `CLIDependencyIsolationTests` が見る（TASK-955）。
 
 ### `BefoldKit` はプラットフォーム非依存に保つ
 
-`BefoldKit` は本体アプリ・QuickLook 拡張・CLI の 3 つが共有するコアロジック層で、
+`BefoldKit` と `BefoldCore` は本体アプリ・QuickLook 拡張・CLI が共有するコアロジック層で（CLI が使うのは `BefoldCore` だけ）、
 **AppKit / SwiftUI / WebKit を import しない**。UI フレームワークが要る処理は
 `BefoldRenderKit` か `befold` へ置く。依存は 1 つ入るたびに外すコストが上がるため、
 「気をつける」ではなく import の一覧そのものを固定する。
+`BefoldCore` も同じ検査を受ける（`scripts/check-befoldkit-platform-free.sh`）。
 
 前例は `OpenDisposition`（TASK-594）。修飾キーと「開き方」の対応表そのものは
 `BefoldKit/OpenDisposition.swift` の `OpenDisposition(commandKey:shiftKey:)` に閉じたまま、
@@ -154,23 +160,30 @@ BefoldApp/
 │                               # 外に置くため SPM / XcodeGen の除外指定が要らない（TASK-623）。
 │                               # 型検査は viewer-test/tsconfig.json（本体を extends）で
 │                               # npm run typecheck:viewer-test が担当
-├── BefoldKit/                  # コアロジック＋レンダリングアセット（com.degino.befold.kit）
+├── BefoldCore/                 # CLI と 3 つのホストが共有する核（com.degino.befold.core）。
+│   │                           # BefoldKit が再公開する。CLI はここにだけリンクする（TASK-955）
 │   ├── ContentLoader.swift / ViewerLoadPipeline.swift  # 読込可否・種別分岐
 │   ├── FileReading.swift / StringChunkReader.swift      # 読込抽象化・チャンク読み
 │   ├── FileType.swift              # 拡張子→種別マッピングとレンダリング可否判定
 │   ├── XSLStylesheetResolver.swift # XML に添えられた .xsl の探索と読み出し（XSLT 表示）
 │   ├── JapaneseLawStylesheet.swift # 法令標準XML の判定と内蔵 XSL の供給
+│   ├── CLIRequest.swift / CLIRequestWire.swift / CLIOpenOptions.swift  # CLI → 本体の要求とワイヤ表現
+│   ├── KeyValueStorage.swift / SettingKey.swift / SettingKeys.swift  # 設定の置き場の
+│   │                               # プロトコルと、型付きのキー定義（ADR 0014）
+│   ├── SettingsMigration.swift     # 保存済みの設定を版数付きの表で 1 度ずつ移行する
+│   ├── PathKeyedEntry.swift        # ファイルごとの値 1 件（並びに意味を持たせ、配列で保存する）
+│   ├── WindowDefault.swift         # 窓ごとのライブ値に対する保存値（出発点と書き込み専用の記録口）
+│   ├── BundleAccessor.swift        # `Bundle.befoldCoreResources`（japanese-law.xsl の置き場）
+│   └── Resources/                  # japanese-law.xsl（--check の判定にも要るため核に置く）
+├── BefoldKit/                  # レンダリングアセットと JS ブリッジ（com.degino.befold.kit）
+│   ├── BefoldCoreExport.swift      # `@_exported import BefoldCore`
+│   ├── RejectReason+Localized.swift # 拒否理由の表示文言（Localizable.xcstrings はここにある）
 │   ├── ViewerXSLTBridge.swift      # XSLT 表示の Swift → JS 契約（type トークン・payload）
 │   ├── ViewerBridge.swift          # Swift → JS（関数名・注入スクリプトの組み立て）
 │   ├── ViewerBridgeMessage.swift   # JS → Swift（メッセージ名・ペイロードキーの契約）
 │   │                               # （`referenceContextMenu` 等のブリッジメッセージ名はここ）
 │   ├── ViewerDiffLayout.swift      # git 差分表示のレイアウト（inline / side-by-side）
 │   ├── ViewerRenderOptions.swift   # render() に毎回添える表示オプションのスナップショット
-│   ├── KeyValueStorage.swift / SettingKey.swift / SettingKeys.swift  # 設定の置き場の
-│   │                               # プロトコルと、型付きのキー定義（ADR 0014）
-│   ├── SettingsMigration.swift     # 保存済みの設定を版数付きの表で 1 度ずつ移行する
-│   ├── PathKeyedEntry.swift        # ファイルごとの値 1 件（並びに意味を持たせ、配列で保存する）
-│   ├── WindowDefault.swift         # 窓ごとのライブ値に対する保存値（出発点と書き込み専用の記録口）
 │   ├── OpenDisposition.swift       # 修飾キー→「開き方」(現在タブ/新規タブ/新規ウィンドウ)の対応表。
 │   │                               # JS ブリッジ経由のクリック・直接 HTML モードの
 │   │                               # decidePolicyFor・サイドバーの行クリック / ⌘Return が
@@ -198,8 +211,8 @@ BefoldApp/
 ├── BefoldCLI/                  # CLI 本体（コマンド定義・起動・要求転送・ワイヤ表現）
 ├── befold-cli/                 # CLI 実行ファイル（befold コマンド。Contents/MacOS/befold-cli）
 │                               # 中身は BefoldCLIEntryPoint を呼ぶだけの薄い入口
-├── BefoldTestSupport/          # テスト共有ヘルパー（依存は Foundation・Testing・BefoldKit）
-├── befoldTests/                # 本体・BefoldKit・BefoldRenderKit の単体テスト（Swift Testing）
+├── BefoldTestSupport/          # テスト共有ヘルパー（依存は Foundation・Testing・BefoldCore）
+├── befoldTests/                # 本体・BefoldCore・BefoldKit・BefoldRenderKit の単体テスト（Swift Testing）
 │                               # （機能プリセット・バッジもここ）
 ├── befoldWebKitTests/          # 実 WKWebView にロードさせるテスト（QuickLook 1 回描画もここ）
 │                               # befold に依存しないので PDFView は作れない
@@ -216,8 +229,8 @@ BefoldApp/
 |---|---|
 | `AppDelegate` | アプリライフサイクルの起点と、メニュー/レスポンダチェーンから呼ばれる `@objc` アクションの受け口。依存の合成と各コーディネータへの転送だけを行い、実装は持たない |
 | `AppStores` | アプリ全体で 1 個ずつ持つ永続化ストアと表示設定の束。束ねた 1 個を配ることで「全体で共有」を構造として保つ。設定の置き場（`KeyValueStorage`。本番は `AppDelegate` が渡す `UserDefaults.standard`）を受け取り、全ストアへ配る |
-| `SettingKeys`（BefoldKit の `SettingKeys.swift` とアプリの `SettingKeys+App.swift`） | 保存する設定の宣言（キー名・既定値・範囲・保存形式との変換）。ストアは `storage.value(_:)` / `storage.set(_:for:)` で読み書きし、未設定・型違い・知らない値はどれも既定値として読む。直の読み書きとキー名の重複は `scripts/check-setting-keys.sh` が落とす（ADR 0014） |
-| `SettingsMigration`（BefoldKit） | 保存済みの設定を今の形へ写す移行の表。段の並びの添字 + 1 が版数で、済んだ版を `SettingsSchemaVersion` に記録し、それより後の段だけを 1 度ずつ実行する。版 1 は永続化をやめた表示状態の廃止キー 7 本の削除、版 2 はブックマークの移行、版 3 はズーム倍率の旧辞書 `ViewerZoomLevels` を `ViewerZoomHistory` へ写す移行（旧形式に書いた時刻が無いのでパス順に並べる。TASK-945.5）。`AppStores` の生成時と、CLI が本体未起動のまま `--bookmark` でブックマークを書き込む前の 2 か所で、ストアを作る前に呼ぶ。新しい移行は末尾に段を足す（並べ替え・削除はしない）。ダウングレードは想定しない（TASK-945.4） |
+| `SettingKeys`（BefoldCore の `SettingKeys.swift` とアプリの `SettingKeys+App.swift`） | 保存する設定の宣言（キー名・既定値・範囲・保存形式との変換）。ストアは `storage.value(_:)` / `storage.set(_:for:)` で読み書きし、未設定・型違い・知らない値はどれも既定値として読む。直の読み書きとキー名の重複は `scripts/check-setting-keys.sh` が落とす（ADR 0014） |
+| `SettingsMigration`（BefoldCore） | 保存済みの設定を今の形へ写す移行の表。段の並びの添字 + 1 が版数で、済んだ版を `SettingsSchemaVersion` に記録し、それより後の段だけを 1 度ずつ実行する。版 1 は永続化をやめた表示状態の廃止キー 7 本の削除、版 2 はブックマークの移行、版 3 はズーム倍率の旧辞書 `ViewerZoomLevels` を `ViewerZoomHistory` へ写す移行（旧形式に書いた時刻が無いのでパス順に並べる。TASK-945.5）。`AppStores` の生成時と、CLI が本体未起動のまま `--bookmark` でブックマークを書き込む前の 2 か所で、ストアを作る前に呼ぶ。新しい移行は末尾に段を足す（並べ替え・削除はしない）。ダウングレードは想定しない（TASK-945.4） |
 | `WindowDefault` | 窓の設定の保存値 1 つ（ADR 0002「窓の状態」）。受け取るキーは窓の出発点の範囲のものだけで、保存値は生成時に 1 回読んで覚える。窓には `binding()` で窓ごとに作る出発点と、読み取りを持たない記録口（`WindowDefaultRecording`）だけを渡す。同じ値の記録は書き込まない。見出しジャンプ・サイドバー開閉・行番号はこの型をそのまま使い、サイドバー表示 4 値と窓の大きさはこの型を組み合わせる |
 | `ActiveViewerProvider` | 「いま操作対象のビューアウィンドウ」を引く手続きの定義点（Quick Open パネル表示中も `NSApp.mainWindow` が元ウィンドウを指す前提をここだけに置く） |
 | `DocumentOpener` | URL をビューアウィンドウで開く唯一の入口。逐次化・ディレクトリ判定（実 FS）・ファイル選択パネル。ディレクトリは中のファイルへ解決せず、その一覧を出す窓（`DocumentlessWindows.openFolder`）で開く（ADR 0013 決定 5） |
@@ -240,7 +253,7 @@ BefoldApp/
 | `MainMenuBuilder` | メインメニューをコードで構築。トップレベルは App / File / Edit / View / Bookmarks / Window / Help の 7 つで、ブックマークは追加・削除のトグルと一覧を 1 つのメニューに集約する（TASK-535）。一覧は `BookmarksMenuController` が表示直前に作り直すが、**固定部（トグルと「ブックマークを編集…」）は組み立て時にも `addBookmarksFixedItems(to:)` で置く**——`MenuShortcutCatalog.snapshot` は `NSApp.mainMenu` へ設定する前のメニュー木から取るため、delegate が作る項目は Help のショートカット一覧に載らない。「ブックマークを編集…」のキーは ⇧⌘D（TASK-620.4）。キーの文字は ⌘D のトグルと同じ `BookmarkShortcut.keyEquivalent` から取る。TASK-536.1 では Help の一覧と紹介サイトのショートカット検証に載る項目が増えるのを避けてキー等価を付けていなかったが、入口がメニューだけでは遠いので方針を改めた |
 | `MenuShortcutCatalog` / `HelpShortcutSections` | Help > キーボードショートカット に並べる一覧の組み立て。メニュー由来は `NSMenu` から抽出し、メニューを経由しない操作は `ViewerShortcutCatalog` / `SidebarShortcutCatalog` / `QuickOpenShortcutCatalog` から引く。キー表記の組み立ては `ShortcutKey` に集約し、一覧と実装のずれは各カタログの突合テストで落とす。ビューア内の一覧はスクロールのキーに加え、文書内ジャンプの Enter / ⇧Return と、検索バー・ジャンプバーを閉じる Esc を載せる |
 | `RecentDocumentsStore` / `RecentDocumentsMenuController` | 最近使ったファイルを UserDefaults に自前で永続化しメニュー描画（ad-hoc 署名では OS 標準の Recent Documents が更新のたびにリセットされるため） |
-| `BookmarkStore` / `BookmarkLibrary`（BefoldKit） | ブックマークの永続化。値は `BookmarkLibrary`（エントリ = 正規化パス + 任意の別名 + 所属フォルダーの名前列、フォルダー = 名前列 + 展開状態）で、UserDefaults キー `Bookmarks` に JSON で 1 つ。純粋な操作（追加・削除・別名・rename 追随・フォルダーの作成/改名/削除/移動/展開状態）は値型 `BookmarkLibrary` にあり（同じ親の下でフォルダー名は一意、削除は配下を親へ繰り上げる、記録の無い所属はルート扱いで読む）、`BookmarkStore` は「読む → 1 操作 → 書く」の薄い層。**フォルダー（ディレクトリ）はブックマークできない**（ウィンドウ側のトグルがフォルダー一覧の表示中は無効なのと同じ仕様）。規則は `BookmarkStore.canBookmark` の 1 つで、パスを外から受け取る入口（Bookmark Editor へのドロップ・`befold --bookmark`）がこれで弾く。CLI は GUI へ転送する前に弾く（転送先はパスを判定しない）。以前の版で追加されたフォルダーのブックマークは消さずに表示し続ける（TASK-621）。`BookmarkEntry.url` は `URL(filePath:directoryHint:)` で作りファイルシステムを見ない（`URL(fileURLWithPath:)` は stat するため、表示・ソート・Quick Open の候補収集のたびにブックマーク先を見に行っていた。TASK-620.1）。デコード済みの値をメモリに持ち、自分の書き込みで更新する——前提は「同一プロセスの writer はこのインスタンスだけ」（`AppStores` が 1 個、CLI は GUI 起動中は転送）。**エントリの配列順が各フォルダー内の並び**（手動の並び）で、追加は末尾、並び替えは `move(_:to:before:)`（兄弟の直前、兄弟が行き先に居なければ末尾）、別名や rename 追随では位置を変えない。手動の並びを知らない版が書いた値は `hasManualOrder` を持たず（nil）、表示名順で見せていたので、`SettingsMigration` の版 2 の段で `orderedManually()`（表示名順へ安定ソートして印を付ける）を保存する。旧キー `BookmarkedPaths`（パス配列）からの変換も同じ移行の中で行い、旧キーは移行の有無にかかわらず削除する（TASK-536.1 / TASK-620.3）。移行は版数で 1 度だけ走るので、移行後に古い版のアプリが保存し直して印が落ちても並べ直さない（ダウングレードは想定しない。TASK-945.4）。GUI と CLI（`befold --bookmark`）が同じ実装を使う |
+| `BookmarkStore` / `BookmarkLibrary`（BefoldCore） | ブックマークの永続化。値は `BookmarkLibrary`（エントリ = 正規化パス + 任意の別名 + 所属フォルダーの名前列、フォルダー = 名前列 + 展開状態）で、UserDefaults キー `Bookmarks` に JSON で 1 つ。純粋な操作（追加・削除・別名・rename 追随・フォルダーの作成/改名/削除/移動/展開状態）は値型 `BookmarkLibrary` にあり（同じ親の下でフォルダー名は一意、削除は配下を親へ繰り上げる、記録の無い所属はルート扱いで読む）、`BookmarkStore` は「読む → 1 操作 → 書く」の薄い層。**フォルダー（ディレクトリ）はブックマークできない**（ウィンドウ側のトグルがフォルダー一覧の表示中は無効なのと同じ仕様）。規則は `BookmarkStore.canBookmark` の 1 つで、パスを外から受け取る入口（Bookmark Editor へのドロップ・`befold --bookmark`）がこれで弾く。CLI は GUI へ転送する前に弾く（転送先はパスを判定しない）。以前の版で追加されたフォルダーのブックマークは消さずに表示し続ける（TASK-621）。`BookmarkEntry.url` は `URL(filePath:directoryHint:)` で作りファイルシステムを見ない（`URL(fileURLWithPath:)` は stat するため、表示・ソート・Quick Open の候補収集のたびにブックマーク先を見に行っていた。TASK-620.1）。デコード済みの値をメモリに持ち、自分の書き込みで更新する——前提は「同一プロセスの writer はこのインスタンスだけ」（`AppStores` が 1 個、CLI は GUI 起動中は転送）。**エントリの配列順が各フォルダー内の並び**（手動の並び）で、追加は末尾、並び替えは `move(_:to:before:)`（兄弟の直前、兄弟が行き先に居なければ末尾）、別名や rename 追随では位置を変えない。手動の並びを知らない版が書いた値は `hasManualOrder` を持たず（nil）、表示名順で見せていたので、`SettingsMigration` の版 2 の段で `orderedManually()`（表示名順へ安定ソートして印を付ける）を保存する。旧キー `BookmarkedPaths`（パス配列）からの変換も同じ移行の中で行い、旧キーは移行の有無にかかわらず削除する（TASK-536.1 / TASK-620.3）。移行は版数で 1 度だけ走るので、移行後に古い版のアプリが保存し直して印が落ちても並べ直さない（ダウングレードは想定しない。TASK-945.4）。GUI と CLI（`befold --bookmark`）が同じ実装を使う |
 | `BookmarksMenuController` | Bookmarks メニューの一覧を表示直前に作り直す `NSMenuDelegate`。フォルダーはサブメニューとして再帰的に組み、各階層でフォルダーが先（名前順）・エントリが後（保存順 = Bookmark Editor での手動の並び。順序は `BookmarkLibrary.children(of:)` が決める）。表示名は `BookmarkEntry.displayName`（別名 ?? ファイル名）で並べ、右列のパスは別名を付けても親ディレクトリのまま。項目のアイコンは `BookmarkEntry.iconType`（拡張子だけから決まる `UTType`）の型アイコンで、パスからは引かない（`addFileItems` の `icons` は既定値の無い必須引数で、パスから引く Recent と呼び出し元ごとに選ぶ）。**`FileReading` を持たない**（存在確認は `MissingBookmarksPruner` に閉じる） |
 | `HostedPanelPresenter` / `HostedPanelWindowController` | 単一インスタンスのパネル（About / 設定 / ブックマーク管理 / Help 配下）の生成と開閉トグル。`HostedPanel` の case ごとの中身・タイトル・サイズは `makeController` の 1 箇所に置く。パネルからファイルを開く経路は `openHandler`（`DocumentOpener.openViewer`）を既定値なしで受ける。開く位置は `HostedPanelPlacement`（既定値なしの必須引数）で決める：読むだけのパネル（About・Help 配下）は閉じていた窓を開くたびに中央（表示中の窓をメニューから前面化するときは動かさない。TASK-660）、ブックマーク管理と設定は `.remember` で NSWindow の frame autosave に最後の枠を覚える。リサイズ可能なブックマーク管理は位置とサイズが戻り、リサイズ不可の設定は AppKit が位置だけを戻してサイズは中身に従う（TASK-657 で実測）。パネルごとの方針は `HostedPanel.placement`（網羅的な switch）の 1 箇所。`.remember` は保存値が無い初回だけ中央に置く（TASK-656。表示前の init で置くので、表示時の判定は保存名の有無と表示中かどうかだけ）。保存名はパネルごとに一意で（テストで固定）、同じ名前の窓が生きていて登録を拒否されたら開発時に assert で止める（TASK-659） |
 | `BookmarkManagerModel` / `BookmarkManagerView` | Bookmark Editor（Bookmarks > ブックマークを編集…）。モデルは `BookmarkStore` のスナップショット（`BookmarkLibrary`）を持ち、各操作はストアへ書いてから取り直す。ブックマークの**集合**が変わったとき（削除）だけ `onChange` → `refreshAllToolbars` で全窓へ伝え、別名・フォルダーの変更では呼ばない。Bookmark Editor が key になったときも取り直す（窓側の ⌘D で変わった分を拾う）。一覧はフォルダーの `DisclosureGroup` を再帰で組むツリーで、行の識別は `BookmarkRow`（フォルダー = 名前列 / ブックマーク = 正規化パス）。ブックマーク行は表示名の下に `BookmarkEntry.detailPath` を添える（別名が無ければ親ディレクトリ、別名があればファイル名まで含むパス。別名で表示名からファイル名が消えても何のファイルか分かるように。TASK-620.5）。別名の操作は「別名を設定…」と表示し、ファイル自体の改名と取り違えないようにする。行の操作（ブックマーク行: 別名・フォルダーへ移動・削除 / フォルダー行: 改名・新規フォルダー・削除）は右クリックと行の右端の ⋯（borderless の `Menu`）の 2 つの入口から開け、中身はどちらも同じ `@ViewBuilder`（`bookmarkActions` / `folderActions`）から作る（入口ごとに項目を書くと片方だけ項目が増える形で割れるため。TASK-620.2）。ダブルクリックで開く範囲は ⋯ を除いた行の本体だけ。行のアイコンはサイドバーと同じ種別のアイコンだが、サイドバーの `NSWorkspace.icon(forFile:)` ではなく `BookmarkEntry.iconType` から引く（拡張子の無い名前は汎用の書類アイコン。TASK-620.1）。**stat はしない**（欠落バッジを出さない）。文字入力（別名・フォルダー名）は 1 つの `.alert` + `TextField` を `BookmarkManagerPrompt` で使い回す（インライン編集は持たない）。フォルダーの削除は配下を親へ繰り上げるので確認を挟まず、名前の重複だけを alert で伝える。**Finder からの D&D** はアプリ内で唯一の `onDrop` 実装（`BookmarkManagerView+Drop`）で、Bookmark Editor 全体（→ トップレベル）とフォルダー行（→ そのフォルダー）が `.fileURL` を受ける。受け入れ規則は `BookmarkManagerModel.dropDecision`（純粋関数）：登録済みは数えない / 存在しなければ弾く / フォルダーは弾く（`BookmarkStore.canBookmark`）/ 通常ファイルで対応形式でなければ弾く。存在確認はドロップの瞬間だけ `withBlockingWork` で行い、表示では stat しない約束を保つ。弾いた分はモーダルにせず Bookmark Editor の下部の 1 行で伝える。**Bookmark Editor 内の行 D&D**（TASK-620.3）はブックマーク行だけがドラッグ元（⋯ を除く行の本体に `.onDrag`）で、運ぶ型はアプリ内専用の `com.degino.befold.bookmark-entry`（`UTType.bookmarkEntry`。Info.plist の `UTExportedTypeDeclarations` に宣言しないと挿入線は出てもドロップが届かない。実測）。`.fileURL` は載せないので Finder からの追加の受け口と型で分かれる。行間へのドロップは各段のエントリの `ForEach` の `.onInsert` → その段の兄弟の直前へ、フォルダー行と Bookmark Editor 全体の `.onDrop` は内部型ならそのフォルダー（トップレベル）の末尾へ移し、`.fileURL` なら従来の追加。挿入先は兄弟の URL でドロップの瞬間に決め、非同期の取り出しを待つあいだの一覧の変化で index がずれないようにする。フォルダー行はドラッグできない（フォルダーは名前順のまま） |
@@ -455,7 +468,7 @@ Info.plist で以下を宣言する。
 | Sparkle 2（SPM 依存） | 自動アップデート（appcast 取得・署名検証・インストール） |
 | swift-argument-parser（SPM 依存） | CLI の引数解析（コマンド定義は `BefoldCLI` にある） |
 | XcodeGen | `.xcodeproj` 生成（`project.yml` が単一の定義元） |
-| Swift Package Manager | ビルド（`BefoldKit` / `BefoldPDFProbe` / `BefoldRenderKit` / `BefoldCLI` / `befold` / `befold-cli` / `BefoldTestSupport` / `befoldTests` / `befoldCLITests` の 9 ターゲット） |
+| Swift Package Manager | ビルド（`BefoldCore` / `BefoldKit` / `BefoldPDFProbe` / `BefoldRenderKit` / `BefoldCLI` / `befold` / `befold-cli` / `BefoldTestSupport` / `befoldTests` / `befoldCLITests` ほか） |
 | SwiftLint / SwiftFormat | ビルドプラグインとして実行 |
 | Swift Testing | ユニットテスト |
 

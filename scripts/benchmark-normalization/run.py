@@ -12,8 +12,8 @@ import sys
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-SOURCE = "BefoldApp/BefoldKit/NormalizedTextCache.swift"
-ENCODING = "BefoldApp/BefoldKit/TextEncoding.swift"
+SOURCE = "BefoldApp/BefoldCore/NormalizedTextCache.swift"
+ENCODING = "BefoldApp/BefoldCore/TextEncoding.swift"
 
 
 def command(*args):

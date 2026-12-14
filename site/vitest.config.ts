@@ -13,7 +13,7 @@ import { defineConfig } from 'vitest/config'
  * 「Swift 側に拡張子が 1 つも無い」と解釈されかねず、パスを動かしたときに
  * ずれ検知が黙って無効になるため、フォールバックは置かない。
  */
-const KIT = path.join(import.meta.dirname, '..', 'BefoldApp', 'BefoldKit')
+const KIT = path.join(import.meta.dirname, '..', 'BefoldApp', 'BefoldCore')
 const FILE_TYPE_SWIFT = path.join(KIT, 'FileType.swift')
 const CONTENT_LOADER_SWIFT = path.join(KIT, 'ContentLoader.swift')
 const NORMALIZED_TEXT_CACHE_SWIFT = path.join(KIT, 'NormalizedTextCache.swift')

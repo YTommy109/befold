@@ -329,7 +329,7 @@ const FileTypesSection: FC<{ lang: PageLang }> = ({ lang }) => (
  *
  * LP はダウンロードへの導線に絞り、網羅的な記述はこちらへ置く。
  * 対応ファイルタイプ表は FILE_TYPE_GROUPS だけを情報源にし、拡張子とサイズ上限が
- * BefoldKit の実装とずれたら test/file-types.test.ts が落ちる。
+ * BefoldCore の実装とずれたら test/file-types.test.ts が落ちる。
  */
 export const Features: FC<{ origin: string; entry: SitePage }> = ({ origin, entry }) => {
   const lang = entry.lang

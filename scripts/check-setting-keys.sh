@@ -27,7 +27,7 @@ set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 APP="BefoldApp"
-SOURCES=(befold BefoldKit BefoldRenderKit BefoldCLI BefoldQuickLook befold-cli BefoldPDFProbe)
+SOURCES=(befold BefoldCore BefoldKit BefoldRenderKit BefoldCLI BefoldQuickLook befold-cli BefoldPDFProbe)
 
 # (a) の許可。キー値プロトコルとその実装、廃止キーの削除(`SettingsMigration` がキー名で消すため)、
 # AppKit の autosave キー(AppKit が書く値の有無を見るだけで、befold の設定ではない)。
@@ -95,7 +95,7 @@ if [[ "${1:-}" == "--self-test" ]]; then
   tmp="$(mktemp -d)"
   trap 'rm -rf "$tmp"' EXIT
   fail() { echo "self-test 失敗: $1" >&2; exit 1; }
-  mkdir -p "$tmp/befold/App" "$tmp/BefoldKit"
+  mkdir -p "$tmp/befold/App" "$tmp/BefoldCore" "$tmp/BefoldKit"
 
   # (a) 違反: 型付きの読み・生の読み・書き・削除。許可: コメント、Codable、辞書、許可ファイル。
   for line in 'let x = defaults.bool(forKey: "A")' 'defaults.object(forKey: "A")' \
@@ -109,7 +109,7 @@ let v = try container.decode(Int.self, forKey: .count)
 dict.removeValue(forKey: key)
 storage.set(true, for: SettingKeys.flag)
 EOS
-  printf 'storage.removeObject(forKey: key)\n' > "$tmp/BefoldKit/SettingsMigration.swift"
+  printf 'storage.removeObject(forKey: key)\n' > "$tmp/BefoldCore/SettingsMigration.swift"
   [[ -z "$(find_access_violations "$tmp")" ]] || fail "許可ケースで (a) が鳴っている: $(find_access_violations "$tmp")"
 
   # (b) 違反: standard と suiteName。許可: AppStores。
@@ -209,12 +209,12 @@ if [[ -n "$unmigrated" ]]; then
   printf '%s\n' "$unmigrated" >&2
   status=1
 fi
-keys="$(find_key_violations "$ROOT/$APP/BefoldKit/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" "$ROOT/$APP/BefoldKit/SettingsMigration.swift")"
+keys="$(find_key_violations "$ROOT/$APP/BefoldCore/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" "$ROOT/$APP/BefoldCore/SettingsMigration.swift")"
 if [[ -n "$keys" ]]; then
   printf '%s\n' "$keys" >&2
   status=1
 fi
-count="$(declared_key_names "$ROOT/$APP/BefoldKit/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" | wc -l | tr -d ' ')"
+count="$(declared_key_names "$ROOT/$APP/BefoldCore/SettingKeys.swift" "$ROOT/$APP/befold/App/SettingKeys+App.swift" | wc -l | tr -d ' ')"
 if [[ "$count" -eq 0 ]]; then
   echo "SettingKeys の宣言を 1 件も拾えていない(宣言の書き方が変わった?)" >&2
   status=1

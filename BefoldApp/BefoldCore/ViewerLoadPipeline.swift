@@ -18,7 +18,7 @@ public enum ViewerLoadPipeline {
     /// 読み込んだ Data が PDF として開けるかの判定。
     ///
     /// **既定値を置かない。** 判定の実体は `PDFDocument(data:)` で、これは PDFKit を
-    /// 要する(BefoldKit は Foundation だけで成立する層に保つ。TASK-598)。ここから
+    /// 要する(BefoldCore は Foundation だけで成立する層に保つ。TASK-598)。ここから
     /// 既定実装を参照できないため、デフォルト引数は方針ではなく**構造上置けない**。
     /// 結果として渡し忘れは必ずコンパイルエラーになり、ホストごとに判定が食い違う
     /// 経路が生まれない。実装は `BefoldPDFProbe.PDFDataProbe.isReadable`。

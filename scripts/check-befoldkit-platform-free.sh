@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# BefoldKit(コアロジック層)がプラットフォーム依存のモジュールを import しないことを
-# 確認する(TASK-594)。
+# BefoldKit と BefoldCore(コアロジック層)がプラットフォーム依存のモジュールを import しないことを
+# 確認する(TASK-594)。BefoldCore は CLI 用に BefoldKit から切り出した核(TASK-955)。
 #
 # なぜ機械で止めるか:
-# BefoldKit は本体アプリ・QuickLook 拡張・CLI が共有するコア層で、AppKit / SwiftUI /
+# BefoldKit と BefoldCore は本体アプリ・QuickLook 拡張・CLI が共有するコア層で(CLI は BefoldCore だけ)、AppKit / SwiftUI /
 # WebKit が存在しない環境へ持っていける唯一の部分になりうる。依存は 1 つ入るたびに
 # 外すコストが上がる(TASK-594 の時点で AppKit 依存は 47 ファイル中 1 ファイルだった)。
 # 「気をつける」では守れないので、import の一覧そのものを固定する。
@@ -16,7 +16,7 @@ set -euo pipefail
 # 実際 TASK-594 の着手時、AppKit を外しても PDFKit が残っていた(TASK-598 で除去)。
 # 許可する側を列挙すれば、新しい依存は必ずこのファイルの編集(= 明示的な判断)を伴う。
 #
-# 検査するのは BefoldKit だけ。上の層(befold / BefoldCLI / BefoldRenderKit)と、
+# 検査するのは BefoldKit と BefoldCore だけ。上の層(befold / BefoldCLI / BefoldRenderKit)と、
 # PDFKit を隔離するための BefoldPDFProbe は対象外で、それが意図した設計である
 # (プラットフォーム依存はそちらへ寄せる)。
 #
@@ -25,8 +25,9 @@ set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
 
-# BefoldKit が import してよいモジュール。
-# どちらもプラットフォーム非依存(swift-corelibs 側にも実装がある)。
+# BefoldKit と BefoldCore が import してよいモジュール。
+# Foundation と CryptoKit はプラットフォーム非依存(swift-corelibs 側にも実装がある)。
+# BefoldCore は同じ検査を受ける自前の核なので、BefoldKit からの import を許す。
 #
 # ここへ足すのは最後の手段。PDF の判定(PDFKit)は TASK-598 で BefoldPDFProbe へ
 # 隔離し、BefoldKit へは `@Sendable (Data) -> Bool` として注入する形にした。
@@ -34,6 +35,7 @@ ROOT="$(git rev-parse --show-toplevel)"
 ALLOWED_MODULES=(
   Foundation
   CryptoKit
+  BefoldCore
 )
 
 # import 行からモジュール名(最初の "." より前)を取り出す。
@@ -102,23 +104,26 @@ if [[ "${1:-}" == "--self-test" ]]; then
   exit 0
 fi
 
-TARGET="$ROOT/BefoldApp/BefoldKit"
-violations="$(find_violations "$TARGET")"
+status=0
+for TARGET in "$ROOT/BefoldApp/BefoldCore" "$ROOT/BefoldApp/BefoldKit"; do
+  violations="$(find_violations "$TARGET")"
 
-if [[ -n "$violations" ]]; then
-  echo "BefoldKit はプラットフォーム非依存のコア層です。許可されていない import があります:" >&2
-  while IFS= read -r module; do
-    echo "  $module" >&2
-    grep -rnE --include='*.swift' --exclude-dir='.build' \
-      "^[[:space:]]*(@[_a-zA-Z]+[[:space:]]+)*import[[:space:]]+([a-zA-Z]+[[:space:]]+)?${module}\b" \
-      "$TARGET" >&2 || true
-  done <<< "$violations"
-  echo "" >&2
-  echo "AppKit / SwiftUI / WebKit などが要る処理は BefoldRenderKit か befold へ置いてください" >&2
-  echo "(前例: BefoldApp/BefoldRenderKit/OpenDisposition+NSEvent.swift)。" >&2
-  echo "本当に BefoldKit へ必要な依存なら scripts/check-befoldkit-platform-free.sh の" >&2
-  echo "ALLOWED_MODULES へ理由つきで追記してください。" >&2
-  exit 1
-fi
+  if [[ -n "$violations" ]]; then
+    echo "$(basename "$TARGET") はプラットフォーム非依存のコア層です。許可されていない import があります:" >&2
+    while IFS= read -r module; do
+      echo "  $module" >&2
+      grep -rnE --include='*.swift' --exclude-dir='.build' \
+        "^[[:space:]]*(@[_a-zA-Z]+[[:space:]]+)*import[[:space:]]+([a-zA-Z]+[[:space:]]+)?${module}\b" \
+        "$TARGET" >&2 || true
+    done <<< "$violations"
+    echo "" >&2
+    echo "AppKit / SwiftUI / WebKit などが要る処理は BefoldRenderKit か befold へ置いてください" >&2
+    echo "(前例: BefoldApp/BefoldRenderKit/OpenDisposition+NSEvent.swift)。" >&2
+    echo "本当に BefoldKit へ必要な依存なら scripts/check-befoldkit-platform-free.sh の" >&2
+    echo "ALLOWED_MODULES へ理由つきで追記してください。" >&2
+    status=1
+  fi
+done
+[[ $status -eq 0 ]] || exit 1
 
-echo "OK: BefoldKit の import は許可一覧のみ"
+echo "OK: BefoldKit と BefoldCore の import は許可一覧のみ"

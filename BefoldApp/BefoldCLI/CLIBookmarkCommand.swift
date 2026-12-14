@@ -1,4 +1,4 @@
-import BefoldKit
+import BefoldCore
 import Foundation
 
 /// `befold --bookmark <path>` — 既存の BookmarkStore を再利用してブックマークを追加する。

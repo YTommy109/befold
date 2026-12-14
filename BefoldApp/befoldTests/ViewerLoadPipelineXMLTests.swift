@@ -76,6 +76,26 @@ struct ViewerLoadPipelineXMLTests {
         #expect(!isAtEnd)
     }
 
+    /// 隣に `.xsl` が無くても、法令標準XMLは同梱の XSL(`JapaneseLawStylesheet`)で解決できるので
+    /// 全量読み込みになる。`befold --check` もこの経路で判定するため、同梱 XSL がパイプラインと
+    /// 別のモジュールへ離れて読めなくなると、ここが chunked に落ちる(TASK-955)。
+    @Test("隣に XSL の無い法令標準XMLも、同梱の XSL で全量読み込みになる")
+    func japaneseLawXMLLoadsWholeWithBundledStylesheet() async {
+        let url = URL(fileURLWithPath: "/tmp/constitution.xml")
+        let xml = "<?xml version=\"1.0\"?>\n<Law Era=\"Showa\" Year=\"21\" Num=\"000\">\n"
+            + String(repeating: "  <Sentence>x</Sentence>\n", count: 2000)
+            + "</Law>\n"
+        let fileReader = InMemoryFileReader(files: [url.path: xml])
+
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+
+        guard case let .full(loaded, _) = outcome else {
+            Issue.record("full outcome を期待したが \(outcome) だった")
+            return
+        }
+        #expect(loaded.content.hasSuffix("</Law>\n"))
+    }
+
     @Test("10MB を超える XML も XSL があれば全量読み込みになる")
     func largeXMLWithStylesheetLoadsWhole() async {
         let url = URL(fileURLWithPath: "/tmp/large-law.xml")
