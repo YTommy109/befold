@@ -110,7 +110,7 @@ struct ViewerWindowControllerToolbarTests {
         // メインアクターの一巡に 5〜8 秒かかることがあり(TASK-327 の実測)、10 秒予算の
         // ポーリングは負荷次第で読み込み完了前に尽きて失敗していた。await なら混雑は
         // 遅延になるだけで失敗にはならない(上限はスイートの .timeLimit が担保する)。
-        await codeController.store.loadTask?.value
+        await codeController.source.loadTask?.value
 
         codeController.toolbarController?.refreshToolbarState()
 
@@ -145,7 +145,7 @@ struct ViewerWindowControllerToolbarTests {
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
         // fileType は非同期読み込みの完了(apply())と同時に確定するため、完了を待つ。
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
 
         controller.toolbarController?.refreshToolbarState()
 
@@ -166,7 +166,7 @@ struct ViewerWindowControllerToolbarTests {
         let controller = makeController(file: file, contents: "let x = 1", diffDisplayPreference: preference)
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diffLayout") })
         let button = try #require(item.view as? NSSegmentedControl)
 
@@ -186,7 +186,7 @@ struct ViewerWindowControllerToolbarTests {
         let controller = makeController(file: URL(fileURLWithPath: "/mock/a.swift"), contents: "let x = 1")
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
         let button = try #require(item.view as? NSSegmentedControl)
         let segmented = try #require(
@@ -224,7 +224,7 @@ struct ViewerWindowControllerToolbarTests {
         let controller = makeController(file: file, contents: "let x = 1")
         defer { controller.close() }
         let toolbar = try #require(controller.window?.toolbar)
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         let item = try #require(toolbar.items.first { $0.itemIdentifier == .init("diff") })
         let diffButton = try #require(item.view as? NSSegmentedControl)
         let model = controller.fileListModel

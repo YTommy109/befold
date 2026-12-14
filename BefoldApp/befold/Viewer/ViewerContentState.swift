@@ -4,13 +4,13 @@ import Foundation
 /// 読み込みが確定させた表示状態の単一情報源。
 ///
 /// 「いま何を表示しているか」(content / fileType / filePath / rejectReason / 段階読み込みの
-/// 進行状況)だけを持ち、どのファイルを見るか(pendingURL・監視)や表示モード・倍率といった
+/// 進行状況)だけを持ち、どのファイルを見るか(要求中の URL・監視 = `DocumentSource`)や表示モード・倍率といった
 /// 窓側の設定は持たない。それらは `ViewerStore` に残る。
 ///
 /// stored property はすべてこのファイル内で `private(set)` にし、書き換えは下の
 /// 「表示状態の書き換え」節にある internal メソッド経由でのみ行う(Swift の private が
 /// ファイルスコープであることを使い、`ViewerStore` 側からの直接代入を構造的に塞ぐ)。
-/// 呼んでよいのは `ViewerStore+Loading` の読み込み経路と、`ViewerStore.close()` だけ。
+/// 呼んでよいのは `DocumentSource+Loading` の読み込み経路と、`DocumentSource.close()` だけ。
 ///
 /// 窓ごとに 1 つで、`ViewerStore` が init で生成して `let` で保持する(差し替えない)。
 /// 注入用のデフォルト引数を設けないのは、渡し忘れで別インスタンスが生まれる事故を
@@ -46,6 +46,9 @@ final class ViewerContentState {
     /// UI 側は content が空でまだ何も表示できていない間だけこれを見てインジケータを出す。
     private(set) var isLoading: Bool = false
     private(set) var filePath: URL?
+    /// filePath の文書の窓内 ID(`DocumentRecord.id`)。filePath と同じ着地で確定する。
+    /// リネームでは変わらないので、描画はこれでリネームと別文書への切替を区別する(TASK-947.3)。
+    private(set) var documentID: Int?
     /// HTML の charset 宣言(BOM/meta charset)有無。HTML 直接ロードモードで
     /// webView.load(正規化文字列を注入)/loadFileURL(WebKit に委ねる)を分岐するために使う。
     /// fileType が .html 以外、またはロード失敗時は nil。
@@ -94,10 +97,11 @@ final class ViewerContentState {
     /// 読み直したか」を見るためのもので、内容の同じ別ファイルへの切替を「変化なし」と
     /// 判定すると、本文着地の通知(差分の取り直し・ツールバーの再同期)が出ない(TASK-943)。
     /// filePath はここで先に新しいパスへ進むので、`isUnchanged` でパスを比べても効かない。
-    func finishLoading(url: URL) {
+    func finishLoading(url: URL, documentID: Int?) {
         isLoading = false
         if filePath != url { contentHash = nil }
         filePath = url
+        self.documentID = documentID
     }
 
     /// 段階読み込みで取得したチャンクを追記する(loadMoreLines から)。
@@ -118,7 +122,7 @@ final class ViewerContentState {
         loadFailed = true
     }
 
-    /// 読み込みを打ち切った状態へ戻す(`ViewerStore.close()` から)。
+    /// 読み込みを打ち切った状態へ戻す(`DocumentSource.close()` から)。
     /// 表示済みの content は残す(閉じる際に画面を空にしない)。
     func cancelLoading() {
         isLoading = false
@@ -133,7 +137,7 @@ final class ViewerContentState {
 
     /// apply() が一括適用する表示状態の組。読み込み結果の種別(.chunked / .full)ごとに
     /// 値を詰め替えるだけにして、フィールドを増やしたときに片方の分岐だけ更新し忘れる
-    /// 事故を構造的に防ぐ。組み立ては `ViewerStore+Loading` の apply が行う。
+    /// 事故を構造的に防ぐ。組み立ては `DocumentSource+Loading` の apply が行う。
     struct DisplayState {
         let fileType: FileType
         /// 同一内容スキップの比較に使う dataHash。全文読込でキャッシュがない場合は nil。
@@ -165,7 +169,7 @@ final class ViewerContentState {
     /// チャンク読込も失敗していない)の再読込では何も書き換えず false を返す。明示的な再読み込みは
     /// forceRefresh でこの省略を解除し、相対リソースも再描画する。
     /// 表示状態のタプルを書き換えるのはこのメソッドだけにする。
-    /// 呼んでよいのは `ViewerStore+Loading` の apply。
+    /// 呼んでよいのは `DocumentSource+Loading` の apply。
     func applyDisplayState(_ state: DisplayState, forceRefresh: Bool = false) -> Bool {
         if !forceRefresh, isUnchanged(state) { return false }
         fileType = state.fileType

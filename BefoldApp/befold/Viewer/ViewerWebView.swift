@@ -22,6 +22,8 @@ struct ViewerWebView: NSViewRepresentable {
     let fileType: FileType
     /// レンダリング対象のファイルパス。HTML ファイルは loadFileURL による直接ロードに使う。
     let filePath: URL?
+    /// filePath の文書の窓内 ID(`ViewerContentState.documentID`)。描画は同じ文書かをこれで判定する。
+    let documentID: Int?
     /// HTML の charset 宣言(BOM/meta charset)有無。HTML 直接ロードモードで
     /// webView.load(正規化文字列を注入)/loadFileURL(WebKit に委ねる)の分岐に使う。
     let hasDeclaredHTMLCharset: Bool?
@@ -117,7 +119,7 @@ struct ViewerWebView: NSViewRepresentable {
             content,
             contentRevision: contentRevision,
             fileType: fileType,
-            filePath: filePath,
+            document: RenderDocument(url: filePath, documentID: documentID),
             hasDeclaredHTMLCharset: hasDeclaredHTMLCharset,
             isSourceMode: isSourceMode,
             showLineNumbers: showLineNumbers,

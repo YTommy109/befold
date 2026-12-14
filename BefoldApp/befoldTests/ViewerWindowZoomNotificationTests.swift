@@ -16,10 +16,16 @@ import Testing
 struct ViewerWindowZoomNotificationTests {
     private let origin = URL(fileURLWithPath: "/mock/origin.md")
     private let destination = URL(fileURLWithPath: "/mock/destination.md")
+    private let renamed = URL(fileURLWithPath: "/mock/moved/origin.md")
+
+    /// 窓が origin に振った文書 ID(JS が通知に載せて返す値)。
+    private func originID(_ controller: ViewerWindowController) -> Int? {
+        controller.documentPresenter.documents.record(for: origin)?.documentID
+    }
 
     private func makeFixture() -> ViewerWindowControllerFixture {
         ViewerWindowControllerFixture(
-            file: origin, extraFiles: [destination],
+            file: origin, extraFiles: [destination, renamed],
             prefix: "ViewerWindowZoomNotification"
         )
     }
@@ -33,7 +39,7 @@ struct ViewerWindowZoomNotificationTests {
         #expect(controller.fileURL == destination)
 
         // 切替前ファイル(origin)の DOM から遅れて届いた通知。
-        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, for: origin)
+        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, forDocument: originID(controller))
 
         #expect(fixture.zoomStore.zoom(for: destination) == 1.5)
         #expect(fixture.zoomStore.zoom(for: origin) == 2.0)
@@ -49,7 +55,7 @@ struct ViewerWindowZoomNotificationTests {
         controller.switchFile(to: destination)
         #expect(controller.store.zoom == 1.5)
 
-        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, for: origin)
+        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, forDocument: originID(controller))
 
         #expect(controller.store.zoom == 1.5)
     }
@@ -59,21 +65,36 @@ struct ViewerWindowZoomNotificationTests {
         let fixture = makeFixture()
         let controller = fixture.controller
 
-        controller.renderer(ViewerRenderer(), didChangeZoom: 1.75, for: origin)
+        controller.renderer(ViewerRenderer(), didChangeZoom: 1.75, forDocument: originID(controller))
 
         #expect(controller.store.zoom == 1.75)
         #expect(fixture.zoomStore.zoom(for: origin) == 1.75)
     }
 
-    @Test("出所の文書が定まらない(url が nil)通知は保存もライブ更新もしない")
+    @Test("出所の文書が定まらない(ID が nil)通知は保存もライブ更新もしない")
     func notificationWithoutURLIsIgnored() {
         let fixture = makeFixture()
         let controller = fixture.controller
         let liveZoomBefore = controller.store.zoom
 
-        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, for: nil)
+        controller.renderer(ViewerRenderer(), didChangeZoom: 2.0, forDocument: nil)
 
         #expect(controller.store.zoom == liveZoomBefore)
         #expect(fixture.zoomStore.zoom(for: origin) == ZoomStore.defaultZoom)
+    }
+
+    /// 文書 ID はリネームで変わらない。リネームの後に届いた通知(リネーム前に読んだ倍率を含む)は、
+    /// その文書のいまのパスへ保存する。パスで載せていた頃は JS 側の付け替えが要った(TASK-393 / 947.3)。
+    @Test("リネームの後に届いた通知は、新しいパスへ保存する")
+    func notificationAfterRenameIsStoredUnderNewPath() {
+        let fixture = makeFixture()
+        let controller = fixture.controller
+        let documentID = originID(controller)
+
+        fixture.simulateRename(to: renamed)
+        controller.renderer(ViewerRenderer(), didChangeZoom: 1.25, forDocument: documentID)
+
+        #expect(fixture.zoomStore.zoom(for: renamed) == 1.25)
+        #expect(controller.store.zoom == 1.25)
     }
 }

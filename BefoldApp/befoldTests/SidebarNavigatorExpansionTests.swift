@@ -33,7 +33,8 @@ struct SidebarNavigatorExpansionTests {
             displayDefaults: preference.binding(),
             directoryLister: { _, _, _ in DirectoryListing(rootChildren: rootEntries) },
             childrenLister: childrenLister,
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(
             currentFileURL: currentDirectory.appendingPathComponent("fileA.mmd")
@@ -186,7 +187,8 @@ struct SidebarNavigatorExpansionTests {
                 await counter.increment()
                 return [FileListEntry(url: child, kind: .file)]
             },
-            git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+            git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("fileA.mmd"))
         navigator.attach(to: host)

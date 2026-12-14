@@ -76,7 +76,7 @@ extension ViewerWindowController {
     /// 状態を変更せず .failed を返し、アラートを表示する。
     @discardableResult
     func performFileSwitch(to newURL: URL) -> FileSwitchOutcome {
-        guard store.fileExists(at: newURL) else {
+        guard source.fileExists(at: newURL) else {
             presentReferenceNotFound(url: newURL)
             return .failed
         }
@@ -87,10 +87,10 @@ extension ViewerWindowController {
         // その途中の状態を本文の提示へ持ち込まない。
         presentationIntent.present(.file)
         applyURLToWindow(newURL)
-        // fileExists を確認済みなので store.openFile が予約した非同期読み込みは必ず完了に達し、
+        // fileExists を確認済みなので source.openFile が予約した非同期読み込みは必ず完了に達し、
         // その時点で onContentReloaded → refreshUIState() が発火する
         // (読み込み完了までは切替前の表示状態が残る)。ここでの明示呼び出しは不要。
-        store.openFile(newURL)
+        documentPresenter.openDocument(newURL)
         // 提示開始(ファイル切替)。applyDisplayMode の後に呼ぶこと。復元するスクロール位置は
         // 切替先の表示モードに紐付くキーから引くため、モードが確定している必要がある。
         beginPresentingDocument(at: newURL)
@@ -104,16 +104,12 @@ extension ViewerWindowController {
         guard newURL.normalizedPathKey != oldURL.normalizedPathKey else { return }
         applyURLToWindow(newURL)
 
-        // 実体は同じファイルなので旧パスの表示状態を新パスへ引き継ぐ(旧パスはもう存在しない)。
-        // 永続の倍率と、この窓の生存期間だけの
-        // 記憶(スクロール位置・表示モード)は寿命が違うので引き継ぎも 2 本立てになる。
+        // 永続の倍率は保存値を移す。窓の生存期間だけの記憶は文書の記録を参照しているので、
+        // 記録の URL を書き換えるだけで済む(TASK-947.2)。
         zoomStore.migrateZoom(from: oldURL, to: newURL)
-        documentPresenter.migratePresentationMemory(from: oldURL, to: newURL)
-        // 描画状態(描画済みミラー・JS 側の文書パス)も同じ同期区間で新パスへ追随させる。
-        // 呼ばないと、リネーム再描画がファイル切替として扱われてスクロール位置が
-        // 提示開始時の保存値へ巻き戻り(TASK-401)、再描画確定までのスクロール通知が
-        // migrate 済みの旧パスのキーへ保存される(TASK-393)。
-        documentCommands.noteRename(from: oldURL, to: newURL)
+        // 描画へは何も知らせない。描画は文書 ID で同じ文書かを判定し、ID はリネームで
+        // 変わらない(リネーム後の再描画が切替扱いにならない = TASK-401 / TASK-947.3)。
+        documentPresenter.documents.rename(from: oldURL, to: newURL)
         // 内容は不変なのでビューモードは維持する。ただし対応形式が変わり
         // (例: .md → .png)そのモードが成立しなくなる場合は降格する。
         // store.handleRename が予約した非同期読み込みの完了後に onContentReloaded が
@@ -129,7 +125,6 @@ extension ViewerWindowController {
         applyDisplayMode(documentPresenter.supportedDisplayMode(displayMode, for: newURL))
         moveSidebarToDirectoryIfNeeded(of: newURL)
         delegate?.viewerWindow(self, didRenameFrom: oldURL, to: newURL)
-        sidebar.applyRename(from: oldURL, to: newURL)
     }
 
     /// リネーム先が別フォルダーなら、サイドバーの表示ディレクトリもそちらへ移す。

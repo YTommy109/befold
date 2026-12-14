@@ -27,7 +27,8 @@ struct SidebarListingFailureTests {
                 storage: InMemoryKeyValueStorage()
             ).binding(),
             directoryLister: { url, _, _ in listing(url) },
-            git: SidebarGitReadingStub()
+            git: SidebarGitReadingStub(),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(
             currentFileURL: directory.appendingPathComponent("open.md")

@@ -15,7 +15,7 @@ struct ViewerStoreChunkRoutingTests {
         let file = URL(fileURLWithPath: "/files/doc.md")
         let reader = InMemoryFileReader()
         reader.setFile("# Hello\n\nWorld", at: file)
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.content == "# Hello\n\nWorld")
@@ -33,7 +33,7 @@ struct ViewerStoreChunkRoutingTests {
         reader.setBinary(true, at: file)
         reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(!store.contentState.isRejected)
@@ -51,7 +51,7 @@ struct ViewerStoreChunkRoutingTests {
         let reader = InMemoryFileReader()
         reader.setFile("<h1>Big</h1>", at: file)
         reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.rejectReason == .fileTooLarge)
@@ -66,7 +66,7 @@ struct ViewerStoreChunkRoutingTests {
         reader.setDataFile(Data(count: NormalizedTextCache.maxFileSizeBytes + 1), at: file)
         reader.setSizeUnknown(true, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.rejectReason == .fileTooLarge)

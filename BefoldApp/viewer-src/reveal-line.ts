@@ -1,16 +1,16 @@
 // 指定行をソース表示の先頭へ出す(CLI の `--line`)。
 //
 // 行は「表示される前」に届くことがある(新規窓では描画より先、段階読み込みでは行が
-// まだ DOM に無い)。そのため要求は文書パスつきで保留し、描画・追記・読み込み状態の
-// 変化のたびに満たせるか試す。パスを持たせるのは、別の文書が採用されたときに
-// 古い要求が新しい文書をスクロールさせないため(採用済みパスとの照合は
-// doc-path.ts が単一の情報源)。
+// まだ DOM に無い)。そのため要求は文書 ID つきで保留し、描画・追記・読み込み状態の
+// 変化のたびに満たせるか試す。ID を持たせるのは、別の文書が採用されたときに
+// 古い要求が新しい文書をスクロールさせないため(採用済み ID との照合は
+// doc-id.ts が単一の情報源)。
 
 import { _mmdRequestMoreLines } from './bridge.js';
-import { _mmdDocPath } from './doc-path.js';
+import { _mmdDocID } from './doc-id.js';
 import { _mmdDocument } from './document-state.js';
 
-type RevealRequest = { path: string; line: number };
+type RevealRequest = { document: number; line: number };
 
 // 行を出せる形(ソースコード表示)の表を返す。DOM のクラスではなく render が記録した
 // 形で判定する: 差分テーブルも table.code-table を名乗るため(TASK-318)。
@@ -43,11 +43,11 @@ function _createLineReveal() {
     if (!pending) {
       return;
     }
-    var current = _mmdDocPath.current();
+    var current = _mmdDocID.current();
     if (current === null) {
       return;
     }
-    if (current !== pending.path) {
+    if (current !== pending.document) {
       if (afterRender) {
         pending = null;
       }
@@ -83,8 +83,8 @@ function _createLineReveal() {
   }
 
   return {
-    request: function (path: string, line: number): void {
-      pending = { path: path, line: line };
+    request: function (documentID: number, line: number): void {
+      pending = { document: documentID, line: line };
       moreRequested = false;
       attempt(false);
     },
@@ -114,8 +114,8 @@ function _createLineReveal() {
 
 var _mmdLineReveal = _createLineReveal();
 
-function _mmdRevealLine(path: string, line: number): void {
-  _mmdLineReveal.request(path, line);
+function _mmdRevealLine(documentID: number, line: number): void {
+  _mmdLineReveal.request(documentID, line);
 }
 
 export { _mmdLineReveal, _mmdRevealLine };

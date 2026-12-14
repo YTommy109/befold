@@ -50,6 +50,12 @@ struct SidebarGitReadingStub: SidebarGitReading {
 final class SidebarNavigatorStubHost: SidebarNavigatorHost {
     /// 本番同様、切替が成立したら追従する(SidebarNavigator は切替後にこの値を読む)。
     private(set) var currentFileURL: URL?
+    /// 本番と同じく、窓ごとの文書の記録から引く(履歴が文書を記録で指す / TASK-947.2)。
+    let documents = WindowDocuments()
+    func recordCurrentDocument() -> DocumentRecord? {
+        currentFileURL.map { documents.recordCreating(for: $0) }
+    }
+
     /// ファイル切替が何回起きたかの検証に使う。
     private(set) var performFileSwitchCallCount = 0
     /// 切替を失敗させたいテスト用。既定は常に成功。

@@ -76,7 +76,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
                 gitCalls.update { $0 += 1 }
                 return .empty
             }),
-            makeGitIndexWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) }
+            gitIndexHub: GitIndexWatchHub(makeWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) })
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -129,7 +129,7 @@ struct SidebarNavigatorChangedFilesOnlyTests {
                 gitCalls.update { $0 += 1 }
                 return .empty
             }),
-            makeGitIndexWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) }
+            gitIndexHub: GitIndexWatchHub(makeWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) })
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)

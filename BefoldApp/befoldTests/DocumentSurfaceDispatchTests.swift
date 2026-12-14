@@ -27,7 +27,6 @@ struct DocumentSurfaceDispatchTests {
         var codeFontCalls = 0
         var csvFormatCalls = 0
         var jumpAvailabilityCalls = 0
-        var renameCalls: [(URL, URL)] = []
         var findCalls = 0
         var printCalls = 0
         var zoomCalls = 0
@@ -78,10 +77,6 @@ struct DocumentSurfaceDispatchTests {
 
         func applyJumpAvailability(_: Set<DocumentJumpKind>) {
             jumpAvailabilityCalls += 1
-        }
-
-        func noteRename(from oldURL: URL, to newURL: URL) {
-            renameCalls.append((oldURL, newURL))
         }
     }
 
@@ -143,18 +138,14 @@ struct DocumentSurfaceDispatchTests {
         #expect(web.focusCalls == 0)
     }
 
-    @Test("設定の反映とリネームは束の全要素へ届く")
+    @Test("設定の反映は束の全要素へ届く")
     func syncingReachesEverySurface() {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
         let controller = Self.makeController(web: web, pdf: pdf)
-        let old = URL(fileURLWithPath: "/mock/a.md")
-        let new = URL(fileURLWithPath: "/mock/b.md")
-
         controller.applyCodeFont(family: "Menlo", points: 12)
         controller.applyCsvNumberFormat(grouping: true, negativeStyle: .plain)
         controller.syncJumpAvailability()
-        controller.noteRename(from: old, to: new)
 
         // 見ているのは md(= WebView の面)だが、PDF の面にも同じだけ届く。
         // 種別で振り分けると、PDF を見ている間の設定変更が WebView へ入らない形が戻る。
@@ -162,17 +153,16 @@ struct DocumentSurfaceDispatchTests {
             #expect(surface.codeFontCalls == 1)
             #expect(surface.csvFormatCalls == 1)
             #expect(surface.jumpAvailabilityCalls == 1)
-            #expect(surface.renameCalls.count == 1)
         }
     }
 
-    /// 追随の 4 つが束を回っていること。**面が 1 枚のうちは回数では差が出ない**ので、
+    /// 追随の 3 つが束を回っていること。**面が 1 枚のうちは回数では差が出ない**ので、
     /// 宛先の書き方をソースで固定する(このファイル冒頭の doc を参照)。
     /// `syncingAll` を回るのをやめて 1 枚へ送る実装に変えると、ここで落ちる。
     @Test("追随の実装は束を回っている")
     func syncingImplementationIteratesTheBundle() throws {
         let source = try Self.commandControllerSource()
-        for method in ["applyCodeFont", "applyCsvNumberFormat", "syncJumpAvailability", "noteRename"] {
+        for method in ["applyCodeFont", "applyCsvNumberFormat", "syncJumpAvailability"] {
             let body = try #require(Self.methodBody(named: method, in: source), "\(method) が見つからない")
             #expect(
                 body.contains("surfaces.syncingAll"),
@@ -241,10 +231,9 @@ struct DocumentSurfaceDispatchTests {
     func operationsReachThePDFSurfaceWhileShowingPDF() {
         let web = RecordingSurface()
         let pdf = RecordingSurface()
-        let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
-        _ = store.contentState.applyDisplayState(Self.pdfDisplayState())
-        let controller = Self.makeController(web: web, pdf: pdf, store: store, storage: storage)
+        let source = makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.md"))
+        _ = source.contentState.applyDisplayState(Self.pdfDisplayState())
+        let controller = Self.makeController(web: web, pdf: pdf, source: source)
 
         controller.zoomIn()
         controller.printDocument(over: nil)
@@ -264,28 +253,25 @@ struct DocumentSurfaceDispatchTests {
     }
 
     /// 宛先の決定が**描画の確定した種別**を見ていること。
-    /// 提示予定の URL（`CurrentDocumentRef.url`）から導くと、切替直後に
+    /// 要求中の URL（`DocumentSource.requestedURL`）から導くと、切替直後に
     /// 画面と宛先がずれる（`DocumentSurfaces.operating(on:)` の doc）。
     @Test("宛先は提示予定の URL ではなく描画が確定した種別から決まる")
     func dispatchUsesRenderedFileTypeNotPendingURL() {
-        let storage = InMemoryKeyValueStorage()
-        let store = ViewerStore(lineNumbers: lineNumbersBinding(storage))
-        let ref = CurrentDocumentRef(store: store, initialURL: URL(fileURLWithPath: "/mock/a.pdf"))
+        let source = makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.pdf"))
 
-        // まだ何も読み込んでいないので、確定した種別は既定のまま。
+        // 読み込みはまだ着地していないので、確定した種別は既定のまま。
         // URL は .pdf を指しているが、そちらへは追随しない。
-        #expect(ref.url.map(FileType.init(url:)) == .pdf)
-        #expect(ref.renderedFileType != FileType.pdf)
+        #expect(source.requestedURL.map(FileType.init(url:)) == .pdf)
+        #expect(source.contentState.fileType != FileType.pdf)
+        source.close()
     }
 
     private static func makeController(
         web: RecordingSurface,
         pdf: RecordingSurface,
-        store: ViewerStore? = nil,
-        storage: (any KeyValueStorage)? = nil
+        source: DocumentSource? = nil
     ) -> DocumentCommandController {
-        let storage = storage ?? InMemoryKeyValueStorage()
-        let store = store ?? ViewerStore(lineNumbers: lineNumbersBinding(storage))
+        let storage = InMemoryKeyValueStorage()
         return DocumentCommandController(
             surfaces: DocumentSurfaces(
                 webRenderer: web, pdfRenderer: pdf,
@@ -294,9 +280,7 @@ struct DocumentSurfaceDispatchTests {
                 )
             ),
             zoomStore: ZoomStore(storage: storage),
-            currentDocument: CurrentDocumentRef(
-                store: store, initialURL: URL(fileURLWithPath: "/mock/a.md")
-            ),
+            source: source ?? makeOpenedSource(at: URL(fileURLWithPath: "/mock/a.md")),
             onZoomChanged: { _ in },
             onScrollPositionSaved: { _, _, _ in },
             capabilities: { .allEnabledForTesting }

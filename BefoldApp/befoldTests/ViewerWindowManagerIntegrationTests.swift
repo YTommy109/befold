@@ -71,9 +71,9 @@ struct ViewerWindowManagerIntegrationTests {
         let manager = makeManager()
         manager.openViewer(for: file1)
         manager.openViewer(for: file2)
-        let first = try #require(manager.controllers[file1.normalizedPathKey]?.first)
-        let second = try #require(manager.controllers[file2.normalizedPathKey]?.first)
-        for controller in manager.allControllers {
+        let first = try #require(manager.controllers(showing: file1).first)
+        let second = try #require(manager.controllers(showing: file2).first)
+        for controller in manager.controllers {
             await controller.sidebar.awaitSettled()
             #expect(!testCase.applied(controller))
         }
@@ -82,13 +82,13 @@ struct ViewerWindowManagerIntegrationTests {
         // もう一方の窓も取り直してから見る。取り直しの契機で保存値を読み直す形へ戻すと、
         // ここで初めて他窓の操作が届く(読むだけでは素通しする)。
         second.sidebar.refreshFileList()
-        for controller in manager.allControllers {
+        for controller in manager.controllers {
             await controller.sidebar.awaitSettled()
         }
 
         #expect(testCase.applied(first))
         #expect(!testCase.applied(second))
-        manager.allControllers.forEach { $0.close() }
+        manager.controllers.forEach { $0.close() }
     }
 
     @Test("CLI から複数ファイル/フォルダーを指定した起動を模すと、それぞれ別ウィンドウで開く")
@@ -108,9 +108,9 @@ struct ViewerWindowManagerIntegrationTests {
             manager.openViewer(for: target)
         }
 
-        #expect(manager.controllers.count == 2)
-        #expect(manager.controllers[file1.normalizedPathKey] != nil)
-        #expect(manager.controllers[folderFile.normalizedPathKey] != nil)
-        manager.allControllers.forEach { $0.close() }
+        #expect(manager.documentPaths.count == 2)
+        #expect(!manager.controllers(showing: file1).isEmpty)
+        #expect(!manager.controllers(showing: folderFile).isEmpty)
+        manager.controllers.forEach { $0.close() }
     }
 }

@@ -110,9 +110,8 @@ struct ViewerWindowManagerRecentRepositoriesTests {
             shared: makeViewerWindowDependencies(storage: storage),
             windowFrame: WindowFrameStore(storage: storage),
             fileReader: fileReader,
-            makeStore: {
-                ViewerStore(
-                    lineNumbers: lineNumbersBinding(storage),
+            makeSource: {
+                DocumentSource(
                     watcherFactory: { _, _, _, _ in MockFileWatcher() },
                     fileReader: fileReader
                 )
@@ -131,7 +130,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
     ) async throws -> ViewerWindowController {
         fixture.manager.openViewer(for: file)
         let controller = try #require(
-            fixture.manager.controllers[file.normalizedPathKey]?.first, sourceLocation: sourceLocation
+            fixture.manager.controllers(showing: file).first, sourceLocation: sourceLocation
         )
         await waitForDeliveryOnMainActor { controller.repositoryRoot != nil }
         return controller
@@ -148,7 +147,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
         #expect(fixture.store.entries().map(\.rootPath) == [root.normalizedPathKey])
         #expect(controller.repositoryRoot == root)
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     /// RecentRepositoryEntry の規約: mainRoot を持たせるのは worktree のときだけで、
@@ -167,7 +166,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         _ = try await openAndAwaitRecording(fixture, file: file)
 
         #expect(fixture.store.entries().map(\.mainRootPath) == [mainRoot.normalizedPathKey])
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     @Test("git 管理外のファイルを開いても記録されない")
@@ -183,8 +182,8 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         // 待ってから判定することで、「まだ走っていないだけ」の空を成功と誤認しない。
         await waitForMainActorDelivery { index.rootLookupCount.get() > 0 }
         #expect(fixture.store.entries().isEmpty)
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.first?.repositoryRoot == nil)
-        fixture.manager.allControllers.forEach { $0.close() }
+        #expect(fixture.manager.controllers(showing: file).first?.repositoryRoot == nil)
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     /// スライド窓は利用履歴に残さない(TASK-610)。
@@ -214,13 +213,13 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
         fixture.manager.openViewer(for: slideFile, disposition: .slide)
         let slideController = try #require(
-            fixture.manager.controllers[slideFile.normalizedPathKey]?.first
+            fixture.manager.controllers(showing: slideFile).first
         )
         _ = try await openAndAwaitRecording(fixture, file: viewerFile)
 
         #expect(fixture.store.entries().map(\.rootPath) == [viewerRoot.normalizedPathKey])
         #expect(slideController.repositoryRoot == nil)
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     @Test("リポジトリのウィンドウを閉じるとタブ構成が記録される")
@@ -278,7 +277,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         #expect(
             saved?.lastTabGroup?.paths == [fileA.normalizedPathKey, fileB.normalizedPathKey]
         )
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     @Test("recordAllRecentRepositoryTabGroups は保存済みの大きいタブ構成も上書きする")
@@ -300,7 +299,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
 
         let saved = fixture.store.entries().first { $0.rootPath == root.normalizedPathKey }
         #expect(saved?.lastTabGroup?.paths == [file.normalizedPathKey])
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 
     /// TASK-461: 解決は detached タスクで着地するため、着地時の対象が解決を開始した対象と
@@ -324,7 +323,7 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         // 途中の #require で抜けても、解決を走らせている専用スレッドを残さない。
         defer { index.openGate() }
         fixture.manager.openViewer(for: fileA)
-        let controller = try #require(fixture.manager.controllers[fileA.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: fileA).first)
         // 解決が止まっている間に別リポジトリのファイルへ切り替える。
         controller.performFileSwitch(to: fileB)
         try #require(controller.fileURL?.normalizedPathKey == fileB.normalizedPathKey)
@@ -339,6 +338,6 @@ struct ViewerWindowManagerRecentRepositoriesTests {
         #expect(controllerC.repositoryRoot == rootB)
         #expect(controller.repositoryRoot == nil)
         #expect(fixture.store.entries().map(\.rootPath) == [rootB.normalizedPathKey])
-        fixture.manager.allControllers.forEach { $0.close() }
+        fixture.manager.controllers.forEach { $0.close() }
     }
 }

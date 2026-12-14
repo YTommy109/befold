@@ -6,9 +6,15 @@ import Testing
 @MainActor
 struct NavigationHistoryTests {
     private let dir = URL(fileURLWithPath: "/files")
+    /// 窓の文書の記録。履歴は文書をパスではなくこの記録で指す(TASK-947.2)。
+    private let documents = WindowDocuments()
+
     private func entry(_ name: String) -> HistoryEntry {
-        let file = dir.appendingPathComponent(name)
-        return HistoryEntry(directory: dir, file: file, presentation: .file(file))
+        fileEntry(dir.appendingPathComponent(name), in: dir)
+    }
+
+    private func fileEntry(_ file: URL, in directory: URL) -> HistoryEntry {
+        HistoryEntry(directory: directory, file: documents.recordCreating(for: file), presentation: .file)
     }
 
     @Test("push で履歴が積まれ現在地が末尾になる")
@@ -69,7 +75,7 @@ struct NavigationHistoryTests {
 
         history.push(entry("d.mmd"))
 
-        #expect(history.entries.map(\.file?.lastPathComponent) == ["a.mmd", "d.mmd"])
+        #expect(history.entries.map(\.file?.url.lastPathComponent) == ["a.mmd", "d.mmd"])
         #expect(history.currentIndex == 1)
         #expect(history.canGoForward == false)
     }
@@ -82,58 +88,57 @@ struct NavigationHistoryTests {
         history.push(entry("c.mmd"))
         _ = history.move(by: -1) // 現在 b（a<-b->c）
 
-        #expect(history.backEntries().map(\.file?.lastPathComponent) == ["a.mmd"])
-        #expect(history.forwardEntries().map(\.file?.lastPathComponent) == ["c.mmd"])
+        #expect(history.backEntries().map(\.file?.url.lastPathComponent) == ["a.mmd"])
+        #expect(history.forwardEntries().map(\.file?.url.lastPathComponent) == ["c.mmd"])
     }
 
-    @Test("renameOccurred で履歴内の該当ファイルが差し替わる")
-    func renameRemapsMatchingEntries() {
+    @Test("リネームは文書の記録の URL を変えるだけで、履歴のエントリが新しいパスを指す")
+    func renameIsSeenThroughDocumentRecord() {
         let history = NavigationHistory()
         history.push(entry("old.mmd"))
         history.push(entry("b.mmd"))
-        let new = dir.appendingPathComponent("new.mmd")
 
-        history.renameOccurred(from: dir.appendingPathComponent("old.mmd"), to: new)
+        documents.rename(from: dir.appendingPathComponent("old.mmd"), to: dir.appendingPathComponent("new.mmd"))
 
-        #expect(history.entries[0].file?.lastPathComponent == "new.mmd")
-        #expect(history.entries[1].file?.lastPathComponent == "b.mmd")
+        #expect(history.entries[0].file?.url.lastPathComponent == "new.mmd")
+        #expect(history.entries[0].selectionURL?.lastPathComponent == "new.mmd")
+        #expect(history.entries[1].file?.url.lastPathComponent == "b.mmd")
     }
 
-    @Test("renameOccurred で隣接エントリが同一になった場合は重複が除去される")
-    func renameDeduplicatesAdjacentEntries() {
+    @Test("移動で隣り合うエントリが同じ表示になったら、戻るはその段を飛ばす")
+    func moveSkipsEntriesThatBecameIdentical() {
         let history = NavigationHistory()
         let sub = URL(fileURLWithPath: "/proj/sub")
         let parent = URL(fileURLWithPath: "/proj")
+        let first = URL(fileURLWithPath: "/proj/first.mmd")
         let oldFile = sub.appendingPathComponent("old.mmd")
-        let newFile = parent.appendingPathComponent("old.mmd")
-        history.push(HistoryEntry(directory: sub, file: oldFile, presentation: .file(oldFile)))
-        history.push(HistoryEntry(directory: parent, file: oldFile, presentation: .file(oldFile)))
-        #expect(history.entries.count == 2)
+        history.push(fileEntry(first, in: parent))
+        history.push(fileEntry(oldFile, in: sub))
+        history.push(fileEntry(oldFile, in: parent))
 
-        history.renameOccurred(from: oldFile, to: newFile)
+        documents.rename(from: oldFile, to: parent.appendingPathComponent("old.mmd"))
 
-        #expect(history.entries.count == 1)
-        #expect(history.entries[0].file?.lastPathComponent == "old.mmd")
-        #expect(history.entries[0].directory.path == "/proj")
+        #expect(history.entries[1] == history.entries[2])
+        #expect(history.move(by: -1)?.file?.url.lastPathComponent == "first.mmd")
         #expect(history.currentIndex == 0)
     }
 
-    @Test("renameOccurred で別ディレクトリへ移動するとディレクトリも差し替わる")
-    func renameRemapsDirectoryOnCrossDirectoryMove() {
+    @Test("文書の親として記録したディレクトリは、別ディレクトリへの移動に付いていく")
+    func documentParentDirectoryFollowsCrossDirectoryMove() {
         let history = NavigationHistory()
         let oldDir = URL(fileURLWithPath: "/old")
         let newDir = URL(fileURLWithPath: "/new")
+        let elsewhere = URL(fileURLWithPath: "/elsewhere")
         let oldFile = oldDir.appendingPathComponent("a.mmd")
-        let newFile = newDir.appendingPathComponent("a.mmd")
-        history.push(HistoryEntry(directory: oldDir, file: oldFile, presentation: .file(oldFile)))
-        let otherFile = oldDir.appendingPathComponent("b.mmd")
-        history.push(HistoryEntry(directory: oldDir, file: otherFile, presentation: .file(otherFile)))
+        history.push(fileEntry(oldFile, in: oldDir))
+        history.push(fileEntry(oldFile, in: elsewhere))
+        history.push(fileEntry(oldDir.appendingPathComponent("b.mmd"), in: oldDir))
 
-        history.renameOccurred(from: oldFile, to: newFile)
+        documents.rename(from: oldFile, to: newDir.appendingPathComponent("a.mmd"))
 
         #expect(history.entries[0].directory.path == "/new")
-        #expect(history.entries[0].file?.lastPathComponent == "a.mmd")
-        #expect(history.entries[1].directory.path == "/old")
-        #expect(history.entries[1].file?.lastPathComponent == "b.mmd")
+        #expect(history.entries[1].directory.path == "/elsewhere")
+        #expect(history.entries[2].directory.path == "/old")
+        #expect(history.entries[2].file?.url.lastPathComponent == "b.mmd")
     }
 }

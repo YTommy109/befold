@@ -10,7 +10,7 @@ export * from './bar.js';
 export * from './bar-mode.js';
 export * from './bridge.js';
 export * from './encoding.js';
-export * from './doc-path.js';
+export * from './doc-id.js';
 export * from './view-options.js';
 export * from './document-state.js';
 export * from './color-scheme.js';

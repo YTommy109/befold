@@ -99,11 +99,11 @@ final class ViewerScriptDispatcher {
         // 表示オプションは変わったかどうかによらず毎回まとめて渡す。送ったかどうかを
         // ミラーで覚えておく必要が無くなり、確定漏れで値を送り損ねる形(TASK-336)が消える。
         // ミラーは「描き直すか」の判定(needsRender / canConsumePendingAppend)にだけ使う。
-        // 文書パスも毎回渡す(viewer.html を読み直して JS の状態が飛んでも次の render で直る)。
+        // 文書 ID も毎回渡す(viewer.html を読み直して JS の状態が飛んでも次の render で直る)。
         let options = ViewerRenderOptions(
             isSourceMode: request.isSourceMode, showLineNumbers: request.showLineNumbers,
             diff: diffState.text, diffLayout: diffState.layout,
-            truncation: request.truncation.snapshot, docURL: request.filePath,
+            truncation: request.truncation.snapshot, documentID: request.documentID,
             restoreScroll: restoreFromPersistedPosition ? renderer.scrollPositionToRestore : nil
         )
         guard let script = ViewerBridge.renderScript(
@@ -113,7 +113,7 @@ final class ViewerScriptDispatcher {
         renderer.recordRendered(
             RenderedStateMirror(
                 contentRevision: request.contentRevision, fileType: request.fileType,
-                filePath: request.filePath, showLineNumbers: request.showLineNumbers,
+                filePath: request.filePath, documentID: request.documentID, showLineNumbers: request.showLineNumbers,
                 isSourceMode: request.isSourceMode, truncation: request.truncation,
                 diffState: diffState
             )

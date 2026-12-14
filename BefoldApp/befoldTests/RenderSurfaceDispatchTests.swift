@@ -27,7 +27,7 @@ struct RenderSurfaceDispatchTests {
 
     private static func makeRequest(generation: Int) -> RenderRequest {
         RenderRequest(
-            content: "# hello\n", contentRevision: 1, fileType: .markdown, filePath: filePath,
+            content: "# hello\n", contentRevision: 1, fileType: .markdown, filePath: filePath, documentID: nil,
             isSourceMode: false, showLineNumbers: true,
             truncation: TruncationState(isTruncated: false, lineCount: 1, failed: false),
             generation: generation

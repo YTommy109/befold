@@ -54,7 +54,7 @@ struct SessionRestorerTests {
             options: CLIOpenOptions(showHiddenFiles: true, sortOrder: .alphabetical, showLineNumbers: true)
         )
 
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         #expect(controller.fileListModel.display.showHiddenFiles)
         #expect(controller.store.showLineNumbers)
         #expect(controller.fileListModel.display.sortOrder == .alphabetical)
@@ -73,8 +73,8 @@ struct SessionRestorerTests {
         restorer.captureSavedState()
         restorer.restoreLastSession()
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey] != nil)
-        #expect(fixture.manager.controllers[missing.normalizedPathKey] == nil)
+        #expect(!fixture.manager.controllers(showing: file).isEmpty)
+        #expect(fixture.manager.controllers(showing: missing).isEmpty)
         let savedPaths = fixture.sessionStore.savedURLs().map(\.normalizedPathKey)
         #expect(!savedPaths.contains(missing.normalizedPathKey))
         #expect(savedPaths.contains(file.normalizedPathKey))
@@ -93,8 +93,8 @@ struct SessionRestorerTests {
 
         restorer.openRepository(root: URL(fileURLWithPath: "/repo"), savedTabGroup: group)
 
-        #expect(fixture.manager.controllers[fileA.normalizedPathKey] != nil)
-        #expect(fixture.manager.controllers[fileB.normalizedPathKey] != nil)
+        #expect(!fixture.manager.controllers(showing: fileA).isEmpty)
+        #expect(!fixture.manager.controllers(showing: fileB).isEmpty)
     }
 
     @Test("保存済みタブ構成の一部が消えていれば残存パスだけで復元する")
@@ -110,8 +110,8 @@ struct SessionRestorerTests {
 
         restorer.openRepository(root: URL(fileURLWithPath: "/repo"), savedTabGroup: group)
 
-        #expect(fixture.manager.controllers[fileA.normalizedPathKey] != nil)
-        #expect(fixture.manager.controllers[missing.normalizedPathKey] == nil)
+        #expect(!fixture.manager.controllers(showing: fileA).isEmpty)
+        #expect(fixture.manager.controllers(showing: missing).isEmpty)
     }
 
     @Test("保存済みタブ構成が無ければルートフォルダ内の対応ファイルを解決して開く(ディレクトリ自体は開かない)")
@@ -124,8 +124,8 @@ struct SessionRestorerTests {
 
         restorer.openRepository(root: root, savedTabGroup: nil)
 
-        #expect(fixture.manager.controllers[entry.normalizedPathKey] != nil)
-        #expect(fixture.manager.controllers[root.normalizedPathKey] == nil)
+        #expect(!fixture.manager.controllers(showing: entry).isEmpty)
+        #expect(fixture.manager.controllers(showing: root).isEmpty)
     }
 
     @Test("保存済みタブ構成の全パスが消えていればルートフォルダ内の対応ファイルへフォールバックする(ディレクトリ自体は開かない)")
@@ -141,8 +141,8 @@ struct SessionRestorerTests {
 
         restorer.openRepository(root: root, savedTabGroup: group)
 
-        #expect(fixture.manager.controllers[entry.normalizedPathKey] != nil)
-        #expect(fixture.manager.controllers[root.normalizedPathKey] == nil)
+        #expect(!fixture.manager.controllers(showing: entry).isEmpty)
+        #expect(fixture.manager.controllers(showing: root).isEmpty)
     }
 
     @Test("フォールバック解決が対応ファイル無しで nil を返せば、壊れたウィンドウを開かず FileNotFound で通知する")
@@ -158,7 +158,7 @@ struct SessionRestorerTests {
 
         restorer.openRepository(root: root, savedTabGroup: nil)
 
-        #expect(fixture.manager.allControllers.isEmpty)
+        #expect(fixture.manager.controllers.isEmpty)
         #expect(notifiedURLs == [root])
     }
 
@@ -196,7 +196,7 @@ struct SessionRestorerTests {
 
         // 保存レイアウトが shared を 2 度含む以上、復元後も 2 つのウィンドウが要る。
         // 1 つしか無い状態は「2 件目が既存ウィンドウを奪った」ことを意味する。
-        #expect(fixture.manager.controllers[shared.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: shared).count == 2)
     }
 
     /// 症状は「終了と再起動のたびに再発する」ため、1 往復で一致しても足りない。

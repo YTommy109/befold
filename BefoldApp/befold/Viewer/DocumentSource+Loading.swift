@@ -2,11 +2,11 @@ import BefoldKit
 import BefoldPDFProbe
 import Foundation
 
-/// 読み込み経路。pendingURL の内容をバックグラウンドで取得し、着地した結果を
+/// 読み込み経路。requestedURL の内容をバックグラウンドで取得し、着地した結果を
 /// 表示状態へ渡す（書き換え自体は `ViewerContentState` の internal な入口が行う）。
 /// 段階読み込み（チャンク）の続き取得もここが担う。
 @MainActor
-extension ViewerStore {
+extension DocumentSource {
     /// 次のチャンクを読み込んで content に追記し、表示状態を返す。
     /// 末尾に達している・セッションがない場合は nil を返す。
     /// 戻り値の contentRevision は追記後の世代番号(呼び出し側が描画済みキャッシュを
@@ -40,17 +40,17 @@ extension ViewerStore {
         }
     }
 
-    /// pendingURL の読み込みを予約する。I/O・デコードはバックグラウンドで行い、
+    /// requestedURL の読み込みを予約する。I/O・デコードはバックグラウンドで行い、
     /// 完了後にメインアクターで表示状態へ一括適用する。呼び出しごとに世代番号を進め、
     /// 追い越された古い読み込みの結果は破棄する。
     /// 明示的な再読み込みでは、同じバイト列でも相対画像等を再描画する。
     func loadContent(forceRefresh: Bool = false) {
-        guard let target = pendingURL else { return }
+        guard let target = requestedURL else { return }
         loadGeneration += 1
         let generation = loadGeneration
         contentState.beginLoading()
         let resolved = target.resolvingSymlinksInPath()
-        let fileType = pendingFileType
+        let fileType = requestedFileType
         loadTask = ViewerLoadStarter.start(
             ViewerLoadPipeline.Inputs(
                 resolved: resolved, fileType: fileType,
@@ -86,7 +86,9 @@ extension ViewerStore {
     /// 新ファイルの filePath や fileType が組み合わさった中間状態が描画されないようにする
     /// (task: HTML 表示直後の切替で空白表示になる不具合の再発防止)。
     private func apply(_ outcome: ViewerLoadPipeline.Outcome, url: URL, fileType: FileType, forceRefresh: Bool) {
-        contentState.finishLoading(url: url)
+        // 世代が一致している = 読み込みの開始後に openFile もリネームも無い(どちらも世代を進める)。
+        // よって requestedDocumentID は開始時の値のままで、url と同じ文書を指す。
+        contentState.finishLoading(url: url, documentID: requestedDocumentID)
         // nil はファイルが消えていた場合。表示状態の話ではないのでここで扱う。
         guard let state = ViewerContentState.DisplayState(outcome: outcome, fileType: fileType) else {
             scheduleFileGone()

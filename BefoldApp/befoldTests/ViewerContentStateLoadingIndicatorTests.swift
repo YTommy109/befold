@@ -46,7 +46,7 @@ struct ViewerContentStateLoadingIndicatorTests {
     func staysHiddenAfterLoading() {
         let state = ViewerContentState()
         state.beginLoading()
-        state.finishLoading(url: URL(fileURLWithPath: "/files/a.md"))
+        state.finishLoading(url: URL(fileURLWithPath: "/files/a.md"), documentID: 1)
 
         #expect(!state.showsLoadingIndicator)
     }

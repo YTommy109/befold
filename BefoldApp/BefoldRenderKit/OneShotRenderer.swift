@@ -181,11 +181,11 @@ public final class OneShotRenderer {
             embedImages: renderer.rendererFeatures.embedImages,
             allowsSiblingFileReads: renderer.rendererFeatures.allowsSiblingFileReads
         )
-        // 1 回描画は常にレンダリング表示・行番号なし・差分なしで描く。文書パスは渡さない
+        // 1 回描画は常にレンダリング表示・行番号なし・差分なしで描く。文書 ID は渡さない
         // (QuickLook は位置や倍率を保存しない)。
         let options = ViewerRenderOptions(
             isSourceMode: false, showLineNumbers: false, diff: nil, diffLayout: .inline,
-            truncation: render.truncation.snapshot, docURL: nil, restoreScroll: nil
+            truncation: render.truncation.snapshot, documentID: nil, restoreScroll: nil
         )
         guard let script = ViewerBridge.awaitRenderScript(
             content: renderable.content, type: renderable.type, lang: renderable.lang, options: options

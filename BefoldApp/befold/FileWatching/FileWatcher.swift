@@ -101,7 +101,7 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// 監視開始と、開始までの取りこぼしを埋める通知をまとめて行う。init 専用。
     ///
     /// **通知は「実際に変わったとき」だけ出す。** 無条件に出してはならない。
-    /// `ViewerStore.loadContent` は呼ばれるたびに `loadGeneration` を進めるため、
+    /// `DocumentSource.loadContent` は呼ばれるたびに `loadGeneration` を進めるため、
     /// 開いた直後に通知すると**走行中の初回読み込みの結果が捨てられ、読み直しに
     /// なる**（世代が古くなった結果は `performLoad` の着地で破棄される）。
     /// 段階読み込み中のファイルではその分だけ初回表示が遅れる。

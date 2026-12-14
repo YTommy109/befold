@@ -267,13 +267,13 @@ struct PDFSurfaceRotationTests {
     /// 回転の記憶は窓の生存期間だけ（位置・表示モードと同じ寿命）。
     @Test("回転は窓の記憶に乗り、新しい窓へは持ち越さない")
     func rotationLivesOnlyInTheWindowMemory() {
-        let memory = WindowPresentationMemory()
+        let memory = WindowPresentationMemory(documents: WindowDocuments())
         let pdf = URL(fileURLWithPath: "/files/doc.pdf")
 
         memory.setRotation(90, for: pdf)
 
         #expect(memory.rotation(for: pdf) == 90)
-        #expect(WindowPresentationMemory().rotation(for: pdf) == 0)
+        #expect(WindowPresentationMemory(documents: WindowDocuments()).rotation(for: pdf) == 0)
     }
 
     /// 文書が無ければ回転は何もしない（切替直後の一瞬）。

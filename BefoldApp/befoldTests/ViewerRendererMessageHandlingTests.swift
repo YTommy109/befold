@@ -284,7 +284,7 @@ struct LineRevealDeliveryTests {
         let surface = ViewerRendererMessageStubs.Surface()
         renderer.surface = surface
         renderer.navigationCoordinator.surfaceDidFinishLoad()
-        let first = LineRevealRequest(serial: 1, path: "/a.swift", line: 9)
+        let first = LineRevealRequest(serial: 1, documentID: 1, line: 9)
 
         renderer.reveal(first)
         renderer.reveal(first)
@@ -292,7 +292,7 @@ struct LineRevealDeliveryTests {
 
         #expect(surface.evaluatedScripts.count(where: { $0.hasPrefix("_mmdRevealLine") }) == 1)
 
-        renderer.reveal(LineRevealRequest(serial: 2, path: "/a.swift", line: 9))
+        renderer.reveal(LineRevealRequest(serial: 2, documentID: 1, line: 9))
 
         #expect(surface.evaluatedScripts.count(where: { $0.hasPrefix("_mmdRevealLine") }) == 2)
     }
@@ -304,7 +304,7 @@ struct LineRevealDeliveryTests {
         let surface = ViewerRendererMessageStubs.Surface()
         renderer.surface = surface
 
-        renderer.reveal(LineRevealRequest(serial: 1, path: "/a.swift", line: 3))
+        renderer.reveal(LineRevealRequest(serial: 1, documentID: 1, line: 3))
         #expect(surface.evaluatedScripts.isEmpty)
 
         renderer.navigationCoordinator.surfaceDidFinishLoad()

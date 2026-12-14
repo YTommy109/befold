@@ -47,7 +47,7 @@ OpenCLIOptions`、位置引数は `@Argument var paths: [String]`。
 - 本体側: `ViewerDocumentPresenter.applyCLIDisplay` が `ViewerStore.revealLineRequest`
   （`LineRevealRequest`。通し番号つき）を置き、`ViewerWebView.updateNSView` →
   `ViewerRenderer.reveal` が通し番号で一度だけ JS（`_mmdRevealLine`）へ渡す。
-  配達は描画との前後を問わない: JS（`viewer-src/reveal-line.ts`）が文書パスつきで保留し、
+  配達は描画との前後を問わない: JS（`viewer-src/reveal-line.ts`）が文書 ID つきで保留し、
   描画・追記・読み込み状態の変化のたびに満たせるか試す。
 - 段階読み込み（1 チャンク ≒ 1000 行）の先にある行は、続きの読み込みを依頼して到着を待つ。
   **「末尾に達した」という読み込み状態は、最後のチャンクと同じ `appendChunk` 呼び出しで届き、追記より先に反映される**

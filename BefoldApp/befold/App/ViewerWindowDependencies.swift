@@ -3,8 +3,9 @@ import Foundation
 
 /// 窓の生成経路(`ViewerWindowManager` → `ViewerWindowController`)を素通しする共有物の束。
 ///
-/// ここに入っているのはいずれも**アプリ全体で 1 個**の表示設定・ストアで、`AppStores` が
-/// 唯一のインスタンスを持つ。マネージャもコントローラも中身を選ばず丸ごと受け渡すため、
+/// ここに入っているのはいずれも**アプリ全体で 1 個**の共有物。表示設定・ストアは `AppStores` が
+/// 唯一のインスタンスを持ち、実行時の共有サービス(`GitIndexWatchHub`)は
+/// `ViewerWindowManagerFactory` が 1 個だけ作る(`GitIndexWatchHubTests` が作り手を検査する)。マネージャもコントローラも中身を選ばず丸ごと受け渡すため、
 /// 共有物を足すときに片方の経路だけ配線し忘れる形にならない。
 ///
 /// **init に既定値を一切付けない。** 付けると構築点での渡し忘れがコンパイルエラーに
@@ -33,6 +34,8 @@ struct ViewerWindowDependencies {
     let sidebarCollapseDefaults: WindowDefault<Bool>
     let bookmarkStore: BookmarkStore
     let lineNumberDefaults: WindowDefault<Bool>
+    /// `.git/index` の監視のハブ。同じ index を何窓で開いても監視は 1 つ(TASK-947.5)。
+    let gitIndexWatchHub: GitIndexWatchHub
     /// サイドバーの上位フォルダー移動の上限(TASK-705)。本番値を指定するのは `ViewerWindowManagerFactory` だけ。
     let home: URL
 }

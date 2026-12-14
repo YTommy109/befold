@@ -40,7 +40,7 @@ struct ViewerRendererXSLTMirrorTests {
         let fileType = FileType.xml
 
         renderer.updateContent(
-            Self.xml, contentRevision: 1, fileType: fileType, filePath: xmlURL,
+            Self.xml, contentRevision: 1, fileType: fileType, document: RenderDocument(url: xmlURL, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
             truncation: Self.truncation
         )

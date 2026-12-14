@@ -64,7 +64,7 @@ struct ViewerStoreLoadRaceTests {
         // 内容による判別はできない（判別に使うと slowReader が一度も使われず、
         // 追い越しのレースを検証しないまま素通りする）。
         let factoryCallCount = LockedBox(0)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in
                 factoryCallCount.update { $0 += 1 }
@@ -74,7 +74,7 @@ struct ViewerStoreLoadRaceTests {
                     : MockChunkedReader(chunks: ["fast\n"])
             }
         )
-        store.openFile(slowFile)
+        store.openFile(slowFile, documentID: 1)
         let slowTask = store.loadTask
         // 遅い読み込みが readNextChunk の待機に入ったのを確認してから 2 つ目を開く。
         await waitUntilYielding { slowReader.entered.get() }
@@ -100,7 +100,7 @@ struct ViewerStoreLoadRaceTests {
         reader.setDataFile(Data([0x89, 0x50, 0x4E, 0x47]), at: imageFile)
         reader.setFile("a,b,c", at: csvFile)
         let csvReader = GatedChunkedReader(chunk: "a,b,c")
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in csvReader }
         )
@@ -108,7 +108,7 @@ struct ViewerStoreLoadRaceTests {
         #expect(store.contentState.fileType == .image(mimeType: "image/png"))
         let imageContent = store.contentState.content
 
-        store.openFile(csvFile)
+        store.openFile(csvFile, documentID: 1)
         // csv の読み込みが readNextChunk の待機に入った(= まだ apply() 前)ことを確認する。
         await waitUntilYielding { csvReader.entered.get() }
         // apply() が未実行の間、fileType/content は前ファイル(画像)のまま据え置かれるべき。
@@ -134,7 +134,7 @@ struct ViewerStoreLoadRaceTests {
         reader.setFile("old\nstale", at: file)
         let sessionA = GatedSecondChunkReader(first: "old\n", second: "stale\n")
         let isFirstFactoryCall = LockedBox(true)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in
                 if isFirstFactoryCall.get() {
@@ -181,7 +181,7 @@ struct ViewerStoreFileGoneTests {
         let file = URL(fileURLWithPath: "/files/missing.mmd")
         // 999ms/1ms のグレース期間境界を検証するため、fileGoneGracePeriod が
         // 1.0s(= FileWatcher.defaultDebounceDelay の 5 倍)になるよう明示的に指定する。
-        let store = makeStore(
+        let store = makeSource(
             reader: InMemoryFileReader(),
             clock: clock,
             watcherDebounceDelay: FileWatcher.defaultDebounceDelay
@@ -212,7 +212,7 @@ struct ViewerStoreFileGoneTests {
     @Test
     func openNonexistentFileDoesNotFireOnContentReloaded() async {
         let file = URL(fileURLWithPath: "/files/missing.mmd")
-        let store = makeStore(reader: InMemoryFileReader())
+        let store = makeSource(reader: InMemoryFileReader())
 
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
@@ -233,7 +233,7 @@ struct ViewerStoreFileGoneTests {
         reader.setFile("graph TD; A-->B", at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox, clock: clock)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox, clock: clock)
 
         nonisolated(unsafe) var firedCount = 0
         store.onFileGone = { firedCount += 1 }
@@ -272,7 +272,7 @@ struct ViewerStoreFileGoneTests {
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         // 999ms/1ms のグレース期間境界を検証するため、fileGoneGracePeriod が
         // 1.0s(= FileWatcher.defaultDebounceDelay の 5 倍)になるよう明示的に指定する。
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             clock: clock,
@@ -313,7 +313,7 @@ struct ViewerStoreFileGoneTests {
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         // clock.advance(by: .seconds(1)) の判定が grace ≤ 1.0s(= FileWatcher.defaultDebounceDelay
         // の 5 倍)に暗黙依存しているため、他のグレース期間境界テストと揃えて明示する。
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             clock: clock,

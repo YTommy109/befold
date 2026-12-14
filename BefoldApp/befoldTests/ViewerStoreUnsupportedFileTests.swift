@@ -40,7 +40,7 @@ struct ViewerStoreUnsupportedFileTests {
         reader.setFile(testCase.content, at: file)
         testCase.configure(reader, file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.rejectReason == testCase.expectedReason)
@@ -55,7 +55,7 @@ struct ViewerStoreUnsupportedFileTests {
         let reader = InMemoryFileReader()
         reader.setFile("hello", at: file)
 
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["hello"]) }
         )
@@ -75,7 +75,7 @@ struct ViewerStoreUnsupportedFileTests {
         reader.setFile("# Hello", at: file)
         reader.setSize(ContentLoader.maxTextFileSizeBytes, at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(!store.contentState.isRejected)
@@ -93,7 +93,7 @@ struct ViewerStoreUnsupportedFileTests {
         testCase.configure(reader, rejectedFile)
         reader.setFile("# Hello", at: normalFile)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, rejectedFile)
         #expect(store.contentState.isRejected)
 

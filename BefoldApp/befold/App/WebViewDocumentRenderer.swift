@@ -120,13 +120,6 @@ final class WebViewDocumentRenderer: DocumentRendering {
         0
     }
 
-    func noteRename(from oldURL: URL, to newURL: URL) {
-        // ミラーの差し替えと JS 側文書パスの差し替えを 1 つの同期区間で行うため、
-        // JS 文字列をここで組まず ViewerRenderer に委ねる(片方だけ写すと、リネーム
-        // 再描画の扱いと保存キーが食い違う)。WebView 生成前は renderer 未接続で no-op。
-        webViewProxy.renderer?.handleRename(from: oldURL, to: newURL)
-    }
-
     // MARK: - Private
 
     /// 評価の唯一の口（`ViewerScriptPort`）へ渡す。viewer.html の準備前は準備完了まで保留し、

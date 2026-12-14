@@ -11,6 +11,8 @@ import WebKit
 struct DocumentReloadIntegrationTests {
     final class Delegate: ViewerRendererDelegate {
         var reloadCount = 0
+        func renderer(_: ViewerRenderer, didChangeZoom _: Double, forDocument _: Int?) {}
+
         func rendererDidRequestReload(_ renderer: ViewerRenderer) {
             reloadCount += 1
             Self.render(renderer, revision: reloadCount + 1)
@@ -19,7 +21,7 @@ struct DocumentReloadIntegrationTests {
         static func render(_ renderer: ViewerRenderer, revision: Int) {
             renderer.updateContent(
                 "# Reload sentinel", contentRevision: revision, fileType: .markdown,
-                filePath: URL(fileURLWithPath: "/tmp/reload-sentinel.md"),
+                document: RenderDocument(url: URL(fileURLWithPath: "/tmp/reload-sentinel.md"), documentID: nil),
                 hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false,
                 truncation: .init(isTruncated: false, lineCount: 0, failed: false)
             )

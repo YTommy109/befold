@@ -82,24 +82,4 @@ struct ViewerWindowControllerFileSwitchTests {
 
         #expect(controller.isSourceMode == expectedSourceMode)
     }
-
-    /// handleRename → documentCommands.noteRename → WebViewProxy.renderer の配線を固定する。
-    /// この配線が切れると、リネーム再ロードがファイル切替として扱われて保存済み
-    /// スクロール位置が注入され、現在位置が提示開始時の値へ巻き戻る(TASK-401)。
-    /// また再描画確定までのスクロール通知が migrate 済みの旧パスのキーへ保存される(TASK-393)。
-    @Test("handleRename が描画済みミラーの filePath を新パスへ追随させる")
-    func renameRetargetsRendererMirrorFilePath() {
-        let file = URL(fileURLWithPath: "/mock/note.md")
-        let controller = makeMockedViewerWindowController(primary: file, contents: "# hi")
-        defer { controller.close() }
-        // 本番では ViewerWebView.makeNSView が結ぶ renderer を、テストでは直接差し込む。
-        let renderer = ViewerRenderer()
-        renderer.recordRendered(RenderedStateMirror(filePath: file))
-        controller.surfaces.web.renderer = renderer
-        let renamed = URL(fileURLWithPath: "/mock/renamed.md")
-
-        controller.handleRename(from: file, to: renamed)
-
-        #expect(renderer.rendered.filePath == renamed)
-    }
 }

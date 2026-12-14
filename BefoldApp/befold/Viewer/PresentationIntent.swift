@@ -50,7 +50,7 @@ final class PresentationIntent {
 
     /// 窓が文書を持つかという事実を読む口。フォルダー一覧が消えたときの戻り先
     /// (持てば `.file`、持たなければ空タブの画面 `.empty`)を決める(TASK-944.1)。
-    /// 値を写して持たず、毎回読む(窓では `CurrentDocumentRef.hasDocument`。`fileURL` と同じ判定)。
+    /// 値を写して持たず、毎回読む(窓では `DocumentSource.hasRequest`。`fileURL` と同じ判定)。
     /// 既定値を持たせないのは、渡し忘れが「常に文書がある」へ静かに倒れる形を作らないため。
     @ObservationIgnored private let hasDocument: () -> Bool
 

@@ -23,6 +23,9 @@ struct DocumentSurfaceStack: View {
     /// **ここへ渡さない**。渡すと body の再評価のたびに読み直すことになり、他窓が書いた値を
     /// 生きている窓が拾ってしまう（ADR 0002「文書の状態の規則」1）。
     let store: ViewerStore
+    /// 本文が要求中の文書に着地したか(`DocumentSource.isRequestLanded`)。差分を未確定にする判定に使う。
+    /// 読み込みの型そのものはビューへ渡さない(開く・読み直す口をビュー層へ見せない)。
+    let isRequestLanded: () -> Bool
     /// この窓が開く対象の種別。**内容が着地するまでのあいだだけ**、どの面を
     /// 用意するかの判断に使う(`needsWebSurface`)。着地後は `contentState.fileType` が
     /// 唯一の情報源になるので、この値が古くなっても影響しない。
@@ -56,17 +59,17 @@ struct DocumentSurfaceStack: View {
     /// レンダラへ渡す差分の状態。差分表示モードでなければ本文があっても差分を出さない
     /// (取得側が止まっていても、表示側でも同じ答えになるようにする)。
     private var diffState: ViewerRenderer.DiffState {
-        Self.rendererDiffState(store: store, layout: diffDisplayPreference.layout)
+        Self.rendererDiffState(store: store, isContentLanded: isRequestLanded(), layout: diffDisplayPreference.layout)
     }
 
     /// store の状態からレンダラへ渡す差分の状態を導く。ビューとテストが同じ入力の取り方を
     /// 共有するための口(着地の判定を呼び出し側ごとに書かせない)。
     static func rendererDiffState(
-        store: ViewerStore, layout: ViewerDiffLayout
+        store: ViewerStore, isContentLanded: Bool, layout: ViewerDiffLayout
     ) -> ViewerRenderer.DiffState {
         rendererDiffState(
             mode: store.displayMode, content: store.diffContent, layout: layout,
-            isContentLanded: store.contentState.filePath == store.currentURL
+            isContentLanded: isContentLanded
         )
     }
 
@@ -128,7 +131,7 @@ struct DocumentSurfaceStack: View {
     /// 開こうとしている / 開いている文書が PDF かは、
     /// **内容が着地するまでは `openingFileType`(窓が開く対象の種別)で判断する。**
     /// 着地前の `contentState.fileType` は既定のままなので、それだけで判断すると
-    /// 必ず WKWebView を作ってしまい目的を果たさない。`ViewerStore.pendingFileType` も
+    /// 必ず WKWebView を作ってしまい目的を果たさない。`DocumentSource.requestedFileType` も
     /// 使えない——分割ビューの構築(= この View の最初の評価)は
     /// `openInitialDocument` より**先**に走るため、そこではまだ既定値のままになる
     /// (実測: PDF を開いても `makeNSView` が呼ばれた)。
@@ -154,6 +157,7 @@ struct DocumentSurfaceStack: View {
                     contentRevision: store.contentState.contentRevision,
                     fileType: store.contentState.fileType,
                     filePath: store.contentState.filePath,
+                    documentID: store.contentState.documentID,
                     hasDeclaredHTMLCharset: store.contentState.hasDeclaredHTMLCharset,
                     isSourceMode: store.isSourceMode,
                     showLineNumbers: store.showLineNumbers,

@@ -24,12 +24,11 @@ final class SidebarGitStatusCoordinator {
     private let fileListModel: FileListModel
     /// git の読み取り。使うのは `statuses(forDirectoryAt:policy:)` だけ。
     private let git: any SidebarGitReading
-    /// `.git/index` を監視するウォッチャの生成器。既定は実 FileWatcher。
-    /// テストは実ファイルシステム監視を避けるため差し替える。
-    private let makeGitIndexWatcher: GitIndexWatch.WatcherFactory
-    /// `.git/index` の監視。対象パスの管理は GitIndexWatch が持つ。
+    /// `.git/index` の監視のハブ。アプリで 1 個を全窓で共有する(TASK-947.5)。
+    private let gitIndexHub: GitIndexWatchHub
+    /// `.git/index` の監視(ハブへの購読)。対象パスの管理は GitIndexWatch が持つ。
     /// init で self を渡せないため、attach 前の最初の取得までに解決できるよう遅延で作る。
-    private lazy var gitIndexWatch = GitIndexWatch(makeWatcher: makeGitIndexWatcher) { [weak self] in
+    private lazy var gitIndexWatch = GitIndexWatch(hub: gitIndexHub) { [weak self] in
         self?.refresh(policy: .onlyIfIndexChanged)
     }
 
@@ -60,11 +59,11 @@ final class SidebarGitStatusCoordinator {
     init(
         fileListModel: FileListModel,
         git: any SidebarGitReading,
-        makeGitIndexWatcher: @escaping GitIndexWatch.WatcherFactory
+        gitIndexHub: GitIndexWatchHub
     ) {
         self.fileListModel = fileListModel
         self.git = git
-        self.makeGitIndexWatcher = makeGitIndexWatcher
+        self.gitIndexHub = gitIndexHub
     }
 
     /// 通知先を接続する。SidebarNavigator.attach(to:) が中継する

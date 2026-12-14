@@ -40,8 +40,8 @@ struct DocumentlessWindowSwitchTests {
         #expect(blank.fileURL?.normalizedPathKey == second.normalizedPathKey)
         #expect(source.window.tabGroup?.windows == [source.window, blankWindow, trailing])
         #expect(source.window.tabGroup?.selectedWindow === blankWindow)
-        #expect(fixture.manager.controllers[second.normalizedPathKey]?.first === blank)
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.controllers(showing: second).first === blank)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
         withExtendedLifetime(source.sidebar) {}
     }
 
@@ -83,7 +83,7 @@ struct DocumentlessWindowSwitchTests {
         await navigator.awaitSettled()
 
         #expect(blank.fileURL == nil)
-        #expect(!fixture.manager.allControllers.contains { $0.fileURL?.lastPathComponent == "inner.md" })
+        #expect(!fixture.manager.controllers.contains { $0.fileURL?.lastPathComponent == "inner.md" })
         #expect(navigator.fileListModel.entries.map(\.url.lastPathComponent) == ["inner.md"])
     }
 

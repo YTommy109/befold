@@ -25,9 +25,9 @@ struct DocumentOpenerVanishedOriginTests {
         await opening.value
 
         // 要求は捨てず、閉じた窓のタブにもしない(TASK-917)。
-        let opened = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first?.window)
+        let opened = try #require(fixture.manager.controllers(showing: file).first?.window)
         #expect((opened.tabGroup?.windows.count ?? 1) == 1, "閉じた窓のタブとして開いた")
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 
     /// 先のドロップが空タブに文書を入れても、解決中だった後のドロップを捨てない(後は新しいタブになる)。
@@ -52,7 +52,7 @@ struct DocumentOpenerVanishedOriginTests {
 
         let paths = Set(source.tabGroup?.windows.compactMap(ViewerTabGrouping.viewerPath) ?? [])
         #expect(paths == Set([origin, firstDrop, secondDrop].map(\.normalizedPathKey)))
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 
     /// 起点が消えた要求の行き先は 1 箇所で決まる(TASK-917)。経路ごとに確かめる。
@@ -73,7 +73,7 @@ struct DocumentOpenerVanishedOriginTests {
         blank.close()
         await opening.value
 
-        let opened = try #require(fixture.manager.controllers[chosen.normalizedPathKey]?.first?.window)
+        let opened = try #require(fixture.manager.controllers(showing: chosen).first?.window)
         #expect(source.tabGroup?.windows.contains(opened) != true, "閉じた空タブの窓のタブとして開いた")
         withExtendedLifetime(blankWindow) {}
     }
@@ -97,7 +97,7 @@ struct DocumentOpenerVanishedOriginTests {
         await first.value
         await last.value
 
-        let lastWindow = try #require(fixture.manager.controllers[lastChoice.normalizedPathKey]?.first?.window)
+        let lastWindow = try #require(fixture.manager.controllers(showing: lastChoice).first?.window)
         #expect(source.tabGroup?.selectedWindow === lastWindow)
     }
 
@@ -126,8 +126,8 @@ struct DocumentOpenerVanishedOriginTests {
         await first.value
         await last.value
 
-        let firstWindow = try #require(fixture.manager.controllers[firstChoice.normalizedPathKey]?.first?.window)
-        let lastWindow = try #require(fixture.manager.controllers[lastChoice.normalizedPathKey]?.first?.window)
+        let firstWindow = try #require(fixture.manager.controllers(showing: firstChoice).first?.window)
+        let lastWindow = try #require(fixture.manager.controllers(showing: lastChoice).first?.window)
         #expect(firstWindow === blankWindow, "1 件目が空タブの中に入っていない")
         #expect(source.tabGroup?.windows == [source, firstWindow, lastWindow, trailingWindow])
     }
@@ -151,8 +151,8 @@ struct DocumentOpenerVanishedOriginTests {
 
         await opener.openInTabs([elsewhere, rest], relativeTo: blankWindow).value
 
-        let restWindow = try #require(fixture.manager.controllers[rest.normalizedPathKey]?.first?.window)
-        #expect(fixture.manager.controllers[elsewhere.normalizedPathKey]?.count == 1)
+        let restWindow = try #require(fixture.manager.controllers(showing: rest).first?.window)
+        #expect(fixture.manager.controllers(showing: elsewhere).count == 1)
         #expect(other.tabGroup?.windows.contains(restWindow) != true, "無関係な既存の窓のタブとして開いた")
         #expect(source.tabGroup?.windows.contains(restWindow) != true, "閉じた空タブの窓のタブとして開いた")
     }
@@ -173,8 +173,8 @@ struct DocumentOpenerVanishedOriginTests {
 
         await opener.openInTabs([firstDrop, secondDrop], relativeTo: source).value
 
-        let firstWindow = try #require(fixture.manager.controllers[firstDrop.normalizedPathKey]?.first?.window)
-        let secondWindow = try #require(fixture.manager.controllers[secondDrop.normalizedPathKey]?.first?.window)
+        let firstWindow = try #require(fixture.manager.controllers(showing: firstDrop).first?.window)
+        let secondWindow = try #require(fixture.manager.controllers(showing: secondDrop).first?.window)
         #expect(firstWindow.tabGroup?.windows.contains(secondWindow) == true)
     }
 }

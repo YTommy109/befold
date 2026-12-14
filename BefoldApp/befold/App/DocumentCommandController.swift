@@ -12,8 +12,8 @@ final class DocumentCommandController {
     /// (ADR 0002 段 2 の「条件は 1 箇所」を宛先にも適用する / TASK-564.6)。
     private let surfaces: DocumentSurfaces
     private let zoomStore: ZoomStore
-    /// 提示中の文書 URL への共有参照。rename/switch で書き換わるため値を捕捉せず都度参照する。
-    private let currentDocument: CurrentDocumentRef
+    /// 文書の読み込み。提示中の URL は rename/switch で書き換わるため値を捕捉せず都度参照する。
+    private let source: DocumentSource
     /// いま何ができるか。判断は ViewerWindowController.capabilities が唯一の導出元で、
     /// ここでは受け取った値を使うだけ(ADR 0002)。
     private let capabilities: () -> ViewerCapabilities
@@ -33,14 +33,14 @@ final class DocumentCommandController {
     init(
         surfaces: DocumentSurfaces,
         zoomStore: ZoomStore,
-        currentDocument: CurrentDocumentRef,
+        source: DocumentSource,
         onZoomChanged: @escaping (Double) -> Void,
         onScrollPositionSaved: @escaping (Double, URL, ViewerBridge.ViewMode) -> Void,
         capabilities: @escaping () -> ViewerCapabilities = { .none }
     ) {
         self.surfaces = surfaces
         self.zoomStore = zoomStore
-        self.currentDocument = currentDocument
+        self.source = source
         self.onZoomChanged = onZoomChanged
         self.onScrollPositionSaved = onScrollPositionSaved
         self.capabilities = capabilities
@@ -53,7 +53,7 @@ final class DocumentCommandController {
     /// ユーザー操作の宛先。**いま描いている面 1 枚**を、描画が確定した種別から引く。
     /// 提示予定の URL からではないこと(理由は `DocumentSurfaces.operating(on:)` の doc)。
     private var renderer: any DocumentSurfaceOperating {
-        surfaces.operating(on: currentDocument.renderedFileType)
+        surfaces.operating(on: source.contentState.fileType)
     }
 
     /// find/findNext/findPrevious の有効判定に使う。HTML 直接ロード中は viewer.html の
@@ -84,7 +84,7 @@ final class DocumentCommandController {
     /// 窓のライブ値の更新と保存をここで行う(通常モードは JS からの通知が同じ 2 つを行う)。
     private func changeZoom(_ change: ZoomChange) {
         // 文書が無ければ capabilities が .none なので、URL の確認は可否と同じ guard に置く。
-        guard capabilities().canZoom, let url = currentDocument.url else { return }
+        guard capabilities().canZoom, let url = source.requestedURL else { return }
         guard let newZoom = renderer.changeZoom(change) else { return }
         onZoomChanged(newZoom)
         zoomStore.setZoom(newZoom, for: url)
@@ -105,7 +105,7 @@ final class DocumentCommandController {
     // MARK: - Print
 
     func printDocument(over window: NSWindow?) {
-        guard capabilities().canPrint, let url = currentDocument.url else { return }
+        guard capabilities().canPrint, let url = source.requestedURL else { return }
         renderer.printDocument(
             over: window, jobTitle: url.deletingPathExtension().lastPathComponent
         )
@@ -187,28 +187,20 @@ final class DocumentCommandController {
 
     // MARK: - Scroll position
 
-    /// 現在のスクロール位置を問い合わせ、指定した URL・モードのキーごと窓へ通知する。
+    /// 現在のスクロール位置を問い合わせ、指定した文書・モードのキーごと窓へ通知する。
     /// 現在の表示状態に依存せず呼び出し側が指定したキーを載せるだけで、いつ呼ぶべきか
     /// (切替前でなければならない)の判断は呼び出し側が負う
     /// (ViewerWindowController.saveScrollPositionBeforeTransition 参照)。
     ///
     /// 保存キーは「その位置が属する文書」を呼び出し側が指定する。現在表示中の fileURL は
     /// 参照しない(現在値を参照すると切替直後に別文書のキーへ書く = TASK-400)。
+    /// 文書は URL ではなく記録で受け、応答が届いた時点の `url` で通知する。往復の間に
+    /// リネームされても新しいパスへ届く(古いパスで記録を作り直さない = TASK-947.3)。
     /// **記憶へ位置が届く経路はこれ 1 本**(TASK-574.3)。かつては web 面だけが、
     /// スクロールのたびに JS から送る継続通知も併せ持っていた。
-    func saveCurrentScrollPosition(for url: URL, mode: ViewerBridge.ViewMode) {
+    func saveCurrentScrollPosition(for document: DocumentRecord, mode: ViewerBridge.ViewMode) {
         renderer.currentScrollPosition { [onScrollPositionSaved] position in
-            onScrollPositionSaved(position, url, mode)
-        }
-    }
-
-    // MARK: - Rename
-
-    /// ファイルの rename / move を描画状態へ追随させる(詳細は DocumentRendering.noteRename)。
-    /// ユーザー操作ではなく状態の追随なので、applyCodeFont と同じく能力では止めない。
-    func noteRename(from oldURL: URL, to newURL: URL) {
-        for surface in surfaces.syncingAll {
-            surface.noteRename(from: oldURL, to: newURL)
+            onScrollPositionSaved(position, document.url, mode)
         }
     }
 }

@@ -19,8 +19,10 @@ extension ViewerWindowController: ViewerRendererDelegate {
     /// いま画面に出ている倍率を決めるのはライブ値のほう(ADR 0002)。ただしライブ値は
     /// 「いまこの窓が出している文書」の倍率なので、出所が現在の文書と違う遅延通知
     /// (切替直後に届いた切替前の文書の通知)では更新しない。保存だけを出所のキーへ行う。
-    func renderer(_: ViewerRenderer, didChangeZoom zoom: Double, for url: URL?) {
-        guard let url else { return }
+    func renderer(_: ViewerRenderer, didChangeZoom zoom: Double, forDocument documentID: Int?) {
+        // ID から窓内の記録を引き、その文書のいまのパスへ保存する(リネーム済みなら新しいパス)。
+        // 記録が無い(上書きのリネームで外れた)通知は捨てる。
+        guard let documentID, let url = documentPresenter.documents.record(withID: documentID)?.url else { return }
         documentPresenter.recordZoomChange(zoom, for: url)
     }
 
@@ -37,10 +39,10 @@ extension ViewerWindowController: ViewerRendererDelegate {
     }
 
     func rendererDidRequestMoreLines(_: ViewerRenderer) async -> LoadMoreLinesResult? {
-        await store.loadMoreLines()
+        await source.loadMoreLines()
     }
 
     func rendererDidRequestReload(_: ViewerRenderer) {
-        store.loadContent(forceRefresh: true)
+        source.loadContent(forceRefresh: true)
     }
 }

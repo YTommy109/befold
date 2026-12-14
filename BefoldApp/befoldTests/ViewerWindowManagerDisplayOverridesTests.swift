@@ -32,7 +32,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "OptionsOnOpenWindow")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         #expect(!controller.store.showLineNumbers)
         #expect(!controller.isSourceMode)
         #expect(controller.fileListModel.display.sortOrder == .foldersFirst)
@@ -43,7 +43,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         fixture.manager.openViewer(for: file, options: allOptions)
 
         // 新しいウィンドウは作らず、開いているウィンドウへ届く。
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         #expect(controller.store.showLineNumbers)
         #expect(controller.isSourceMode)
         #expect(controller.fileListModel.display.sortOrder == .alphabetical)
@@ -55,7 +55,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "OptionsToolbarRefresh")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("lineNumbers") })
         // .mmd はレンダリング表示で行番号を出せず選択表示はオフのままなので、設定に追従するツールチップで測る。
@@ -76,7 +76,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "OptionsUnspecified")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         let originalSortOrder = controller.fileListModel.display.sortOrder
         let originalSourceMode = controller.isSourceMode
 
@@ -94,7 +94,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "OptionsNoPersist")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         #expect(controller.documentPresenter.presentationMemory.displayMode(for: file) == .rendered)
 
         fixture.manager.openViewer(for: file, options: CLIOpenOptions(displayMode: .source))
@@ -134,7 +134,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         opened.documentPresenter.setComparisonTarget(.defaultBranch)
         opened.documentPresenter.applyDisplayMode(.rendered)
         fixture.manager.openViewer(for: file, options: options)
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         #expect(opened.store.displayMode == .diff)
         #expect(opened.store.comparisonTarget == .head)
     }
@@ -148,7 +148,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         let opened = try #require(fixture.manager.openViewer(for: file, options: options))
         let first = try #require(opened.store.revealLineRequest)
         #expect(first.line == 12)
-        #expect(first.path == file.normalizedPathKey)
+        #expect(first.documentID == opened.documentPresenter.documents.record(for: file)?.documentID)
 
         // 同じ行を続けて指定しても、通し番号が進むので再配達される。
         fixture.manager.openViewer(for: file, options: options)
@@ -188,7 +188,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
 
         fixture.manager.openViewer(for: file, options: options, disposition: options.openDisposition)
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: file).count == 2)
         #expect(CLIOpenOptions().openDisposition == .currentTab)
     }
 
@@ -200,7 +200,7 @@ struct ViewerWindowManagerDisplayOverridesTests {
         defer { fixture.closeAll() }
 
         fixture.manager.openViewer(for: imageFile, options: CLIOpenOptions(displayMode: .source))
-        let controller = try #require(fixture.manager.controllers[imageFile.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: imageFile).first)
         #expect(!controller.isSourceMode)
 
         fixture.manager.openViewer(for: imageFile, options: CLIOpenOptions(displayMode: .source))

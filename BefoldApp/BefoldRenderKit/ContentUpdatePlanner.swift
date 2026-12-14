@@ -7,6 +7,8 @@ struct ContentUpdateInput {
     let contentRevision: Int
     let fileType: FileType
     let filePath: URL?
+    /// ホストの文書 ID(befold の `DocumentRecord.id`)。リネームでは変わらない。nil は ID を持たないホスト。
+    let documentID: Int?
     let hasDeclaredHTMLCharset: Bool?
     let isSourceMode: Bool
     let showLineNumbers: Bool
@@ -55,7 +57,7 @@ enum ContentUpdatePlanner {
         // 片方だけ列挙式で残すと同じ穴がそちらに空く)。
         let incoming = RenderedStateMirror(
             contentRevision: input.contentRevision, fileType: input.fileType, filePath: input.filePath,
-            showLineNumbers: input.showLineNumbers, isSourceMode: input.isSourceMode,
+            documentID: input.documentID, showLineNumbers: input.showLineNumbers, isSourceMode: input.isSourceMode,
             truncation: input.truncation, diffState: input.diffState
         )
 
@@ -119,7 +121,7 @@ enum ContentUpdatePlanner {
     private nonisolated static func renderRequest(_ input: ContentUpdateInput) -> RenderRequest {
         RenderRequest(
             content: input.content, contentRevision: input.contentRevision, fileType: input.fileType,
-            filePath: input.filePath, isSourceMode: input.isSourceMode,
+            filePath: input.filePath, documentID: input.documentID, isSourceMode: input.isSourceMode,
             showLineNumbers: input.showLineNumbers, truncation: input.truncation,
             generation: input.generation
         )
@@ -129,8 +131,10 @@ enum ContentUpdatePlanner {
         _ input: ContentUpdateInput, rendered: RenderedStateMirror
     ) -> Bool {
         RenderedStateMirror.isFileOrModeSwitch(
-            filePath: input.filePath, isSourceMode: input.isSourceMode,
-            lastRenderedFilePath: rendered.filePath, lastIsSourceMode: rendered.isSourceMode
+            incoming: RenderedStateMirror(
+                filePath: input.filePath, documentID: input.documentID, isSourceMode: input.isSourceMode
+            ),
+            rendered: rendered
         )
     }
 }

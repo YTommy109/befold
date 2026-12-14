@@ -18,7 +18,7 @@ struct ViewerWindowManagerBookmarkTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "CLIBookmarkToolbarRefresh")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
         let button = try #require(liveItem.view as? NSSegmentedControl)
@@ -65,7 +65,7 @@ struct ViewerWindowManagerBookmarkTests {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "CLIBookmarkUnrelated")
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
-        let controller = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(fixture.manager.controllers(showing: file).first)
         let toolbar = try #require(controller.window?.toolbar)
         let liveItem = try #require(toolbar.items.first { $0.itemIdentifier == .init("bookmark") })
         let button = try #require(liveItem.view as? NSSegmentedControl)

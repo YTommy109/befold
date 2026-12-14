@@ -13,6 +13,11 @@ import Foundation
 ///   (境界は「保存値の対を持つか」)、スクロール追随 → `SidebarTableFocuser`
 /// - 出せない: git 状態の反映は ADR 0003 が `applyGitStatus` 一本化を決めている
 ///   (判定は `FileListGitStatusGate` へ切れるが、観測対象へ書くのはこの型)。
+///
+/// **一覧・git 状態・展開済みの行は `Contents` 1 つの値で持ち、書き込みは `commit(_:)` の
+/// 代入 1 本だけ**(TASK-947.6)。一覧の着地・git 状態の着地・子リストの着地の契機ごとに、
+/// 値まるごとを 1 回代入する。属性ごとに書くと、一覧と保留中の git 状態の昇格のように同じ
+/// 契機で変わる値が別々の書き込みになり、途中の組み合わせを観測者が見る。
 @MainActor
 @Observable
 final class FileListModel {
@@ -21,15 +26,41 @@ final class FileListModel {
     /// このウィンドウでこれまでにアクティブになった最上位のディレクトリ。
     /// パスコピー機能の相対パス基準として使う(SidebarNavigator.navigateToFolder が更新)。
     var rootDirectory: URL
-    /// サイドバーの一覧。代入をもって「一覧が届いた」とみなす(hasLoadedEntries)。
-    /// 直接代入すると `entriesDirectory` と `didFailListing` は前回のままになる。
-    /// 列挙結果を反映するには `setEntries(_:for:didFailEnumeration:)` を使うこと。
-    var entries: [FileListEntry] {
-        didSet {
-            hasLoadedEntries = true
-            promotePendingGitStatusIfNeeded()
-            entryIndex = FileListEntryIndex(entries: entries)
+    /// サイドバーに反映済みの中身。契機ごとに値まるごとを 1 回だけ渡す(型 doc を参照)。
+    ///
+    /// **観測の単位は一覧(`Listing`)と git 状態の 2 つに分けて保存する。** 1 つの stored に
+    /// すると、行ごとに git 状態を読むバッジがフォルダーの展開のたびに全行で再評価され、
+    /// 一覧の絞り込みも git 状態の着地のたびに走る(TASK-418 が抑えたコスト)。書き込み口は
+    /// `commit(_:)` 1 本なので、2 つが別の契機で書かれることはない。
+    struct Contents: Equatable {
+        /// 一覧の側。いつも一緒に変わる。
+        struct Listing: Equatable {
+            /// 行(ツリー表示なら展開したフォルダーの子行も含む)。
+            var entries: [FileListEntry]
+            /// `entries` を列挙したディレクトリ。
+            var directory: URL
+            /// 列挙に失敗したか。
+            var didFailListing = false
+            /// 一覧が一度でも反映されたか。
+            var hasLoadedEntries = false
         }
+
+        var listing: Listing
+        /// 表示中ディレクトリの git 状態。
+        var gitStatus: SidebarGitStatus?
+    }
+
+    /// 反映済みの中身。保存先は下の 2 つで、書き込みは `commit(_:)` だけ。
+    var contents: Contents {
+        Contents(listing: listing, gitStatus: storedGitStatus)
+    }
+
+    private var listing: Contents.Listing
+    private var storedGitStatus: SidebarGitStatus?
+
+    /// サイドバーの一覧。反映は `setEntries(_:for:didFailEnumeration:)` だけを通す。
+    var entries: [FileListEntry] {
+        listing.entries
     }
 
     /// `entries` がどのディレクトリを列挙した結果か。`setEntries` の呼び出し元が
@@ -40,7 +71,9 @@ final class FileListModel {
     /// 手元の一覧は別のディレクトリを指す。currentDirectory で突き合わせると、その間だけ
     /// 「状態が別ディレクトリのもの」と判定されて絞り込みが外れ、直前のフォルダーの一覧が
     /// 全件表示される(TASK-293)。
-    private(set) var entriesDirectory: URL
+    var entriesDirectory: URL {
+        listing.directory
+    }
 
     /// `entries` を、それを列挙したディレクトリと一緒に反映する。ディレクトリは
     /// 呼び出し元(SidebarNavigator.performListing)が列挙時に確定させたものをそのまま渡す。
@@ -48,25 +81,59 @@ final class FileListModel {
     /// 事前に listingGeneration を進めている」という呼び出し元側の不変条件に依存してしまう
     /// (TASK-298)。ここでは列挙した側の値を直接受け取ることで不変条件をローカルに閉じる。
     ///
-    /// **ここは渡されたものを無条件に書く。** 「前回と同じ結果なら書かない」判定は
-    /// 唯一の呼び出し元である `SidebarTreePresenter.applyRows` が持つ(TASK-532)。
-    /// 材料(`lastListing`)の更新と同じ同期区間で判定する必要があるため。
+    /// 一覧の着地と同じディレクトリに保留中の git 状態があれば、同じ値に入れて 1 回で書く。
+    /// 前回と同じ値なら書かない(`commit(_:)`。TASK-532)。
     /// - Parameter didFailEnumeration: 列挙に失敗したか。行の有無とは別に運ぶ(TASK-410)。
     ///   畳んだ行と一緒に渡させることで、`entries` だけ更新して失敗の事実が前回のまま
     ///   残る経路を作らない。材料側の値は `DirectoryListing.didFailEnumeration`。
     func setEntries(_ newEntries: [FileListEntry], for directory: URL, didFailEnumeration: Bool) {
-        entriesDirectory = directory
-        didFailListing = didFailEnumeration
-        entries = newEntries
+        var next = contents
+        next.listing = Contents.Listing(
+            entries: newEntries, directory: directory, didFailListing: didFailEnumeration, hasLoadedEntries: true
+        )
+        if case let .apply(promoted) = gitStatusGate.promote(entriesDirectoryKey: directory.normalizedPathKey) {
+            next.gitStatus = promoted
+        }
+        guard commit(next) else { return }
         // 選択より遅れて届いた一覧に選択行が含まれる形(ツリー復元・選択復元)では、
         // 選択書き込み時のスクロール要求が空振りしている。新しい一覧で再試行させる。
         tableFocuser.retryPendingScroll()
     }
 
+    /// 観測対象へ書く唯一の口。**同じ値なら代入しない**(TASK-532 / 646)。同じ結果の取り直しは
+    /// ウィンドウ生成直後とキー化のたびにあり、素通しすると索引を毎回作り直して、行を引く
+    /// 側が再評価される。辞書のストレージが入れ替わると、適用済み記録との比較も全量比較になる。
+    ///
+    /// 一覧と git 状態は、それぞれ変わったときだけ代入する(観測の単位を分けてあるため)。
+    /// 索引は行が変わったときだけ作り直す。`onGitStatusChange` は両方の代入の後に呼ぶので、
+    /// 購読者は一覧と git 状態が揃った値を読む。購読者はこの中から同期で呼ばれるので、
+    /// そこから `setEntries` / `applyGitStatus` を同期で呼び返さないこと。
+    /// - Returns: 書いたら true。
+    @discardableResult
+    private func commit(_ next: Contents) -> Bool {
+        guard next != contents else { return false }
+        let previous = contents
+        if next.listing != previous.listing {
+            listing = next.listing
+        }
+        if next.gitStatus != previous.gitStatus {
+            storedGitStatus = next.gitStatus
+        }
+        if next.listing.entries != previous.listing.entries {
+            entryIndex = FileListEntryIndex(entries: next.listing.entries)
+        }
+        if next.gitStatus != previous.gitStatus {
+            onGitStatusChange?()
+        }
+        return true
+    }
+
     /// 手元の一覧の列挙に失敗したか。空の一覧が「空だった」のか「読めなかった」のかを
     /// 分ける唯一の判断材料で、空状態の文言がこれを見る(TASK-410)。
     /// 更新経路は `setEntries` の 1 本に閉じる。
-    private(set) var didFailListing = false
+    var didFailListing: Bool {
+        listing.didFailListing
+    }
 
     /// `entries` を URL・パスキーから引くための索引。一覧の代入と同時に作り直す。
     ///
@@ -106,7 +173,9 @@ final class FileListModel {
 
     /// 一覧が一度でも反映されたか。ウィンドウは一覧を空で作って非同期に埋めるため、
     /// それまでの「行が無い」は「空のフォルダー」ではなく「まだ届いていない」を意味する。
-    private(set) var hasLoadedEntries: Bool = false
+    var hasLoadedEntries: Bool {
+        listing.hasLoadedEntries
+    }
 
     /// 選択中の行の ID(= URL)。Finder/CLI から開いたファイルの URL や
     /// restoreSelection のように、一覧を経由しない生の URL が入ってくる経路があるため、
@@ -169,12 +238,12 @@ final class FileListModel {
     /// いない、のいずれか。**空の値と nil を区別すること**が要点で、変更が 1 つも無い
     /// リポジトリは「空の SidebarGitStatus」であって nil ではない(TASK-285)。
     /// 取得は作業ツリー走査(ディスク I/O)を伴うため SidebarNavigator が一覧更新と同じ契機でメイン外から行う。
-    /// 書き込みは setGitStatus(_:) だけを通す(同値なら書かない)。
-    private(set) var gitStatus: SidebarGitStatus? {
-        didSet { onGitStatusChange?() }
+    /// 書き込みは `commit(_:)` だけを通す(同値なら書かない)。
+    var gitStatus: SidebarGitStatus? {
+        storedGitStatus
     }
 
-    /// git 状態が変わったときに呼ばれる(TASK-637)。反映と昇格の両方を didSet 1 箇所で拾う。
+    /// git 状態が変わったときに呼ばれる(TASK-637)。反映と昇格の両方を `commit(_:)` 1 箇所で拾う。
     /// 購読者は `SidebarTreePresenter` だけ。上書きは release でも precondition で止める(TASK-641 / 647)。
     @ObservationIgnored var onGitStatusChange: (() -> Void)? {
         willSet { precondition(onGitStatusChange == nil, "購読者は SidebarTreePresenter だけ。上書きすると展開が止まる") }
@@ -205,36 +274,17 @@ final class FileListModel {
         case .ignored: return false
         case .deferred: return true
         case let .apply(applied):
-            setGitStatus(applied)
+            var next = contents
+            next.gitStatus = applied
+            commit(next)
             return true
         }
-    }
-
-    /// git 状態を観測対象へ書く唯一の実装。**変わったときだけ書く**(TASK-532)。
-    /// キー化のたびの取り直しは同じ結果を返すのが普通で、素通しで代入するとバッジが
-    /// 変わっていなくてもサイドバーの再評価が走る。`SidebarGitStatus` は Equatable。
-    ///
-    /// 同値なら**代入もしない**。辞書のストレージが入れ替わると、適用済み記録との比較が
-    /// 同一ストレージの早期 return に乗らず全量比較になる(TASK-646)。
-    private func setGitStatus(_ newStatus: SidebarGitStatus?) {
-        guard newStatus != gitStatus else { return }
-        gitStatus = newStatus
     }
 
     /// `sequence` 以前に発行されたすべての取得結果を無効化する。ウィンドウを閉じるときに呼ぶ
     /// (TASK-300)。
     func invalidatePendingGitStatus(upTo sequence: Int) {
         gitStatusGate.invalidate(upTo: sequence)
-    }
-
-    /// 一覧が入れ替わったら、その一覧のディレクトリに対する保留があれば同時に反映する。
-    /// entries の代入と同じ実行で書くため、View からは 1 回の更新として見える。
-    private func promotePendingGitStatusIfNeeded() {
-        if case let .apply(promoted) = gitStatusGate.promote(
-            entriesDirectoryKey: entriesDirectory.normalizedPathKey
-        ) {
-            setGitStatus(promoted)
-        }
     }
 
     /// サイドバーの NSTableView への操作(フォーカス要求・スクロール追従)。
@@ -312,13 +362,12 @@ final class FileListModel {
     ) {
         self.currentDirectory = currentDirectory
         rootDirectory = currentDirectory
-        entriesDirectory = currentDirectory
-        self.entries = entries
+        listing = Contents.Listing(entries: entries, directory: currentDirectory)
         let normalizedSelection = selection?.nativeBackedFileURL
         storedSelection = normalizedSelection
         storedSelectionPathKey = normalizedSelection?.normalizedPathKey
         self.display = SidebarDisplayState(settings: display)
-        // 各プロパティの didSet は init 中には走らないため、派生する値をここで揃える。
+        // init 中は commit を通らないので、派生する索引をここで揃える。
         entryIndex = FileListEntryIndex(entries: entries)
     }
 }

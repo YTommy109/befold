@@ -10,7 +10,7 @@ public extension ViewerRenderer {
         _ content: String,
         contentRevision: Int,
         fileType: FileType,
-        filePath: URL?,
+        document: RenderDocument,
         hasDeclaredHTMLCharset: Bool?,
         isSourceMode: Bool,
         showLineNumbers: Bool,
@@ -25,7 +25,7 @@ public extension ViewerRenderer {
         contentUpdateGeneration += 1
         let input = ContentUpdateInput(
             content: content, contentRevision: contentRevision, fileType: fileType,
-            filePath: filePath, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset,
+            filePath: document.url, documentID: document.documentID, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset,
             isSourceMode: isSourceMode, showLineNumbers: showLineNumbers,
             truncation: truncation, generation: contentUpdateGeneration, diffState: diffState
         )

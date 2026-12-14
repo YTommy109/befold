@@ -20,7 +20,7 @@
 ### 全体図（現行フロー）
 
 ```text
-ViewerStore.reload()
+DocumentSource.loadContent()
   └─ computeLoad(url, fileType, ...)
        ├─ ファイル不在 → .missing
        ├─ バイナリ (image/pdf)
@@ -113,7 +113,7 @@ apply(outcome)
 ### 全体図（新フロー）
 
 ```text
-ViewerStore.reload()
+DocumentSource.loadContent()
   └─ computeLoad(url, fileType, ...)
        ├─ ファイル不在 → .missing
        ├─ バイナリ (image/pdf)

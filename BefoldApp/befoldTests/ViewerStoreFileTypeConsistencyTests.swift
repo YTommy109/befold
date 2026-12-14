@@ -17,7 +17,7 @@ struct ViewerStoreFileTypeConsistencyTests {
         reader.setFile("same content", at: oldFile)
 
         let onRenameBox = LockedBox<(@MainActor @Sendable (URL) -> Void)?>(nil)
-        let store = makeStore(reader: reader, onRenameBox: onRenameBox)
+        let store = makeSource(reader: reader, onRenameBox: onRenameBox)
         await openAndLoad(store, oldFile)
         #expect(store.contentState.fileType == .markdown)
 
@@ -47,7 +47,7 @@ struct ViewerStoreFileTypeConsistencyTests {
         reader.setFile("same content", at: file1)
         reader.setFile("same content", at: file2)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file1)
         #expect(store.contentState.fileType == .markdown)
 
@@ -72,12 +72,12 @@ struct ViewerStoreFileTypeConsistencyTests {
         reader.setFile("<html></html>", at: htmlFile)
         reader.setFile("body { color: red; }", at: cssFile)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, htmlFile)
         #expect(store.contentState.fileType == .html)
         #expect(store.contentState.filePath == htmlFile)
 
-        store.openFile(cssFile)
+        store.openFile(cssFile, documentID: 1)
         // 読み込み完了前は、旧ファイルの filePath/fileType/content が組のまま残るべき
         // (filePath だけ新ファイルを指し、fileType/content が旧ファイルのままという
         // 中間状態は許されない)。
@@ -101,7 +101,7 @@ struct ViewerStoreFileTypeConsistencyTests {
         reader.setFile("same content", at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         await openAndLoad(store, file)
         let revisionAfterFirstLoad = store.contentState.contentRevision
 

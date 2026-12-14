@@ -79,4 +79,12 @@ struct ViewerWindowPresentationEntryPointTests {
     private enum EntryPointError: Error {
         case sourceRootUnreadable
     }
+
+    /// 前のファイルの差分を捨てる処理は `ViewerDocumentPresenter.openDocument` が開く直前に行う
+    /// (読み込み側は提示状態に触らない / TASK-947.4)。開く口が増えると、差分を捨てずに
+    /// 別のファイルを開く経路ができ、着地までの間に前のファイルの差分が描かれる(TASK-317)。
+    @Test("文書を開く(source.openFile)のは ViewerDocumentPresenter の 1 箇所だけ")
+    func openFileHasExactlyOneCallSite() throws {
+        #expect(try Self.callSites(of: "source.openFile") == ["ViewerDocumentPresenter.swift": 1])
+    }
 }

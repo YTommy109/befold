@@ -29,7 +29,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/data.csv")
         let reader = InMemoryFileReader()
         reader.setFile("a,b\n1,2\n3,4", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["a,b\n1,2\n", "3,4"]) }
         )
@@ -47,7 +47,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/data.csv")
         let reader = InMemoryFileReader()
         reader.setFile("a,b\n1,2\n3,4", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["a,b\n1,2\n", "3,4"]) }
         )
@@ -68,7 +68,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/data.csv")
         let reader = InMemoryFileReader()
         reader.setFile("a,b\n1,2\n3,4\n5,6", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["a,b\n1,2\n", "3,4\n", "5,6"]) }
         )
@@ -91,7 +91,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/data.csv")
         let reader = InMemoryFileReader()
         reader.setFile("a,b", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["a,b"]) }
         )
@@ -110,7 +110,7 @@ struct ViewerStoreChunkTests {
         reader.setFile("a,b\n1,2\n3,4\n5,6", at: file)
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         let callCount = LockedBox(0)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             chunkedReaderFactory: { _, _ in
@@ -141,7 +141,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/oneline.js")
         let reader = InMemoryFileReader()
         reader.setFile("var x = 1;", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["var x = 1;", "var y = 2;"]) }
         )
@@ -162,7 +162,7 @@ struct ViewerStoreChunkTests {
         let file = URL(fileURLWithPath: "/files/data.csv")
         let reader = InMemoryFileReader()
         reader.setFile("first\nsecond", at: file)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, _ in
                 FailingSecondChunkReader(firstChunk: "old\n")
@@ -195,7 +195,7 @@ struct ViewerStoreChunkTests {
         reader.setFile("old\nrest", at: file)
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         let callCount = LockedBox(0)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             chunkedReaderFactory: { _, _ in
@@ -228,7 +228,7 @@ struct ViewerStoreChunkTests {
         reader.setFile("old\nrest", at: file)
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         let callCount = LockedBox(0)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             chunkedReaderFactory: { _, _ in
@@ -263,7 +263,7 @@ struct ViewerStoreChunkTests {
         let reader = InMemoryFileReader()
         reader.setFile("a,b\n1,2\n3,4", at: file)
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             onChangeBox: onChangeBox,
             chunkedReaderFactory: { _, _ in MockChunkedReader(chunks: ["a,b\n1,2\n", "3,4"]) }
@@ -291,7 +291,7 @@ struct ViewerStoreChunkTests {
         let reader = InMemoryFileReader()
         reader.setFile("a,b", at: file)
         let receivedType = LockedBox<FileType?>(nil)
-        let store = makeStore(
+        let store = makeSource(
             reader: reader,
             chunkedReaderFactory: { _, fileType in
                 receivedType.set(fileType)
@@ -315,7 +315,7 @@ struct ViewerStoreChunkTests {
 
         let reader = InMemoryFileReader()
         reader.setDataFile(data, at: file)
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
         #expect(store.contentState.rejectReason == nil)

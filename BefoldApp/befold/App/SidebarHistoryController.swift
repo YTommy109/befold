@@ -58,7 +58,7 @@ final class SidebarHistoryController {
         guard let host else { return }
         history.push(HistoryEntry(
             directory: fileListModel.currentDirectory,
-            file: host.currentFileURL,
+            file: host.recordCurrentDocument(),
             presentation: currentPresentation(host: host)
         ))
         refreshState()
@@ -77,17 +77,11 @@ final class SidebarHistoryController {
         case let .folder(url):
             .folder(url)
         case .file:
-            host.currentFileURL.map(HistoryPresentation.file) ?? .folder(nil)
+            host.currentFileURL == nil ? .folder(nil) : .file
         // 空タブの画面は、表示中フォルダーの選択の無い一覧として残す(文書が無いので戻り先にならない)。
         case .empty:
             .folder(nil)
         }
-    }
-
-    /// rename/move を履歴へ反映し、履歴状態を更新する。
-    func applyRename(from oldURL: URL, to newURL: URL) {
-        history.renameOccurred(from: oldURL, to: newURL)
-        refreshState()
     }
 
     /// 履歴エントリを表示へ適用する。適用できなかった場合は false を返す。
@@ -103,7 +97,7 @@ final class SidebarHistoryController {
         // 別ウィンドウが同じファイルを開いていても自ウィンドウで切り替える(他ウィンドウの
         // 前面化はしない)。利用者はこのウィンドウの履歴を辿っているだけなので奪わない。
         let fileToOpen = entry.file.flatMap {
-            $0.normalizedPathKey == host.currentFileURL?.normalizedPathKey ? nil : $0
+            $0.key == host.currentFileURL?.normalizedPathKey ? nil : $0.url
         }
         if let fileToOpen {
             guard case .switched = host.performFileSwitch(to: fileToOpen) else { return false }
@@ -122,7 +116,7 @@ final class SidebarHistoryController {
         SidebarPostSwitchSync.apply(
             on: navigator,
             movingTo: dirChanged ? entry.directory : nil,
-            selecting: entry.presentation.selectionURL,
+            selecting: entry.selectionURL,
             refreshesWhenStaying: true
         )
         return true

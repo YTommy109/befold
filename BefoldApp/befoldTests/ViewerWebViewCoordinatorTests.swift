@@ -105,9 +105,12 @@ struct ViewerWebViewCoordinatorTests {
 
     @Test("ファイル/モードが変わらない再描画は切替として扱わない", arguments: switchCases)
     func isFileOrModeSwitch(_ testCase: SwitchCase) {
+        // 文書 ID を持たない入力(パスで比べる側)の規則。ID で比べる側は ViewerRendererContentUpdateTests。
         let result = RenderedStateMirror.isFileOrModeSwitch(
-            filePath: testCase.filePath, isSourceMode: testCase.isSourceMode,
-            lastRenderedFilePath: testCase.lastRenderedFilePath, lastIsSourceMode: testCase.lastIsSourceMode
+            incoming: RenderedStateMirror(filePath: testCase.filePath, isSourceMode: testCase.isSourceMode),
+            rendered: RenderedStateMirror(
+                filePath: testCase.lastRenderedFilePath, isSourceMode: testCase.lastIsSourceMode
+            )
         )
 
         #expect(result == testCase.expected)

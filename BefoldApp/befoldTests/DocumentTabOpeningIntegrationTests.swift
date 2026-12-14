@@ -28,8 +28,8 @@ struct DocumentTabOpeningIntegrationTests {
         #expect(original.tabGroup?.windows.compactMap(ViewerTabGrouping.viewerPath) == files.map(\.normalizedPathKey))
         let selected = try #require(original.tabGroup?.selectedWindow)
         #expect(ViewerTabGrouping.viewerPath(of: selected) == files[1].normalizedPathKey)
-        #expect(fixture.manager.allControllers.count == files.count)
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.controllers.count == files.count)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 
     @Test("対応拡張子を持つフォルダーを文書として開かない", testTimeLimit())
@@ -47,8 +47,8 @@ struct DocumentTabOpeningIntegrationTests {
 
         await opener.openInTabs([folder], relativeTo: window).value
 
-        #expect(fixture.manager.controllers.isEmpty)
-        #expect(fixture.manager.documentless.controllers.count == 1)
+        #expect(fixture.manager.documentPaths.isEmpty)
+        #expect(fixture.manager.documentlessControllers.count == 1)
     }
 
     @Test("UI の経路は手前の空タブの中で開く", testTimeLimit())
@@ -85,7 +85,7 @@ struct DocumentTabOpeningIntegrationTests {
         let opener = DocumentOpener(windowManager: fixture.manager, activeViewer: { blank })
 
         opener.openSequentially([chosen])
-        await waitForDeliveryOnMainActor { fixture.manager.controllers[chosen.normalizedPathKey] != nil }
+        await waitForDeliveryOnMainActor { !fixture.manager.controllers(showing: chosen).isEmpty }
 
         #expect(blank.fileURL == nil)
     }
@@ -122,7 +122,7 @@ struct DocumentTabOpeningIntegrationTests {
         let opening = fromRecent ? opener.openViewer(for: elsewhere) : opener.openInActiveTab(elsewhere)
         await opening.value
 
-        let copies = fixture.manager.controllers[elsewhere.normalizedPathKey]?.count
+        let copies = fixture.manager.controllers(showing: elsewhere).count
         #expect(copies == (fromRecent ? 1 : 2))
         #expect((blank.fileURL == nil) == fromRecent)
         withExtendedLifetime(other) {}
@@ -148,7 +148,7 @@ struct DocumentTabOpeningIntegrationTests {
         await first.value
         await second.value
 
-        #expect(fixture.manager.controllers[chosen.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: chosen).count == 1)
         #expect(source.tabGroup?.windows.count == 2)
     }
 }

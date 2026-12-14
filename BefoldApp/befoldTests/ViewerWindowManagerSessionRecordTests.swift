@@ -24,30 +24,30 @@ struct ViewerWindowManagerSessionRecordTests {
         fixture.manager.openViewer(for: file)
         fixture.manager.openViewer(for: file, disposition: .newWindow)
         fixture.sessionStore.noteActivated(file, kind: .viewer)
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: file).count == 2)
 
-        let first = try #require(fixture.manager.controllers[file.normalizedPathKey]?.first)
+        let first = try #require(fixture.manager.controllers(showing: file).first)
         first.close()
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         #expect(fixture.sessionStore.savedURLs().map(\.normalizedPathKey) == [file.normalizedPathKey])
         // アクティブ記録も、まだ開いている窓の分として残す。
         #expect(fixture.sessionStore.savedActivePath() == file.normalizedPathKey)
     }
 
     @Test("同じファイルの最後の 1 枚を閉じたときはセッション記録から消える")
-    func closingLastWindowForSameFileNotesClosed() throws {
+    func closingLastWindowForSameFileNotesClosed() {
         let fixture = MockedViewerWindowManager(files: [file])
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file)
         fixture.manager.openViewer(for: file, disposition: .newWindow)
         fixture.sessionStore.noteActivated(file, kind: .viewer)
 
-        for controller in try #require(fixture.manager.controllers[file.normalizedPathKey]) {
+        for controller in fixture.manager.controllers(showing: file) {
             controller.close()
         }
 
-        #expect(fixture.manager.controllers.isEmpty)
+        #expect(fixture.manager.documentPaths.isEmpty)
         #expect(fixture.sessionStore.savedURLs().isEmpty)
         #expect(fixture.sessionStore.savedActivePath() == nil)
     }
@@ -79,7 +79,7 @@ struct ViewerWindowManagerSessionRecordTests {
 
         viewer.close()
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         #expect(fixture.sessionStore.savedURLs().isEmpty)
     }
 
@@ -92,7 +92,7 @@ struct ViewerWindowManagerSessionRecordTests {
 
         slide.close()
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         #expect(fixture.sessionStore.savedURLs().map(\.normalizedPathKey) == [file.normalizedPathKey])
     }
 
@@ -123,12 +123,12 @@ struct ViewerWindowManagerSessionRecordTests {
         defer { fixture.closeAll() }
         let slide = try #require(fixture.manager.openViewer(for: file, disposition: .slide))
         let viewer = try #require(fixture.manager.openViewer(for: file, disposition: .newWindow))
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.first === slide)
+        #expect(fixture.manager.controllers(showing: file).first === slide)
 
         #expect(fixture.manager.window(forPath: file.normalizedPathKey) === viewer.window)
     }
 
-    /// remapController も close と同型。窓 B が別ファイルへ切り替わったとき、
+    /// ファイル切替の記録も close と同型。窓 B が別ファイルへ切り替わったとき、
     /// 窓 A がまだ表示している旧パスをセッション集合から落としてはいけない。
     @Test("同じファイルの窓が他に残っていれば、片方のファイル切替でも旧パスは消えない")
     func switchingOneOfTwoWindowsForSameFileKeepsSessionEntry() throws {
@@ -136,11 +136,11 @@ struct ViewerWindowManagerSessionRecordTests {
         defer { fixture.closeAll() }
         fixture.manager.openViewer(for: file1)
         fixture.manager.openViewer(for: file1, disposition: .newWindow)
-        let first = try #require(fixture.manager.controllers[file1.normalizedPathKey]?.first)
+        let first = try #require(fixture.manager.controllers(showing: file1).first)
 
         first.switchFile(to: file2)
 
-        #expect(fixture.manager.controllers[file1.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file1).count == 1)
         let savedPaths = fixture.sessionStore.savedURLs().map(\.normalizedPathKey)
         #expect(savedPaths.contains(file1.normalizedPathKey))
         #expect(savedPaths.contains(file2.normalizedPathKey))

@@ -14,6 +14,10 @@ extension ViewerWindowController: SidebarNavigatorHost {
         fileURL
     }
 
+    func recordCurrentDocument() -> DocumentRecord? {
+        fileURL.map { documentPresenter.documents.recordCreating(for: $0) }
+    }
+
     var presentedTarget: PreviewTarget {
         presentationIntent.target
     }

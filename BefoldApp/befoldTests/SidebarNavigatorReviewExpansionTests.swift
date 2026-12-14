@@ -76,7 +76,7 @@ struct SidebarNavigatorReviewExpansionTests {
                     )
                 }
             ),
-            makeGitIndexWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) }
+            gitIndexHub: GitIndexWatchHub(makeWatcher: { url, onChange in RecordingWatcher(path: url, fire: onChange) })
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -296,7 +296,8 @@ struct SidebarNavigatorReviewExpansionTests {
                         storage: InMemoryKeyValueStorage()
                     ).binding(),
                     directoryLister: { _, _, _ in .empty },
-                    git: SidebarGitReadingStub(repositoryRoot: { _ in nil })
+                    git: SidebarGitReadingStub(repositoryRoot: { _ in nil }),
+                    gitIndexHub: GitIndexWatchHub()
                 )
                 navigator.fileListModel.onGitStatusChange = {}
             }

@@ -103,6 +103,7 @@ func makeViewerWindowDependencies(
     diffDisplayPreference: DiffDisplayPreference? = nil,
     zoomStore: ZoomStore? = nil,
     bookmarkStore: BookmarkStore? = nil,
+    gitIndexWatchHub: GitIndexWatchHub? = nil,
     home: URL = FileManager.default.temporaryDirectory
 ) -> ViewerWindowDependencies {
     ViewerWindowDependencies(
@@ -116,6 +117,7 @@ func makeViewerWindowDependencies(
         sidebarCollapseDefaults: WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed),
         bookmarkStore: bookmarkStore ?? BookmarkStore(storage: storage),
         lineNumberDefaults: WindowDefault(storage: storage, key: SettingKeys.showLineNumbers),
+        gitIndexWatchHub: gitIndexWatchHub ?? GitIndexWatchHub(),
         home: home
     )
 }

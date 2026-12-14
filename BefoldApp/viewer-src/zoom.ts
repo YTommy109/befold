@@ -2,7 +2,7 @@
 // 適用する処理を 1 モジュールに置く(適用側は倍率の持ち主を知らないと書けないため)。
 
 import { _MSG_ZOOM_CHANGED, _mmdPostMessage } from './bridge.js';
-import { _mmdDocPath } from './doc-path.js';
+import { _mmdDocID } from './doc-id.js';
 
 // 全体ズームの範囲と刻みは Swift の ZoomLimits が唯一の情報源で、読み込み前に
 // window._mmdZoomLimits として注入される(ZoomLimits.script)。ここに数値を持たない。
@@ -157,11 +157,11 @@ function _mmdApplyZoom(): void {
   _mmdUpdateAllDiagramScrollHeights();
   var postable = _mmdZoom.takePostable();
   if (postable !== null) {
-    // path はこの倍率が属する文書(いま DOM に出ている文書)。倍率と同じターンで
+    // document はこの倍率が属する文書(いま DOM に出ている文書)の ID。倍率と同じターンで
     // 読んで載せるため、切替直後に配達された通知でも出所を取り違えない
     // (Swift 側の現在 URL を参照していた頃の誤保存 = TASK-391)。
     // 文書が定まらない間は null で、Swift 側はその通知を捨てる。
-    _mmdPostMessage(_MSG_ZOOM_CHANGED, { zoom: postable, path: _mmdDocPath.current() });
+    _mmdPostMessage(_MSG_ZOOM_CHANGED, { zoom: postable, document: _mmdDocID.current() });
   }
 }
 

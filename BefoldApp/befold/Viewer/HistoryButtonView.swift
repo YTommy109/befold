@@ -94,7 +94,9 @@ final class HistoryButtonView: NSButton {
     /// アイコンはタイトルと同じ対象から作るので、生成は共通のまま 1 度だけ書く。
     private static func menuLabel(for entry: HistoryEntry) -> (String, NSImage) {
         switch entry.presentation {
-        case let .file(url):
+        case .file:
+            // `.file` は文書を開いていたときだけ記録されるので、選択(= 文書)は必ずある。
+            let url = entry.selectionURL ?? entry.directory
             let title = "\(url.lastPathComponent) — \(entry.directory.lastPathComponent)"
             return (title, NSMenuItem.icon(forFile: url.path))
         case let .folder(selection):

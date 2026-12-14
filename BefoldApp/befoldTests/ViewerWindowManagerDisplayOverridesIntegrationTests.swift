@@ -34,7 +34,7 @@ struct ViewerWindowManagerDisplayOverridesIntegrationTests {
         let file = try tmp.file(named: "aaa-file.md", contents: "# hello")
         let manager = makeManager()
         manager.openViewer(for: file, forceSidebarVisible: true)
-        let controller = try #require(manager.controllers[file.normalizedPathKey]?.first)
+        let controller = try #require(manager.controllers(showing: file).first)
         await controller.sidebar.awaitSettled()
         #expect(controller.fileListModel.entries.map(\.kind) == [.folder, .file])
 
@@ -43,6 +43,6 @@ struct ViewerWindowManagerDisplayOverridesIntegrationTests {
 
         #expect(controller.fileListModel.display.sortOrder == .alphabetical)
         #expect(controller.fileListModel.entries.map(\.kind) == [.file, .folder])
-        manager.allControllers.forEach { $0.close() }
+        manager.controllers.forEach { $0.close() }
     }
 }

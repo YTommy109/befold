@@ -71,3 +71,10 @@ TASK-293 → TASK-294 → TASK-297 → TASK-299 → TASK-300 と 5 回連続し�
   2. 絞り込み ON 経路のレイテンシ改善（TASK-297 AC#2）に着手する際、結合/分離の分岐自体を見直す必要が生じる
   3. 複数ディレクトリ・複数ソースの git 状態を同時に扱う要件が生まれ、単一の `directoryKey` 対付けでは
      表現できなくなる
+
+## 現状（2026-12-13 時点）
+
+判定は 2 度、置き場所を移している。決定の中身（反映の可否を 1 か所で判定し、`SidebarNavigator` 側は採番だけをする）は変わらない。
+
+- 反映の可否の判定は `FileListGitStatusGate`（`BefoldApp/befold/Viewer/FileListGitStatusGate.swift`）が持つ（TASK-443）。発行順序の比較（本文の `appliedGitStatusSequence`）と、一覧が届くまでの保留（本文の `pendingGitStatus`）は、この型の中にある。`FileListModel.applyGitStatus(_:for:sequence:)` は判定をこの型に任せ、結論を観測対象へ書くだけになった。採番と、ウィンドウを閉じるときの一括無効化を呼ぶのは `SidebarGitStatusCoordinator` で、`SidebarNavigator` ではない。
+- 観測対象への書き込みは一覧・git 状態・展開済みの行をまとめた値 `FileListModel.Contents` を渡す `commit` の 1 本になった（TASK-947.6）。保留していた git 状態を一覧の着地で反映するとき、一覧と git 状態は同じ代入で入る。

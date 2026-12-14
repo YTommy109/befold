@@ -57,12 +57,12 @@ struct FileListModelTreeFilterTests {
             url: root.appendingPathComponent("src/note.md"), kind: .file
         )
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA, makeEntry("other.txt")],
             expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "note*"
 
         // 親フォルダ "src" は "note*" に一致しないが、子が残るので一緒に残る。
@@ -78,12 +78,12 @@ struct FileListModelTreeFilterTests {
         let submodule = FileListEntry(url: root.appendingPathComponent("sub"), kind: .folder)
         let inner = FileListEntry(url: root.appendingPathComponent("sub/a.txt"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [submodule, makeEntry("clean.txt")],
             expanded: [submodule.pathKey],
             childrenByPathKey: [submodule.pathKey: [inner]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.applyGitStatus(
             SidebarGitStatus(
                 repositoryRootKey: root.normalizedPathKey,
@@ -104,12 +104,12 @@ struct FileListModelTreeFilterTests {
         let dirA = FileListEntry(url: root.appendingPathComponent("src"), kind: .folder)
         let nested = FileListEntry(url: root.appendingPathComponent("src/note.md"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA],
             expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "note*"
 
         #expect(model.visibleEntries.first?.disclosure == .expanded)
@@ -126,12 +126,12 @@ struct FileListModelTreeFilterTests {
         let dirA = FileListEntry(url: root.appendingPathComponent("src"), kind: .folder)
         let nested = FileListEntry(url: root.appendingPathComponent("src/note.md"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA],
             expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "note*"
 
         // 見えている先頭は "src"(一致していない祖先)。
@@ -147,10 +147,10 @@ struct FileListModelTreeFilterTests {
         let dirA = FileListEntry(url: root.appendingPathComponent("src"), kind: .folder)
         let nested = FileListEntry(url: root.appendingPathComponent("src/note.md"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA], expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]], showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
 
         #expect(model.listSnapshot.firstSelectable?.url == dirA.url)
     }
@@ -163,12 +163,12 @@ struct FileListModelTreeFilterTests {
         let dirA = FileListEntry(url: root.appendingPathComponent("src"), kind: .folder)
         let nested = FileListEntry(url: root.appendingPathComponent("src/note.md"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA],
             expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "nomatch*"
 
         #expect(model.visibleEntries.isEmpty)
@@ -183,12 +183,12 @@ struct FileListModelTreeFilterTests {
         let dirA = FileListEntry(url: root.appendingPathComponent("src"), kind: .folder)
         let nested = FileListEntry(url: root.appendingPathComponent("src/note.md"), kind: .file)
         let model = makeModel(entries: [])
-        model.entries = SidebarRowBuilder.rows(
+        model.setEntries(SidebarRowBuilder.rows(
             rootChildren: [dirA],
             expanded: [dirA.pathKey],
             childrenByPathKey: [dirA.pathKey: [nested]],
             showsDisclosure: true
-        )
+        ), for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "note*"
 
         guard case let .shared(shared) = model.listingSource(for: model.currentDirectory) else {
@@ -294,7 +294,7 @@ struct FileListModelTreeFilterTests {
     func holdsIncomingStatusUntilItsEntriesArrive() {
         let changed = makeEntry("changed.md")
         let model = makeModel(entries: [])
-        model.entries = [changed, makeEntry("clean.md")]
+        model.setEntries([changed, makeEntry("clean.md")], for: model.entriesDirectory, didFailEnumeration: false)
         applyGitStatus([changed.pathKey: modifiedStatus()], to: model)
         model.display.apply(.toggleChangedFilesOnly)
 
@@ -341,7 +341,7 @@ struct FileListModelTreeFilterTests {
         let original = model.entriesDirectory
         model.currentDirectory = URL(fileURLWithPath: "/tmp/FileListModelFilterTests/sub")
 
-        model.entries = [makeEntry("a.md")]
+        model.setEntries([makeEntry("a.md")], for: model.entriesDirectory, didFailEnumeration: false)
 
         #expect(model.entriesDirectory == original)
     }

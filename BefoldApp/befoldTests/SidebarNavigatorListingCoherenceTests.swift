@@ -51,7 +51,8 @@ struct SidebarNavigatorListingCoherenceTests {
                     snapshot: GitStatusSnapshot(statuses: [changed.normalizedPathKey: status], indexURL: nil),
                     repositoryRoot: base
                 )
-            })
+            }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -99,7 +100,8 @@ struct SidebarNavigatorListingCoherenceTests {
                     snapshot: GitStatusSnapshot(statuses: [changed.normalizedPathKey: status], indexURL: nil),
                     repositoryRoot: base
                 )
-            })
+            }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -168,7 +170,8 @@ struct SidebarNavigatorListingCoherenceTests {
                     snapshot: GitStatusSnapshot(statuses: [changed.normalizedPathKey: status], indexURL: nil),
                     repositoryRoot: base
                 )
-            })
+            }),
+            gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: base.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -282,7 +285,8 @@ struct SidebarNavigatorListingCoherenceTests {
                     snapshot: GitStatusSnapshot(statuses: [target.normalizedPathKey: modified], indexURL: nil),
                     repositoryRoot: base
                 )
-            })
+            }),
+            gitIndexHub: GitIndexWatchHub()
         )
     }
 }

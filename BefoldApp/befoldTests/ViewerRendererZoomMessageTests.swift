@@ -26,28 +26,28 @@ struct ViewerRendererZoomMessageTests {
         Stubs.dispatch(renderer, name: ViewerBridgeMessage.zoomChanged.rawValue, body: body)
     }
 
-    @Test("zoomChanged が onZoomChanged へ倍率と出所文書を渡す")
-    func zoomChangedDispatchesZoomAndPath() {
+    @Test("zoomChanged が onZoomChanged へ倍率と出所文書の ID を渡す")
+    func zoomChangedDispatchesZoomAndDocument() {
         let (renderer, delegate) = makeSUT()
-        var received: (zoom: Double, url: URL?)?
+        var received: (zoom: Double, document: Int?)?
         delegate.onZoomChanged = { received = ($0, $1) }
 
-        dispatch(renderer, body: ["zoom": NSNumber(value: 1.75), "path": "/tmp/dom-doc.md"])
+        dispatch(renderer, body: ["zoom": NSNumber(value: 1.75), "document": NSNumber(value: 4)])
 
         #expect(received?.zoom == 1.75)
-        #expect(received?.url == URL(fileURLWithPath: "/tmp/dom-doc.md"))
+        #expect(received?.document == 4)
     }
 
-    @Test("zoomChanged の path が無ければ url は nil で配達される")
-    func zoomChangedWithoutPathDeliversNilURL() {
+    @Test("zoomChanged の document が無ければ ID は nil で配達される")
+    func zoomChangedWithoutDocumentDeliversNilID() {
         let (renderer, delegate) = makeSUT()
-        var received: (url: URL?, called: Bool) = (nil, false)
-        delegate.onZoomChanged = { _, url in received = (url, true) }
+        var received: (document: Int?, called: Bool) = (nil, false)
+        delegate.onZoomChanged = { _, document in received = (document, true) }
 
-        dispatch(renderer, body: ["zoom": NSNumber(value: 1.75), "path": NSNull()])
+        dispatch(renderer, body: ["zoom": NSNumber(value: 1.75), "document": NSNull()])
 
         #expect(received.called)
-        #expect(received.url == nil)
+        #expect(received.document == nil)
     }
 
     @Test("zoomChanged の zoom が数値でなければ onZoomChanged を呼ばない")

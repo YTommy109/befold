@@ -10,7 +10,8 @@ import {
   type LoadedViewer,
 } from './support/viewerMainHarness.js';
 
-const PATH = '/repo/a.swift';
+const DOC = 1;
+const OTHER_DOC = 2;
 
 function lines(count: number, from = 1): string {
   return Array.from({ length: count }, (_, i) => `line ${from + i}`).join('\n') + '\n';
@@ -25,8 +26,8 @@ function trackScrolledRows(loaded: LoadedViewer): string[] {
   return scrolled;
 }
 
-async function renderSource(loaded: LoadedViewer, content: string, path = PATH) {
-  loaded.main._mmdDocPath.setPending(path);
+async function renderSource(loaded: LoadedViewer, content: string, documentID = DOC) {
+  loaded.main._mmdDocID.setPending(documentID);
   loaded.main._mmdViewOptions.setMode('source');
   await loaded.main.render(content, 'code', 'swift');
 }
@@ -37,7 +38,7 @@ describe('_mmdRevealLine', () => {
     await renderSource(loaded, lines(50));
     const scrolled = trackScrolledRows(loaded);
 
-    loaded.main._mmdRevealLine(PATH, 42);
+    loaded.main._mmdRevealLine(DOC, 42);
 
     expect(scrolled).toHaveLength(1);
     expect(scrolled[0]).toContain('line 42');
@@ -47,7 +48,7 @@ describe('_mmdRevealLine', () => {
     const loaded = loadViewerMain({});
     const scrolled = trackScrolledRows(loaded);
 
-    loaded.main._mmdRevealLine(PATH, 7);
+    loaded.main._mmdRevealLine(DOC, 7);
     expect(scrolled).toEqual([]);
     await renderSource(loaded, lines(50));
 
@@ -58,7 +59,7 @@ describe('_mmdRevealLine', () => {
   test('一度満たした要求は、再描画では繰り返されない', async () => {
     const loaded = loadViewerMain({});
     const scrolled = trackScrolledRows(loaded);
-    loaded.main._mmdRevealLine(PATH, 3);
+    loaded.main._mmdRevealLine(DOC, 3);
     await renderSource(loaded, lines(10));
 
     await loaded.main.render(lines(10), 'code', 'swift');
@@ -69,10 +70,10 @@ describe('_mmdRevealLine', () => {
   test('別の文書が描画されたら要求は捨てられる', async () => {
     const loaded = loadViewerMain({});
     const scrolled = trackScrolledRows(loaded);
-    loaded.main._mmdRevealLine(PATH, 3);
+    loaded.main._mmdRevealLine(DOC, 3);
 
-    await renderSource(loaded, lines(10), '/repo/other.swift');
-    await renderSource(loaded, lines(10), PATH);
+    await renderSource(loaded, lines(10), OTHER_DOC);
+    await renderSource(loaded, lines(10), DOC);
 
     expect(scrolled).toEqual([]);
   });
@@ -80,8 +81,8 @@ describe('_mmdRevealLine', () => {
   test('この文書では行を出せない形(レンダリング表示)で描画されたら捨てられる', async () => {
     const loaded = loadViewerMain({});
     const scrolled = trackScrolledRows(loaded);
-    loaded.main._mmdRevealLine(PATH, 3);
-    loaded.main._mmdDocPath.setPending(PATH);
+    loaded.main._mmdRevealLine(DOC, 3);
+    loaded.main._mmdDocID.setPending(DOC);
     loaded.main._mmdViewOptions.setMode('rendered');
     await loaded.main.render('# title\n', 'md');
 
@@ -95,7 +96,7 @@ describe('_mmdRevealLine', () => {
     async function openTruncated(loaded: LoadedViewer, requested: number) {
       const messages = captureBridgeMessages(loaded.window, ['loadMoreLines']);
       loaded.main._mmdSetTruncated(true, 10, false);
-      loaded.main._mmdRevealLine(PATH, requested);
+      loaded.main._mmdRevealLine(DOC, requested);
       await renderSource(loaded, lines(10));
       return messages;
     }
@@ -186,7 +187,7 @@ describe('_mmdRevealLine', () => {
       const loaded = loadViewerMain({ hostFeatures: { loadMore: false } });
       const scrolled = trackScrolledRows(loaded);
       loaded.main._mmdSetTruncated(true, 10, false);
-      loaded.main._mmdRevealLine(PATH, 99);
+      loaded.main._mmdRevealLine(DOC, 99);
 
       await renderSource(loaded, lines(10));
 

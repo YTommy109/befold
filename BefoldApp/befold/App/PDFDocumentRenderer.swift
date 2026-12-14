@@ -151,10 +151,6 @@ final class PDFDocumentRenderer: DocumentRendering {
     func applyCsvNumberFormat(grouping: Bool, negativeStyle: CsvNegativeStyle) {}
     func applyJumpAvailability(_ kinds: Set<DocumentJumpKind>) {}
 
-    /// PDF 面は描画済みミラーも JS 側の文書パスも持たない(描くのは `Data` だけで、
-    /// パスに依存する状態が無い)。リネームで追随すべきものがそもそも無い。
-    func noteRename(from oldURL: URL, to newURL: URL) {}
-
     // MARK: - Private
 
     private func stepped(_ change: ZoomChange, current: Double) -> Double {

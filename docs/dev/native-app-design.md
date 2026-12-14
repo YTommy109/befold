@@ -26,10 +26,10 @@ befold は macOS 向けの Mermaid ダイアグラム・ビューアアプリで
 befold.app (Swift 6 / AppKit + SwiftUI, macOS 14.2+)
   ├── AppDelegate                # ライフサイクルと @objc アクションの受け口（配線のみ）
   │     ├── AppStores                # アプリ全体で共有するストア・表示設定の束
-  │     ├── ViewerWindowManager      # ウィンドウ生成・管理（正規化パス → コントローラ辞書）
+  │     ├── ViewerWindowManager      # ウィンドウ生成・管理（開いている窓の一覧）
   │     │     ├── ViewerWindowSessionSync    # 開閉・rename・キー化に伴うセッション/履歴/ブックマークの追随
   │     │     ├── GlobalDisplayBroadcaster   # アプリの好み（ブックマーク・フォント）を全ウィンドウへ配る
-  │     │     ├── DocumentlessWindows        # 文書を持たない窓（空タブ・フォルダー窓）の台帳
+  │     │     ├── DocumentlessWindows        # 文書を持たない窓（空タブ・フォルダー窓）を開く口
   │     │     └── RecentRepositoryRecorder   # 「最近使ったリポジトリ」の記録とタブ構成の更新
   │     ├── SessionRestorer          # 前回セッションのウィンドウ/タブ構成の保存・復元
   │     ├── DocumentOpener           # URL をビューアで開く唯一の入口（逐次化・ディレクトリ判定・選択パネル）
@@ -39,7 +39,8 @@ befold.app (Swift 6 / AppKit + SwiftUI, macOS 14.2+)
   │     ├── CLIShimCoordinator       # CLI シムの陳腐化チェックと設置
   │     └── AppUpdaterController     # Sparkle アップデータの保持と起動
   ├── FileWatcher                # DispatchSource によるファイル監視（0.2s デバウンス）
-  ├── ViewerStore                # @Observable 対象ファイル・表示モード・監視の保持
+  ├── DocumentSource             # 文書の読み込みと監視（要求中の URL・削除検知）
+  ├── ViewerStore                # @Observable 提示状態（表示モード・差分・倍率・行番号）
   ├── ViewerContentState         # 読み込みが確定させた表示状態（content / fileType / rejectReason / isTruncated）
   ├── ViewerWebView               # WKWebView（NSViewRepresentable、ViewerRenderer を保持）
   └── Sparkle 2                   # 自動アップデート（appcast フィード経由）
@@ -52,7 +53,7 @@ BefoldQuickLook.appex (QuickLook 拡張)
 本体アプリの `ViewerWebView` と QuickLook 拡張の双方から共有する。
 コアロジックとレンダリングアセットは `BefoldKit` に置き、各ターゲットから参照する。
 
-ファイル変更は `FileWatcher → ViewerStore → evaluateJavaScript` という
+ファイル変更は `FileWatcher → DocumentSource → evaluateJavaScript` という
 同一プロセス内の伝搬で反映する（詳細は
 [ビューア描画データフロー](./viewer-rendering-dataflow.md#監視--store--webview--js-の一気通貫)）。
 
@@ -220,8 +221,8 @@ BefoldApp/
 | `QuickOpenCoordinator` | Quick Open パネルの保持、候補源（`AppQuickOpenEnvironment`）の組み立て、決定先を開く。候補の起点は手前の窓から `ViewerWindowOpenPolicy.originDirectory` が決めるフォルダー（文書の親、文書が無ければサイドバーの表示中フォルダー）で、⌘O のパネルの初期フォルダーも同じ値を使う（TASK-944.3）。git 索引はこのフォルダー自身が属するリポジトリで引く（`GitFileIndexing` の `forDirectoryAt:` 版） |
 | `AppCLIRequestReceiver` | 別プロセスの CLI 起動から転送された要求の受信。ACK 返送と `requestID` 単位の重複排除。**生成と同時に購読するため `AppDelegate.init` で eager に作る** |
 | `CLIShimCoordinator` | `/usr/local/bin/befold` の陳腐化チェックと設置、結果案内 |
-| `ViewerWindowManager` | ビューアウィンドウ（正規化パス → コントローラ）の生成・破棄と辞書の保持。文書を持たない窓は `DocumentlessWindows` が持つ。開閉に伴う記録の追随は持たず、`ViewerWindowSessionSync` へ委ねる |
-| `ViewerWindowSessionSync` | close / rename / ファイル切替 / key イベントを受けての辞書のキー付け替えと、セッション・最近使った項目・ブックマークの追随。「開いた」記録の入口は `noteOpened(_:in:)` の 1 つで、セッションは `isRestorable`、利用履歴は `recordsUsageHistory` で窓の種別から決める。スライド窓はセッションに書かず、「閉じた」判定（`noteClosedIfNoWindowRemains`）でも数に入れない（TASK-612）。`remapController` は rename / 切替のどちらでも最後に `noteOpened(_:in:)` を通す（rename 固有の付け替えを先に済ませてから合流させる。TASK-616）。`ViewerWindowControllerDelegate` 準拠（辞書の書き換えはマネージャの `register` / `detach` を通す。窓を作らない関心なのでマネージャから分離した） |
+| `ViewerWindowManager` | ビューアウィンドウの生成・破棄と、開いている窓の一覧の保持。一覧は文書の有無を問わず全ての窓を並べた配列 1 本で、パスを鍵にしない。どのファイルを出している窓かは窓の今の `fileURL` から引く（`controllers(showing:)`）ので、ファイル切替・リネームで一覧を書き換えない（TASK-947.1）。開閉に伴う記録の追随は持たず、`ViewerWindowSessionSync` へ委ねる |
+| `ViewerWindowSessionSync` | close / rename / ファイル切替 / key イベントを受けての、セッション・最近使った項目・ブックマークの追随。「開いた」記録の入口は `noteOpened(_:in:)` の 1 つで、セッションは `isRestorable`、利用履歴は `recordsUsageHistory` で窓の種別から決める。スライド窓はセッションに書かず、「閉じた」判定（`noteClosedIfNoWindowRemains`）でも数に入れない（TASK-612）。`recordDocumentChange` は rename / 切替のどちらでも最後に `noteOpened(_:in:)` を通す（rename 固有の付け替えを先に済ませてから合流させる。TASK-616）。`ViewerWindowControllerDelegate` 準拠（窓の一覧の書き換えはマネージャの `register` / `detach` を通し、こちらが呼ぶのは閉じた窓の `detach` だけ。切替・リネームでは一覧を書き換えない / TASK-947.1。窓を作らない関心なのでマネージャから分離した） |
 | `GlobalDisplayBroadcaster` | アプリ全体で 1 つの表示設定（ブックマーク・コードフォント・CSV の数値表示）を開いている全ウィンドウへ配る。窓ごとのライブ値と窓の状態（ADR 0002）は扱わず、`SidebarDisplayDefaults` も `ZoomStore` も型として持たない |
 | `RecentRepositoryRecorder` | 「最近使ったリポジトリ」への記録。git ルート/ラベルの解決は detached タスクで行い、反映のみ MainActor へ戻す |
 | `ViewerTabGrouping` | タブグループ規則（結合・タブ構成スナップショットの組み立て・Window メニューを選択中タブだけに揃える・Space からはぐれた窓の救出）。新しいタブ（`.newTab`）は**背面で開き、表示も焦点も起点に留める**（Safari の cmd+クリックと同じ。`present(select: false)` が表示後に起点タブへ選択を戻す）。セッション保存/復元と最近使ったリポジトリが同じ解釈を共有する単一の置き場。結合の置き場所は `NewTabPlacement`（同じファイルに置く）を**必須引数**で受け、`.end` はグループ末尾、`.afterSource` は起点タブの直後（同じ起点から続けて開いたときは直前の派生タブの直後で、クリック順に並ぶ。起点の `ViewerWindowController.lastSpawnedTab` が直前の派生タブを weak で覚え、同じグループに残っている間だけ使う）。開いた元が決める値で、サイドバー由来（`ViewerWindowController+FileList`）は `.end`、文書内リンク由来（`ViewerWindowController+References`）は `.afterSource` を `openFileElsewhere` クロージャで渡す（TASK-611。Safari がリンク由来のタブを現在のタブの隣に開くのと同じ考え方） |
@@ -242,18 +243,18 @@ BefoldApp/
 | `SessionStore` | 終了時のウィンドウ/タブグループ構成（`SessionLayout`）の型。各グループ（＝窓 1 枚）は寸法（`frame`）も持ち、再起動時に窓ごとの大きさを戻す（ADR 0010「窓の状態」）。アクティブ記録の `noteActivated(_:kind:)` は**種別を必須引数で受け、ゲートをストア側に置く**——書き手が `ViewerWindowSessionSync.viewerWindowDidBecomeKey` と `AppDelegate.applicationShouldTerminate` の 2 つあり、呼び出し側の `if` では片方だけ落とせるため（TASK-616。`RecentDocumentsStore.noteOpened(_:kind:)` と同じ形）。復元時にキーにする窓を引く `ViewerWindowManager.window(forPath:)` も `isRestorable` な窓だけを見る |
 | `WindowFrameStore` | **新しいウィンドウの出発点になる寸法**をアプリ全体で 1 個だけ永続化（`WindowFrameLastUserAdjusted`）。書く契機はリサイズの確定のみで、閉じたときには書かない（一括で閉じたときの到達順が AppKit 任せのため）。ファイル単位では持たない——URL を引数に取る API を置かないことで粒度を型で守る（ADR 0010 / TASK-583） |
 | `ZoomStore` | ファイルごとのズーム倍率を永続化（0.5〜2.0、25% 刻み）。保存は 500 件までで、超えたら最後に倍率を変えた時刻が最も古いファイルから保存を消す（そのファイルは既定の倍率で開く）。読み取りでは並びを変えない（TASK-945.5） |
-| `WindowPresentationMemory` | ファイルごとのスクロール位置（レンダリング/ソース別）・表示の側（レンダリング/ソース）・回転角（ファイル自身の向きに足した角度。最終角度ではない = #742）と、窓に 1 つの差分の有無（ファイルを切り替えても持ち越す = TASK-941）を、**その窓の生存期間だけ**記憶する。`UserDefaults` を型の依存として持たず、永続化できない。生成するのは `ViewerDocumentPresenter` の 1 箇所だけで、窓ごとに 1 個（TASK-565）。表は「記憶の種類」で並び、面（web / PDF）では分けない——どの面がどれを使うかは能力（`canRotate` 等）が決める（TASK-574.3）。**記憶へ位置が届く経路は両面とも「切替直前の pull」1 本**。かつて web 面だけが持っていたスクロールごとの継続通知は、位置を永続化していた頃の名残なので撤去した（`PresentationMemoryWriteDirectionTests` が復活を検知する） |
-| `PathKeyedTable` | メモリ上の「正規化パス → 値」表。`PathKeyedDictionary`（永続。UserDefaults キーに新しく書いた順の配列で保存し、件数の上限を必須引数に持つ）とキーの規約と rename 追従を揃えつつ、`UserDefaults` を持たない。件数の上限は持たない（窓の寿命で消え、窓 1 つで開くファイルの数を超えない。TASK-945.5） |
+| `WindowPresentationMemory` | ファイルごとのスクロール位置（レンダリング/ソース別）・表示の側（レンダリング/ソース）・回転角（ファイル自身の向きに足した角度。最終角度ではない = #742）と、窓に 1 つの差分の有無（ファイルを切り替えても持ち越す = TASK-941）を、**その窓の生存期間だけ**記憶する。ファイル単位の値は `DocumentRecord` に置き、パスの表を持たない。`UserDefaults` を型の依存として持たず、永続化できない。生成するのは `ViewerDocumentPresenter` の 1 箇所だけで、窓ごとに 1 個（TASK-565）。表は「記憶の種類」で並び、面（web / PDF）では分けない——どの面がどれを使うかは能力（`canRotate` 等）が決める（TASK-574.3）。**記憶へ位置が届く経路は両面とも「切替直前の pull」1 本**。かつて web 面だけが持っていたスクロールごとの継続通知は、位置を永続化していた頃の名残なので撤去した（`PresentationMemoryWriteDirectionTests` が復活を検知する） |
+| `WindowDocuments` / `DocumentRecord` | 窓がこれまでに提示した文書ごとの、**窓の生存期間だけ**の記録（スクロール位置・表示の側・回転）。表示の記憶・戻る/進む履歴（`HistoryEntry.file`）・⌘U の戻り先が文書をパスではなくこの参照で指すので、リネームでは `WindowDocuments.rename(from:to:)` が記録の URL を 1 回書き換えるだけで済む。一覧は配列で、パスを鍵にしない（TASK-947.2）。記録ごとの文書 ID（`documentID`）は描画へ渡り、WebView からの倍率の通知と描画の切替判定がこれで文書を引く。ID はリネームで変わらない（TASK-947.3）。窓ごとに 1 個で、`ViewerDocumentPresenter` が持ち、store で文書を開く口（`openDocument`）も同じ型にある |
 | `SidebarDisplayDefaults` | サイドバー表示 4 値（表示形式・不可視ファイル・変更ファイルのみ・並び順）の**新規ウィンドウの初期値**をアプリ全体で永続化。ライブ値は窓ごと（ADR 0002「窓の状態」）で、4 値をキーごとの `WindowDefault` で持ち、窓は `binding()` の出発点とキーごとの記録口（`SidebarDisplayRecorder`。読み取りを持たない）を受け取る。記録するのは利用者が変えたキーだけで、CLI で上書きした値は保存されない |
 | `AppStores.sidebarCollapseDefaults` | サイドバー開閉の保存値（`WindowDefault<Bool>`。キーは `SidebarLastToggledCollapsed`）。ADR 0002 の窓の状態で、アプリ全体に 1 つ。起点の窓が無い新規ウィンドウと再起動後の初期値にだけ使う。タブの初期値は起点の窓の現在値（`ViewerWindowOpenPolicy.initialSidebarCollapsed`）で、窓を開くだけでは書かない |
 | `FindOptionsPreference` | 検索の3トグル（大文字小文字区別・単語一致・正規表現）をアプリ全体で永続化 |
-| `NavigationHistory` | タブごとの戻る/進む履歴スタック（非永続） |
+| `NavigationHistory` | タブごとの戻る/進む履歴スタック（非永続）。エントリは文書をパスではなく `DocumentRecord` で指し、表示ディレクトリが文書の親なら「文書の親」として持つので、リネーム・移動で履歴を書き換えない。移動で隣り合うエントリが同じ表示になった段は、戻る/進むが飛ばす（TASK-947.2） |
 | `SwipeHistoryNavigation` | トラックパッド水平スワイプから履歴移動方向を判定する純粋ロジック |
 | `SidebarNavigator` | サイドバー選択・履歴からのファイル切替を仲介 |
 | `CLIInstaller` | `/usr/local/bin/befold` に CLI 実行ファイルへの symlink を設置（詳細は [CLI 起動経路](./cli-launch.md#cliinstaller-が設置する-shim)） |
 | `ViewerWindowController` | 1 ウィンドウ分のビューア制御（依存の保持と生成手順、および外から来る契機の受け口）。実処理は独立した協働オブジェクトへ出してある（下記）。手元に残る拡張は `+FileNavigation` 提示対象の移動 / `+MenuActions` メニュー・ツールバー由来の `@objc` アクションと validate / `+References` 参照のオープン / `+Capabilities` 能力導出の入力集め / `+SidebarHost`・`+Renderer`・`+WindowDelegate` 各プロトコル準拠 |
 | `ViewerWindowAssembler` | ウィンドウ生成時の部品の組み立てと配線（分割ビュー・サイドバーナビゲータ・WebView コマンド・ストア購読・スワイプ監視）。工程の中身だけを持ち、順序制約は `ViewerWindowController.init` に残す |
-| `ViewerDocumentPresenter` | 文書の状態（表示モード・倍率・スクロール位置）の遷移と提示開始の 3 契機（ADR 0002 段 1）。cmd+U の戻り先の記憶と、窓の生存期間だけの記憶（`WindowPresentationMemory`）の所有もここに閉じる |
+| `ViewerDocumentPresenter` | 文書の状態（表示モード・倍率・スクロール位置）の遷移と提示開始の 3 契機（ADR 0002 段 1）。cmd+U の戻り先の記憶と、窓の生存期間だけの記憶（`WindowPresentationMemory` と文書の記録 `WindowDocuments`）の所有もここに閉じる |
 | `ViewerDiffPresenter` | git 差分の非同期取得・世代管理・レイアウト設定。取得を登録した契機で `ViewerDiffContent.pending` を立て、着地で確定させる（確定差分を表示中の取り直しでは降格しない） |
 | `ViewerDiffContent` | 差分取得の結果状態（`unavailable` / `pending` / `diff(String)`）。「未着」と「確定して差分なし」を型で区別する。未確定の間、レンダラ（`ContentUpdatePlanner`）は描画済みの表示があれば再描画を見送って前の表示を残す。モード切替でもファイル切替でも、差分なしのソースが一瞬見える中間状態を作らない（TASK-407 / TASK-942）。本文が現在のファイルに着地するまでは、差分モードの状態を未確定として渡す（`DocumentSurfaceStack.rendererDiffState`） |
 | `ViewerCapabilitiesFactory` | 提示状態から `ViewerCapabilities` を導出する純関数（ADR 0002 段 2）。どの入力を信じるかをここ 1 箇所に置く |
@@ -263,7 +264,7 @@ BefoldApp/
 | `ViewerWindowKind` | ビューア窓の種別（`.viewer` / `.slide`）。生成時に決まり以後変わらない（`let` で受ける）。`allowsSidebar` / `hasToolbar` / `joinsTabs` / `isRestorable` / `recordsUsageHistory` / `acceptsReopen` の 6 つの述語と `defaultContentSize`（`.viewer` は 1100×850、`.slide` は 1280×720 = 16:9）を持ち、**呼び出し側で `kind == .slide` と書かない**。`.slide` はプレゼン用のスライド窓で、サイドバー無し・ツールバー無し・タブ合流なし・セッション復元の対象外・利用履歴に残さない・再オープンの受け皿にならない。`joinsTabs` は**両方向をこの 1 つで決める**——既存のグループへ合流する側（`ViewerWindowChrome` の `tabbingMode`）と、この窓のグループへ他の窓が加わる側（`ViewerWindowOpenPolicy.effectiveDisposition`）。器の `tabbingMode = .disallowed` は**自動**タブ化しか止めず、`NSWindow.addTabbedWindow(_:ordered:)` の明示的な結合は通る（TASK-615）。`recordsUsageHistory` は「最近使った項目」と「最近使ったリポジトリ」の両方を 1 つの述語で扱い、判定は各履歴ストア（`RecentDocumentsStore.noteOpened(_:kind:)` は `kind` を必須引数で受け、`RecentRepositoryRecorder.recordIfNeeded(for:controller:)` は解決を始める前に弾く）の中に置く（TASK-610） |
 | `SlideKeyAction` / `SlideKeyMonitor` | スライド窓の前後移動キー。判定は keyCode の純粋な表（Space・↓ が次、Shift+Space・Backspace・↑ が前、⌘/⌥/⌃ 付きとテキスト入力中は素通し）で、検知は `SwipeHistoryMonitor` と同じローカルイベントモニタ。**`characters` ではなく keyCode で判定する**（矢印の characters は非印字でレイアウトにも依る）。扱ったイベントは消費するので、JS 側の `spaceScroll` と `viewer-src/keyboard.ts` の矢印スクロールには届かない |
 | `SidebarInheritance` | 新しい窓を開くときに起点の窓（`SidebarInheritanceSource`。文書タブと空タブ）から引き継ぐ材料の採取。運ぶのは 3 つ——列挙の材料（`SidebarListingSeed`）と、ツリーの展開状態（pathKey → URL）と、タブとして開くときのサイドバー開閉。**展開は seed に混ぜない**（seed の `canApply(to:)` は「列挙の入力が同じか」を問うもので、展開は列挙の入力ではない）。表示 4 値はここを通らず `SidebarDisplayOverrides` が運ぶ |
-| `DocumentlessWindows` | 文書を持たない窓（⌘T とタブバーの + が開く空タブ、ディレクトリを開いた窓）の台帳と、それを開く口。窓そのものは文書タブと同じ `ViewerWindowController` で、`ViewerWindowOpening` の `.empty` / `.folder` で始まる（TASK-944）。文書が入ると `ViewerWindowManager` の辞書へ移り、閉じると台帳から消える。起点の窓が無い空タブはホームを起点に、サイドバーを畳んで始まる。ディレクトリを開く窓（`DocumentlessWindows.openFolder`）は、同じフォルダーの一覧を本文に出している窓を、文書の有無を問わず文書の窓と同じ表（`ViewerWindowOpenPolicy.reusableWindow`）で再利用する。照合は本文の意図で行う（TASK-930.8）。文書の無い窓を起点にした現在のタブへの要求は、その窓の中で開く（`ViewerWindowOpenPolicy.documentlessHost`） |
+| `DocumentlessWindows` | 文書を持たない窓（⌘T とタブバーの + が開く空タブ、ディレクトリを開いた窓）を開く口。窓そのものは文書タブと同じ `ViewerWindowController` で、`ViewerWindowOpening` の `.empty` / `.folder` で始まる（TASK-944）。窓は文書の窓と同じ `ViewerWindowManager.controllers` に載り、文書が入っても載せ替えない。起点の窓が無い空タブはホームを起点に、サイドバーを畳んで始まる。ディレクトリを開く窓（`DocumentlessWindows.openFolder`）は、同じフォルダーの一覧を本文に出している窓を、文書の有無を問わず文書の窓と同じ表（`ViewerWindowOpenPolicy.reusableWindow`）で再利用する。照合は本文の意図で行う（TASK-930.8）。文書の無い窓を起点にした現在のタブへの要求は、その窓の中で開く（`ViewerWindowOpenPolicy.documentlessHost`） |
 | `ViewerDocumentWindow` | ビューアの `NSWindow`。タブバーの + と ⌘T を同じ生成経路（`AppDelegate.newWindowForTab`）へ送る |
 | `DocumentFileDropView` | 描画面の上でファイルのドロップだけを受けるオーバーレイ。`hitTest` は常に nil で、通常のマウス入力は下へ通す。`install(on:)` が窓の内容を子として包み、`NSSplitView` の分割ペインを増やさない |
 | `ViewerSplitViewController` | サイドバー＋コンテンツの `NSSplitViewController`。幅は 200〜480pt で `splitView.autosaveName` により起動をまたいで永続化する。`allowsSidebar` が false の種別では `toggleSidebar(_:)` と `setSidebarCollapsed(_:)` が no-op になり、**CLI の `--sidebar` を含む全開閉経路が止まる**。保存値へ記録するのは利用者の操作である `toggleSidebar(_:)` だけ。止まると `onCollapsedChange` が発火せず `SidebarStateStore.recordToggle` にも届かない |
@@ -274,6 +275,7 @@ BefoldApp/
 | `GitCommandFileIndex` | 追跡ファイル索引のキャッシュ。全ウィンドウ・Quick Open で 1 個を共有し `git ls-files` の重複実行を防ぐ |
 | `WorktreeCatalog` | 本体リポジトリごとの worktree 一覧キャッシュ（「最近使ったリポジトリ」メニューの階層表示用） |
 | `GitStatusReader` / `GitStatusStore` | `git status --porcelain=v2` によるファイル状態の取得と、リポジトリルートと比較基準（`GitComparisonTarget`、窓ごと。[ビューアの操作 UI](./viewer-ui.md) 参照）単位のキャッシュ（サイドバーの状態バッジの供給元） |
+| `GitIndexWatchHub` / `GitIndexWatch` | `.git/index` の監視。ウォッチャはアプリで 1 つのハブ（`GitIndexWatchHub`）が index ごとに 1 つ持ち、窓のサイドバー（`GitIndexWatch`）は購読するだけ。最後の購読が外れたら止め、変更は購読している全窓へ同じターンで配る。鍵は `GitRepository.indexURL` なので linked worktree は worktree ごとの index で別に見る。ハブは `ViewerWindowManagerFactory` が 1 個作り、`ViewerWindowDependencies` で窓へ配る。libgit2 のリポジトリは共有せず、操作ごとに開く（TASK-947.5） |
 | `GitFolderStatus` | ファイル単位の状態から、フォルダー配下（再帰的）の変更有無を集約する純関数と値型（フォルダー行のバッジ用。git は呼ばない） |
 
 ---
@@ -282,9 +284,10 @@ BefoldApp/
 
 | コンポーネント | 責務 |
 |---|---|
-| `ViewerStore` | 対象ファイル・表示モード・ファイル監視・削除検知を保持する `@Observable` の中核モデル |
+| `DocumentSource` | 窓が表示する文書の読み込みと監視。要求中の URL（`requestedURL`）の唯一の保持先で、ファイル監視・リネームの追従・削除検知を持ち、読み込みの結果を `ViewerContentState` へ書く。提示状態には触らない（ファイル切替で前のファイルの差分を捨てるのは `ViewerDocumentPresenter.openDocument`）。窓ごとに 1 つで、窓が持つ（TASK-947.4） |
+| `ViewerStore` | 窓の提示状態（表示モード・差分・倍率・スクロールの復元位置・行番号・回転）を保持する `@Observable` のモデル。読み込みと監視は持たない |
 | `ViewerLoadStarter.start` | 読み込みの**開始**。`nonisolated` なのが要点で、ここで作る `Task` はアクターを継承せず協調プールで即座に走る。`@MainActor` の文脈で `Task {}` を作ると、切り替えで積まれた他の仕事が捌けるまで読み込みが開始すらしない（実測 2026-09-01: 開始待ちの中央値 19.23ms → 0.03ms、切り替え全体でも 21.98ms → 19.07ms / TASK-571）。**`@MainActor` を付け直すと `ViewerStoreLoadStartTests` が落ちる。** `Task.detached` は使わない（pre-commit が禁止） |
-| `ViewerContentState` | 読み込みが確定させた表示状態（content / fileType / filePath / rejectReason / 段階読み込み）の単一情報源。`ViewerStore.contentState` が窓ごとに 1 つ持つ |
+| `ViewerContentState` | 読み込みが確定させた表示状態（content / fileType / filePath / rejectReason / 段階読み込み）の単一情報源。書き手は `DocumentSource` で、`ViewerStore` は同じ実体を init で受けて読む。窓ごとに 1 つ |
 | `ShowLineNumbersSetting` | 行番号表示のライブ値と CLI の起動限り上書き。記録口を呼ぶのは利用者の変更だけ。`ViewerStore` が窓ごとに 1 つ持ち、出発点と記録口は `AppStores.lineNumberDefaults`（`WindowDefault<Bool>`）から窓ごとに受け取る |
 | `ViewerWebView` | `WKWebView` を包む `NSViewRepresentable`。Mermaid/Markdown 等をレンダリング。HTML ファイルは直接ロードも可 |
 | `ViewerContentView` | プレビュー領域の SwiftUI ビュー。フォルダー一覧とファイルの描画面の出し分けだけを持つ |
@@ -293,7 +296,7 @@ BefoldApp/
 | `ViewerCapabilities` | 「いま何ができるか」を提示状態から導出する純粋な型。メニュー・ツールバー・コマンド実行はこれだけを見る |
 | `DocumentRendering` | 表示中の文書へできることを表す port。宛先の違いで 2 群に分かれる——`DocumentSurfaceOperating`（倍率・検索・印刷・スクロール位置。**いま描いている 1 枚**へ振り分ける）と `DocumentSurfaceSyncing`（フォント・CSV 表示設定・ジャンプ可否・リネーム追随。**すべての面**へ配る）。実装は 2 つ——`WebViewDocumentRenderer`（WKWebView + ViewerBridge の JS を閉じ込める adapter）と `PDFDocumentRenderer`（`PDFView` の倍率計算と印刷を閉じ込める adapter / ADR 0009） |
 | `DocumentSurfaces` | 窓が持つ描画面の束（WKWebView と `PDFView` の 2 枚）と、命令をどの面へ届けるかの決定。宛先を決めるのはこの型の `operating(on:)` / `syncingAll` だけで、メニュー・ツールバー・コマンドは種別を見ない。判定は**描画が確定した種別**（`ViewerContentState.fileType`）で行い、提示予定の URL では行わない |
-| `FileListModel` / `FileListView` | サイドバーのファイル一覧・選択状態を管理する `@Observable` モデルと SwiftUI ビュー |
+| `FileListModel` / `FileListView` | サイドバーのファイル一覧・選択状態を管理する `@Observable` モデルと SwiftUI ビュー。一覧・git 状態・展開済みの行は 1 つの値（`FileListModel.Contents`）で持つ。一覧の着地・git 状態の着地・子リストの着地の契機ごとに、その値まるごとを書き込み口 `commit` へ 1 回だけ渡す（同じ値なら書かない。TASK-947.6）。保存先は一覧と git 状態の 2 つに分け、展開のたびに git 状態の読み手が再評価されないようにしてある。git 状態を反映してよいかは `FileListGitStatusGate` が判定する（ADR 0003） |
 | `SidebarTransientState` | サイドバーの**保存値の対を持たない**見せ方（名前フィルター）。窓ごとで永続化せず、再起動すれば必ず初期値へ戻る。保存値を持つ表示 4 値（`SidebarDisplayDefaults`）と分ける境界がこれ |
 | `SidebarDisplayState` | サイドバー表示 4 値の**この窓でのライブ値**（ADR 0002「窓の状態」）。`settings` は `private(set)` で、書き込み口は利用者の操作（`apply`）と CLI のこの起動限りの上書き（`applyCLIOverride`）の 2 メソッドだけ。かつては `FileListModel` の 4 プロパティで、「入口は 1 本」を doc コメントで宣言していたが守られていなかった（`ViewerDisplayOptionsApplier` が直接代入）。区別を型に持たせた |
 | `SidebarDisplayOverrides` | 窓の生成時に既定値へ重ねる「指定のあった値」。ADR 0002 の窓ごと **4 値すべて**（並び順・不可視・変更のみ・レイアウト）を運び、出どころは CLI の `--sort` / `--hidden-files` と、起点の窓からの引き継ぎの 2 つ。混ぜるのは `applied(to:)` の 1 箇所だけ |

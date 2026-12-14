@@ -8,7 +8,7 @@ import Testing
 struct ViewerBridgeTests {
     static let options = ViewerRenderOptions(
         isSourceMode: false, showLineNumbers: false, diff: nil, diffLayout: .inline,
-        truncation: .init(isTruncated: false, lineCount: 0, failed: false), docURL: nil, restoreScroll: nil
+        truncation: .init(isTruncated: false, lineCount: 0, failed: false), documentID: nil, restoreScroll: nil
     )
 
     static func renderScript(
@@ -59,7 +59,7 @@ struct ViewerBridgeTests {
         let options = ViewerRenderOptions(
             isSourceMode: true, showLineNumbers: true, diff: "+let s = \"</script>\"\n", diffLayout: .sideBySide,
             truncation: .init(isTruncated: true, lineCount: 5, failed: true),
-            docURL: URL(fileURLWithPath: "/mock/a \"b\".md"), restoreScroll: .nan
+            documentID: 3, restoreScroll: .nan
         )
 
         let script = try #require(Self.renderScript("x", .markdown, options: options))
@@ -68,8 +68,7 @@ struct ViewerBridgeTests {
         #expect(script.contains(#""lineNumbers":true"#))
         #expect(script.contains(#""diffLayout":"side-by-side""#))
         #expect(script.contains(#""truncation":{"failed":true,"isTruncated":true,"lineCount":5}"#))
-        // 実在しないパス(/mock)は resolvingSymlinksInPath が書き換えないため出力が安定する
-        #expect(script.contains(#""docPath":"\/mock\/a \"b\".md""#))
+        #expect(script.contains(#""docID":3"#))
         // 非有限値は JSON にできないため先頭へ倒す(スナップショットごと送れなくならない)
         #expect(script.contains(#""restoreScroll":0"#))
         // 差分本文はユーザーが書いた内容を含むため JSON エスケープする
@@ -102,21 +101,12 @@ struct ViewerBridgeTests {
         #expect(ViewerBridge.applyZoomScript(1.5) == "window._mmdInitialZoom = 1.5; _mmdInitZoom();")
     }
 
-    @Test("revealLineScript は文書パスを JSON エスケープして埋め込み、0 以下の行は 1 に丸める")
-    func revealLineScriptEmbedsPathAndClampsLine() {
-        let request = LineRevealRequest(serial: 1, path: "/mock/a \"b\".md", line: 42)
-        #expect(ViewerBridge.revealLineScript(request) == #"_mmdRevealLine("\/mock\/a \"b\".md", 42)"#)
-        let zero = LineRevealRequest(serial: 2, path: "/a.md", line: 0)
-        #expect(ViewerBridge.revealLineScript(zero) == #"_mmdRevealLine("\/a.md", 1)"#)
-    }
-
-    @Test("renameDocPathScript が新旧パスを JSON エスケープして埋め込む")
-    func renameDocPathScriptEmbedsBothPaths() {
-        #expect(
-            ViewerBridge.renameDocPathScript(
-                from: URL(fileURLWithPath: "/mock/a.md"), to: URL(fileURLWithPath: "/mock/b.md")
-            ) == #"_mmdRenameDocPath("\/mock\/a.md", "\/mock\/b.md")"#
-        )
+    @Test("revealLineScript は文書 ID と行を埋め込み、0 以下の行は 1 に丸める")
+    func revealLineScriptEmbedsDocumentAndClampsLine() {
+        let request = LineRevealRequest(serial: 1, documentID: 4, line: 42)
+        #expect(ViewerBridge.revealLineScript(request) == "_mmdRevealLine(4, 42)")
+        let zero = LineRevealRequest(serial: 2, documentID: 4, line: 0)
+        #expect(ViewerBridge.revealLineScript(zero) == "_mmdRevealLine(4, 1)")
     }
 
     @Test("ViewMode(isSourceMode:) が Bool をモードへ写す")

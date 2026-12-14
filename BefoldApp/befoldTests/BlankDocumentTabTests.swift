@@ -50,7 +50,7 @@ struct BlankDocumentTabTests {
         #expect(window.tabGroup === first.tabGroup)
         #expect(window.tabGroup?.selectedWindow === window)
         #expect(window.representedURL == nil)
-        #expect(fixture.manager.controllers.count == 1)
+        #expect(fixture.manager.documentPaths.count == 1)
         #expect(ViewerTabGrouping.viewerPath(of: window) == nil)
     }
 
@@ -89,7 +89,7 @@ struct BlankDocumentTabTests {
         #expect(chosen === blankWindow)
         #expect(first.tabGroup?.windows == [first, chosen, last])
         #expect(first.tabGroup?.selectedWindow === chosen)
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 
     /// 文書の窓のサイドバーで同じファイルを選んだときと同じく、その場で開く(TASK-944 の決定)。
@@ -107,7 +107,7 @@ struct BlankDocumentTabTests {
 
         #expect(opened === blank)
         #expect(first.tabGroup?.windows == [first, blankWindow])
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: file).count == 2)
     }
 
     /// 開くパネルと Quick Open はこの 1 つの値から起点を決める(TASK-944.3)。
@@ -138,8 +138,8 @@ struct BlankDocumentTabTests {
     func standaloneBlankIsReleasedOnClose() {
         let fixture = MockedViewerWindowManager(files: [])
         let blank = fixture.manager.documentless.open(relativeTo: nil)
-        #expect(fixture.manager.documentless.controllers.count == 1)
+        #expect(fixture.manager.documentlessControllers.count == 1)
         blank.close()
-        #expect(fixture.manager.documentless.controllers.isEmpty)
+        #expect(fixture.manager.documentlessControllers.isEmpty)
     }
 }

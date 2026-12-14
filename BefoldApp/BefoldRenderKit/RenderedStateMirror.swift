@@ -15,6 +15,8 @@ struct RenderedStateMirror: Equatable {
     var contentRevision: Int?
     var fileType: FileType?
     var filePath: URL?
+    /// 直近に描画した文書の ID(ホストが渡す。リネームでは変わらない)。
+    var documentID: Int?
     var showLineNumbers: Bool?
     var isSourceMode: Bool?
     /// 最後に描いた切り詰め状態と表示行数
@@ -59,10 +61,15 @@ extension RenderedStateMirror {
     /// 切替時のみ永続化済みスクロール位置(最大 200ms 古い可能性がある)で復元し、
     /// 同一ファイル・同一モードでの再描画(ライブリロード・行番号トグル等)では
     /// ライブの現在スクロール位置を優先させる(JS 側フォールバック。applyRender 参照)。
+    ///
+    /// 同じ文書かは文書 ID で比べる。ID はリネームで変わらないので、リネーム後の再描画は
+    /// 切替にならず、保存値へ巻き戻らない(TASK-401 / TASK-947.3)。どちらかの ID が無い
+    /// (ID を渡さないホスト・未描画)ときはパスで比べる。ID の欠落を「同じ文書」と読まない。
     nonisolated static func isFileOrModeSwitch(
-        filePath: URL?, isSourceMode: Bool,
-        lastRenderedFilePath: URL?, lastIsSourceMode: Bool?
+        incoming: RenderedStateMirror, rendered: RenderedStateMirror
     ) -> Bool {
-        filePath != lastRenderedFilePath || isSourceMode != lastIsSourceMode
+        guard incoming.isSourceMode == rendered.isSourceMode else { return true }
+        if let current = incoming.documentID, let last = rendered.documentID { return current != last }
+        return incoming.filePath != rendered.filePath
     }
 }

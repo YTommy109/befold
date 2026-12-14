@@ -30,14 +30,18 @@ struct ViewerWindowStateIndependenceTests {
     ) throws -> (origin: ViewerWindowController, peer: ViewerWindowController) {
         fixture.manager.openViewer(for: shared)
         fixture.manager.openViewer(for: other)
-        let controllers = fixture.manager.allControllers
+        let controllers = fixture.manager.controllers
         #expect(controllers.count == 2)
         let peer = try #require(controllers.first { $0.fileURL == other })
         peer.switchFile(to: shared)
         #expect(controllers.allSatisfy { $0.fileURL == shared })
         for controller in controllers {
             // フォルダー一覧ではなく文書を提示している状態にする(capabilities の前提)。
-            controller.fileListModel.entries = [FileListEntry(url: shared, kind: .file)]
+            controller.fileListModel.setEntries(
+                [FileListEntry(url: shared, kind: .file)],
+                for: controller.fileListModel.entriesDirectory,
+                didFailEnumeration: false
+            )
             controller.fileListModel.selection = shared
             controller.store.displayMode = mode
         }
@@ -100,7 +104,7 @@ struct ViewerWindowStateIndependenceTests {
         // 「読んでいない」と「読み直していない」を区別できない(このテストが空振りになる)。
         fixture.zoomStore.setZoom(1.25, for: shared)
         fixture.manager.openViewer(for: shared)
-        let controller = try #require(fixture.manager.allControllers.first)
+        let controller = try #require(fixture.manager.controllers.first)
         #expect(controller.store.zoom == 1.25)
 
         // 他窓が倍率を変えた状況(保存ストアはアプリ全体で 1 つ)。
@@ -146,7 +150,7 @@ struct ViewerWindowStateIndependenceTests {
         fixture.zoomStore.setZoom(1.5, for: shared)
 
         fixture.manager.openViewer(for: shared)
-        let first = try #require(fixture.manager.allControllers.first)
+        let first = try #require(fixture.manager.controllers.first)
         #expect(first.store.zoom == 1.5)
         #expect(first.store.scrollPositionToRestore == 0)
         first.documentPresenter.recordScrollPosition(0.4, for: shared, mode: .rendered)
@@ -155,10 +159,10 @@ struct ViewerWindowStateIndependenceTests {
         first.store.zoom = 2.0
         first.store.scrollPositionToRestore = 0.9
         first.close()
-        #expect(fixture.manager.allControllers.isEmpty)
+        #expect(fixture.manager.controllers.isEmpty)
 
         fixture.manager.openViewer(for: shared)
-        let reopened = try #require(fixture.manager.allControllers.first)
+        let reopened = try #require(fixture.manager.controllers.first)
         #expect(reopened !== first)
         #expect(reopened.store.zoom == 1.5)
         #expect(reopened.store.scrollPositionToRestore == 0)

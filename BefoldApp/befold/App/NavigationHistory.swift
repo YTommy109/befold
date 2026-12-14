@@ -11,61 +11,83 @@ import Foundation
 /// 事実**。「選択が file と違えばフォルダーだったのだろう」という推論に頼ると、提示種別を
 /// 知りたい読み手(履歴メニューのラベル)が選択の中身を解釈し直すことになる(TASK-468)。
 enum HistoryPresentation {
-    /// ファイルを提示していた。URL はそのとき開いていた文書(`HistoryEntry.file` と同じ)。
-    /// サイドバーの選択からは作らない(TASK-930.5)。
-    case file(URL)
+    /// ファイルを提示していた。文書はエントリの `file` が指す(サイドバーの選択からは作らない /
+    /// TASK-930.5)。URL を持たないのは、`file` と同じ値を 2 か所に置くとリネームで片方が古くなるため。
+    case file
     /// フォルダー一覧を提示していた。URL は選択していたフォルダー行。
     /// 選択を消して現在ディレクトリ自身の一覧を出していたときは nil。
     case folder(URL?)
+}
 
-    /// 復元時に選択へ書き戻す URL。**復元はこの値をそのまま書くだけ**で、
-    /// 「開いているファイルの親を探す」等のヒューリスティックを挟まない。
-    var selectionURL: URL? {
-        switch self {
-        case let .file(url): url
-        case let .folder(url): url
-        }
-    }
-
-    /// 提示種別と選択の正規化キーが一致するか。`HistoryEntry` の等価判定に使う。
-    /// 種別が違えば選択が同じでも別のエントリ(同じフォルダーを「開いた」と「一覧で選んだ」)。
-    func isSamePresentation(as other: HistoryPresentation) -> Bool {
-        switch (self, other) {
-        case let (.file(lhs), .file(rhs)):
-            lhs.normalizedPathKey == rhs.normalizedPathKey
-        case let (.folder(lhs), .folder(rhs)):
-            lhs?.normalizedPathKey == rhs?.normalizedPathKey
-        default:
-            false
-        }
-    }
-
-    /// 選択が `oldKey` を指していたら `newURL` へ差し替える(rename 追随)。
-    func remapping(matching oldKey: String, to newURL: URL) -> HistoryPresentation {
-        guard selectionURL?.normalizedPathKey == oldKey else { return self }
-        switch self {
-        case .file: return .file(newURL)
-        case .folder: return .folder(newURL)
-        }
-    }
+/// 記録時にサイドバーが表示していたディレクトリ。
+///
+/// 開いていた文書の親なら、URL ではなく「文書の親」として持つ。文書を別フォルダーへ移動したとき、
+/// 履歴の表示ディレクトリが文書に付いていくようにするため(移行の処理を持たない / TASK-947.2)。
+enum HistoryDirectory {
+    case parentOf(DocumentRecord)
+    case fixed(URL)
 }
 
 /// 戻る/進む履歴の 1 エントリ。表示ディレクトリ・表示ファイル・提示対象のスナップショット。
+///
+/// 文書はパスではなく窓の文書の記録(`DocumentRecord`)で指す。リネーム・移動は記録の URL が
+/// 変わるだけで、エントリを書き換えない(TASK-947.2)。
 struct HistoryEntry: Equatable {
-    let directory: URL
-    let file: URL?
+    /// 記録時に開いていた文書。文書を持たない窓(空タブ・フォルダー窓)では nil。
+    let file: DocumentRecord?
+    private let directoryRef: HistoryDirectory
     /// 記録時にサイドバーが提示していた対象。**既定値を持たせないこと。**
     /// 渡し忘れがコンパイルエラーにならないと、提示対象を落としたエントリが静かに
     /// 積まれ、復元がまたファイル前提へ戻る(TASK-468 で直したのがその状態)。
     let presentation: HistoryPresentation
 
+    /// 表示ディレクトリが開いている文書の親なら「文書の親」として持つ。
+    init(directory: URL, file: DocumentRecord?, presentation: HistoryPresentation) {
+        self.file = file
+        self.presentation = presentation
+        let parentKey = file?.url.deletingLastPathComponent().normalizedPathKey
+        if let file, parentKey == directory.normalizedPathKey {
+            directoryRef = .parentOf(file)
+        } else {
+            directoryRef = .fixed(directory)
+        }
+    }
+
+    /// 記録時にサイドバーが表示していたディレクトリ。文書の親として記録したものは、文書の今の親。
+    var directory: URL {
+        switch directoryRef {
+        case let .parentOf(document): document.url.deletingLastPathComponent()
+        case let .fixed(url): url
+        }
+    }
+
+    /// 復元時に選択へ書き戻す URL。**復元はこの値をそのまま書くだけ**で、
+    /// 「開いているファイルの親を探す」等のヒューリスティックを挟まない。
+    var selectionURL: URL? {
+        switch presentation {
+        case .file: file?.url
+        case let .folder(url): url
+        }
+    }
+
     /// 提示対象も等価判定に含める。含めないと「同じディレクトリで同じ文書を開いたまま
     /// フォルダー一覧へ切り替えた」エントリが重複とみなされて捨てられ、履歴に
-    /// フォルダー提示が残らない。
+    /// フォルダー提示が残らない。比較は今の URL で行う(記録の同一性では比べない)。
     static func == (lhs: HistoryEntry, rhs: HistoryEntry) -> Bool {
         lhs.directory.normalizedPathKey == rhs.directory.normalizedPathKey
-            && lhs.file?.normalizedPathKey == rhs.file?.normalizedPathKey
-            && lhs.presentation.isSamePresentation(as: rhs.presentation)
+            && lhs.file?.key == rhs.file?.key
+            && lhs.isSamePresentation(as: rhs)
+    }
+
+    /// 提示種別と選択の正規化キーが一致するか。種別が違えば選択が同じでも別のエントリ
+    /// (同じフォルダーを「開いた」と「一覧で選んだ」)。
+    private func isSamePresentation(as other: HistoryEntry) -> Bool {
+        switch (presentation, other.presentation) {
+        case (.file, .file), (.folder, .folder):
+            selectionURL?.normalizedPathKey == other.selectionURL?.normalizedPathKey
+        default:
+            false
+        }
     }
 }
 
@@ -97,9 +119,18 @@ final class NavigationHistory {
     }
 
     /// 現在地を offset だけ移動して移動先エントリを返す。範囲外なら nil（現在地不変）。
+    ///
+    /// 移動先が今のエントリと同じなら、同じ向きにもう 1 つ進める。エントリは文書を記録で指すので、
+    /// ファイルを移動すると隣り合うエントリが同じ表示になることがある(sub で見た後に親フォルダーへ
+    /// 移したなど)。リネームのときに履歴を書き換えない代わりに、ここで何も起きない段を飛ばす
+    /// (TASK-947.2)。
     func move(by offset: Int) -> HistoryEntry? {
-        let target = currentIndex + offset
-        guard entries.indices.contains(target) else { return nil }
+        guard offset != 0, entries.indices.contains(currentIndex + offset) else { return nil }
+        let step = offset > 0 ? 1 : -1
+        var target = currentIndex + offset
+        while entries.indices.contains(target + step), currentIndex >= 0, entries[target] == entries[currentIndex] {
+            target += step
+        }
         currentIndex = target
         return entries[target]
     }
@@ -114,37 +145,5 @@ final class NavigationHistory {
     func forwardEntries() -> [HistoryEntry] {
         guard currentIndex >= 0, currentIndex < entries.count - 1 else { return [] }
         return ((currentIndex + 1) ..< entries.count).map { entries[$0] }
-    }
-
-    /// rename/move 時に履歴内の該当 URL（directory/file とも）を差し替える（陳腐化防止）。
-    /// リマップにより隣接エントリが同一になった場合は重複を除去する。
-    func renameOccurred(from oldURL: URL, to newURL: URL) {
-        let oldFileKey = oldURL.normalizedPathKey
-        let oldDirKey = oldURL.deletingLastPathComponent().normalizedPathKey
-        let newDir = newURL.deletingLastPathComponent()
-        entries = entries.map { entry in
-            guard entry.file?.normalizedPathKey == oldFileKey else { return entry }
-            let dirMatch = entry.directory.normalizedPathKey == oldDirKey
-            return HistoryEntry(
-                directory: dirMatch ? newDir : entry.directory,
-                file: newURL,
-                presentation: entry.presentation.remapping(matching: oldFileKey, to: newURL)
-            )
-        }
-        deduplicateAdjacentEntries()
-    }
-
-    /// 隣接する同一エントリを除去し、currentIndex を調整する。
-    /// 「生き残る index の集合」を先に決め、新しい entries も新しい currentIndex も
-    /// そこから導く(除去とインデックス補正を同じループで絡ませない)。
-    private func deduplicateAdjacentEntries() {
-        let surviving = entries.indices.filter { index in
-            index == 0 || entries[index] != entries[index - 1]
-        }
-        // 現在位置は「自分以前に生き残った数 - 1」へ移る。
-        let keptUpToCurrent = surviving.count { $0 <= currentIndex }
-
-        entries = surviving.map { entries[$0] }
-        currentIndex = max(0, min(keptUpToCurrent - 1, entries.count - 1))
     }
 }

@@ -61,7 +61,8 @@ struct ViewerRendererContentUpdateTests {
         // 内容バイト列が同一で dataHash が一致する fileB へ切替える
         // (revision が fileA と同じ 3 のまま据え置かれるケースを模す)。
         renderer.updateContent(
-            "# same content", contentRevision: 3, fileType: .markdown, filePath: fileB,
+            "# same content", contentRevision: 3, fileType: .markdown,
+            document: RenderDocument(url: fileB, documentID: nil),
             hasDeclaredHTMLCharset: nil, isSourceMode: false, showLineNumbers: false, truncation: Self.truncation
         )
         // applyRender の画像埋め込み(withBlockingWork)は別 Task で完了するため、ミラー反映を待つ。
@@ -142,40 +143,36 @@ struct ViewerRendererContentUpdateTests {
         #expect(canConsume == testCase.expected)
     }
 
-    // MARK: - rename の追随(handleRename)
+    // MARK: - 同じ文書かの判定(isFileOrModeSwitch)
 
-    /// リネームは再描画せず、描画済みミラーの filePath だけを新パスへ差し替える。
-    /// 差し替えないと、リネーム再ロードがファイル切替として扱われて保存済み
-    /// スクロール位置が注入され、現在位置が提示開始時の値へ巻き戻る(TASK-401)。
-    @Test("handleRename は描画済みミラーの filePath を差し替え、他のミラー値を保つ")
-    @MainActor
-    func handleRenameRetargetsMirrorFilePath() {
-        let renderer = ViewerRenderer()
-        let oldURL = URL(fileURLWithPath: "/tmp/before.md")
-        let newURL = URL(fileURLWithPath: "/tmp/after.md")
-        renderer.recordRendered(RenderedStateMirror(contentRevision: 7, filePath: oldURL, isSourceMode: true))
-
-        renderer.handleRename(from: oldURL, to: newURL)
-
-        #expect(renderer.rendered.filePath == newURL)
-        #expect(renderer.rendered.contentRevision == 7)
-        #expect(renderer.rendered.isSourceMode == true)
+    /// リネームは同じ文書 ID のまま新しいパスで描き直される。パスで比べていた頃は、
+    /// 描画済みミラーのパスを付け替えないとファイル切替として扱われ、保存済みスクロール位置が
+    /// 注入されて現在位置が巻き戻った(TASK-401)。ID で比べれば付け替えが要らない(TASK-947.3)。
+    /// 判定の 1 ケース。描画済みと今回の文書 ID、パスが違うか、期待する判定。
+    struct SwitchCase: Sendable {
+        let rendered: Int?
+        let incoming: Int?
+        let pathDiffers: Bool
+        let expected: Bool
     }
 
-    @Test("handleRename は描画済みの文書が一致しないとき何もしない", arguments: [
-        // 未描画(filePath nil)と、別文書を描画済みの 2 通り
-        nil, "/tmp/unrelated.md",
+    @Test("isFileOrModeSwitch は文書 ID で比べ、ID が無ければパスで比べる", arguments: [
+        // リネーム: 同じ ID・違うパス
+        SwitchCase(rendered: 1, incoming: 1, pathDiffers: true, expected: false),
+        // 同じパスに別の文書(ID が違う)
+        SwitchCase(rendered: 1, incoming: 2, pathDiffers: false, expected: true),
+        // ID の無い描画済み: パスで比べる(同じパス)
+        SwitchCase(rendered: nil, incoming: 1, pathDiffers: false, expected: false),
+        // ID を持たないホスト: パスで比べる(違うパス)
+        SwitchCase(rendered: nil, incoming: nil, pathDiffers: true, expected: true),
     ])
-    @MainActor
-    func handleRenameIgnoresMismatchedMirror(renderedPath: String?) {
-        let renderer = ViewerRenderer()
-        let mirrorURL = renderedPath.map { URL(fileURLWithPath: $0) }
-        renderer.recordRendered(RenderedStateMirror(filePath: mirrorURL))
-
-        renderer.handleRename(
-            from: URL(fileURLWithPath: "/tmp/before.md"), to: URL(fileURLWithPath: "/tmp/after.md")
+    func switchIsJudgedByDocumentID(_ testCase: SwitchCase) {
+        let before = URL(fileURLWithPath: "/tmp/before.md")
+        let after = testCase.pathDiffers ? URL(fileURLWithPath: "/tmp/after.md") : before
+        let isSwitch = RenderedStateMirror.isFileOrModeSwitch(
+            incoming: RenderedStateMirror(filePath: after, documentID: testCase.incoming, isSourceMode: false),
+            rendered: RenderedStateMirror(filePath: before, documentID: testCase.rendered, isSourceMode: false)
         )
-
-        #expect(renderer.rendered.filePath == mirrorURL)
+        #expect(isSwitch == testCase.expected)
     }
 }

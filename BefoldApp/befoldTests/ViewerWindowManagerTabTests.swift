@@ -86,7 +86,7 @@ struct ViewerWindowManagerTabTests {
                 == [docWindow, windowA, windowB].map(ObjectIdentifier.init)
         )
 
-        try #require(fixture.manager.controllers[linkB.normalizedPathKey]?.first).close()
+        try #require(fixture.manager.controllers(showing: linkB).first).close()
         let windowC = try spawn(linkC)
 
         #expect(
@@ -130,7 +130,7 @@ struct ViewerWindowManagerTabTests {
         let firstWindow = fixture.manager.window(forPath: file.normalizedPathKey)
         fixture.manager.openViewer(for: file, disposition: .newWindow, relativeTo: firstWindow)
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 2)
+        #expect(fixture.manager.controllers(showing: file).count == 2)
         fixture.closeAll()
     }
 
@@ -148,7 +148,7 @@ struct ViewerWindowManagerTabTests {
 
         let reused = fixture.manager.openViewer(for: first, disposition: .newTab, relativeTo: secondWindow)
 
-        #expect(fixture.manager.controllers[first.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: first).count == 1)
         #expect(reused?.window === firstWindow)
         #expect(firstWindow?.tabGroup?.selectedWindow === firstWindow)
     }
@@ -165,7 +165,7 @@ struct ViewerWindowManagerTabTests {
 
         fixture.manager.openViewer(for: file, disposition: .newTab, relativeTo: otherWindow)
 
-        let opened = fixture.manager.controllers[file.normalizedPathKey] ?? []
+        let opened = fixture.manager.controllers(showing: file)
         #expect(opened.count == 2)
         #expect(opened.last?.window?.tabGroup === otherWindow?.tabGroup)
     }
@@ -218,7 +218,7 @@ struct ViewerWindowManagerTabTests {
         fixture.manager.openViewer(for: file)
         fixture.manager.openViewer(for: file)
 
-        #expect(fixture.manager.controllers[file.normalizedPathKey]?.count == 1)
+        #expect(fixture.manager.controllers(showing: file).count == 1)
         fixture.closeAll()
     }
 }

@@ -15,7 +15,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setFile("graph TD; A-->B", at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         await openAndLoad(store, file)
         #expect(store.contentState.content == "graph TD; A-->B")
 
@@ -36,7 +36,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setFile("graph TD; A-->B", at: oldFile)
 
         let onRenameBox = LockedBox<(@MainActor @Sendable (URL) -> Void)?>(nil)
-        let store = makeStore(reader: reader, onRenameBox: onRenameBox)
+        let store = makeSource(reader: reader, onRenameBox: onRenameBox)
         await openAndLoad(store, oldFile)
         #expect(store.contentState.filePath == oldFile)
 
@@ -63,7 +63,7 @@ struct ViewerStoreWatcherCallbackTests {
         let reader = InMemoryFileReader()
         reader.setFile("graph TD; A-->B", at: file)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, file)
@@ -83,7 +83,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setFile("let value = 1", at: first)
         reader.setFile("let value = 1", at: second)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, first)
@@ -104,7 +104,7 @@ struct ViewerStoreWatcherCallbackTests {
         let reader = InMemoryFileReader()
         reader.setFile("let value = 1", at: first)
 
-        let store = makeStore(reader: reader)
+        let store = makeSource(reader: reader)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, first)
@@ -127,7 +127,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setFile("graph TD; A-->B", at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, file)
@@ -152,7 +152,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
-        let store = makeStore(reader: reader, onChangeBox: onChangeBox)
+        let store = makeSource(reader: reader, onChangeBox: onChangeBox)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, file)
@@ -177,7 +177,7 @@ struct ViewerStoreWatcherCallbackTests {
         reader.setFile("graph TD; A-->B", at: oldFile)
 
         let onRenameBox = LockedBox<(@MainActor @Sendable (URL) -> Void)?>(nil)
-        let store = makeStore(reader: reader, onRenameBox: onRenameBox)
+        let store = makeSource(reader: reader, onRenameBox: onRenameBox)
         nonisolated(unsafe) var firedCount = 0
         store.onContentReloaded = { firedCount += 1 }
         await openAndLoad(store, oldFile)

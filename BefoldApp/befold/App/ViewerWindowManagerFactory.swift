@@ -22,6 +22,7 @@ enum ViewerWindowManagerFactory {
                 sidebarCollapseDefaults: stores.sidebarCollapseDefaults,
                 bookmarkStore: stores.bookmarkStore,
                 lineNumberDefaults: stores.lineNumberDefaults,
+                gitIndexWatchHub: GitIndexWatchHub(),
                 home: DirectoryLister.defaultHome
             ),
             windowFrame: stores.windowFrame,

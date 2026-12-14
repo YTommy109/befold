@@ -20,8 +20,8 @@ struct DocumentlessViewerWindowTests {
 
         #expect(controller.fileURL == nil)
         // 一度も開いていない = 読み込みもファイル監視も始まっていない(監視は openFile が作る)。
-        #expect(controller.store.currentURL == nil)
-        #expect(controller.store.fileWatcher == nil)
+        #expect(controller.source.requestedURL == nil)
+        #expect(controller.source.fileWatcher == nil)
         #expect(controller.presentationIntent.target == .empty)
         #expect(controller.capabilities == .none)
         #expect(controller.window.flatMap(ViewerTabGrouping.viewerPath(of:)) == nil)
@@ -129,22 +129,23 @@ struct PresentationIntentRestingTargetTests {
     }
 }
 
-/// 文書無しの窓に文書が入ったら、文書の台帳とセッションに載る(TASK-944.1)。
+/// 文書無しの窓は開いた時点で台帳に載り、文書が入るとセッションにも載る(TASK-944.1)。
+/// 文書が入っても台帳は書き換えない(TASK-947.1)。
 @MainActor
 @Suite
 struct DocumentlessWindowRegistrationTests {
-    @Test("文書無しの窓で文書を開くと、台帳に登録されセッションに開いた記録が残る")
+    @Test("文書無しの窓で文書を開くと、その窓のまま文書の窓として引け、セッションに開いた記録が残る")
     func openingDocumentRegistersWindow() {
-        let file = URL(fileURLWithPath: "/tmp/documentless-registration/a.md")
+        let file = URL(fileURLWithPath: "/mock/documentless-registration/a.md")
         let mocked = MockedViewerWindowManager(files: [file])
         defer { mocked.closeAll() }
-        let fixture = ViewerWindowControllerFixture(file: file, opening: .empty(sidebarAt: nil))
-        defer { fixture.close() }
-        fixture.controller.delegate = mocked.manager.sessionSync
+        let blank = mocked.manager.documentless.open(relativeTo: nil)
+        defer { blank.close() }
+        #expect(mocked.manager.controllers.contains { $0 === blank })
 
-        fixture.controller.switchFile(to: file)
+        blank.switchFile(to: file)
 
-        #expect(mocked.manager.controllers[file.normalizedPathKey]?.contains { $0 === fixture.controller } == true)
+        #expect(mocked.manager.controllers(showing: file).contains { $0 === blank })
         #expect(mocked.sessionStore.savedURLs().map(\.normalizedPathKey) == [file.normalizedPathKey])
     }
 
@@ -152,14 +153,10 @@ struct DocumentlessWindowRegistrationTests {
     func closingDocumentlessWindowLeavesNoRecord() {
         let mocked = MockedViewerWindowManager(files: [])
         defer { mocked.closeAll() }
-        let fixture = ViewerWindowControllerFixture(
-            file: URL(fileURLWithPath: "/tmp/documentless-registration/a.md"), opening: .empty(sidebarAt: nil)
-        )
-        defer { fixture.close() }
-        fixture.controller.delegate = mocked.manager.sessionSync
+        let blank = mocked.manager.documentless.open(relativeTo: nil)
 
-        mocked.manager.sessionSync.viewerWindowDidBecomeKey(fixture.controller)
-        mocked.manager.sessionSync.viewerWindowWillClose(fixture.controller)
+        mocked.manager.sessionSync.viewerWindowDidBecomeKey(blank)
+        blank.close()
 
         #expect(mocked.manager.controllers.isEmpty)
         #expect(mocked.sessionStore.savedURLs().isEmpty)

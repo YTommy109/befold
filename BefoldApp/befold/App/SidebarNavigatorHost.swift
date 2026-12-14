@@ -7,6 +7,10 @@ protocol SidebarNavigatorHost: AnyObject {
     /// 現在表示中のファイル URL。performFileSwitch により変化するため都度参照する。
     /// 文書を持たない窓(空タブ・フォルダー窓)では nil。
     var currentFileURL: URL? { get }
+    /// 現在表示中の文書の、この窓での記録(`WindowDocuments`)。無ければ作る。履歴が文書を
+    /// パスではなく記録で指すために使う(リネームで履歴を書き換えないため / TASK-947.2)。
+    /// 文書が無ければ nil。
+    func recordCurrentDocument() -> DocumentRecord?
     /// 窓がいま本文に出しているもの(ADR 0013)。履歴の記録が読む。**読み取りだけ**で、
     /// サイドバーから意図を書く口は持たせない。
     var presentedTarget: PreviewTarget { get }

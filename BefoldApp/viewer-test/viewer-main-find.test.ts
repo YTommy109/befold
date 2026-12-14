@@ -14,6 +14,11 @@ import {
   findHighlights,
 } from './support/viewerMainHarness.js';
 
+// zoomChanged の最後の通知が載せた文書 ID。
+function zoomDocument(received: { payload: unknown }[]): number | null {
+  return (received.at(-1)!.payload as { document: number | null }).document;
+}
+
 // カラースキーム変更を発火できる matchMedia に差し替える。ハーネス既定のスタブは
 // addEventListener が空実装のため、change を流すテストだけここで置き換える
 // (_mmdInit() が matchMedia を呼ぶより前に差し替える必要がある)。
@@ -75,93 +80,55 @@ describe('_mmdInitZoom', () => {
   // 倍率も per-file に保存されるため、スクロール位置と同じく「その倍率が属する文書」を
   // 発火時に申告する。Swift 側の現在 URL を参照していた頃は、切替直後に配達された
   // 通知が切替先のキーを汚した(TASK-391)。
-  test('zoomChanged に採用済みの文書パスを載せる', async () => {
+  test('zoomChanged に採用済みの文書 ID を載せる', async () => {
     const { window, main } = loadViewerMain({ initialZoom: 1 });
     const received = captureBridgeMessages(window, ['zoomChanged']);
-    main._mmdDocPath.setPending('/mock/a.md');
+    main._mmdDocID.setPending(1);
     await main.render('a\nb\n', 'code', 'txt');
 
     main._mmdZoomIn();
 
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/a.md');
+    expect(zoomDocument(received)).toBe(1);
   });
 
-  test('文書が定まらない間(描画前)の zoomChanged は path に null を送る', () => {
+  test('文書が定まらない間(描画前)の zoomChanged は document に null を送る', () => {
     const { window, main } = loadViewerMain({ initialZoom: 1 });
     const received = captureBridgeMessages(window, ['zoomChanged']);
 
     main._mmdZoomIn();
 
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBeNull();
+    expect(zoomDocument(received)).toBeNull();
   });
 
-  test('rename 後の zoomChanged は新しいパスを載せる', async () => {
-    const { window, main } = loadViewerMain({ initialZoom: 1 });
-    const received = captureBridgeMessages(window, ['zoomChanged']);
-    main._mmdDocPath.setPending('/mock/a.md');
-    await main.render('a\nb\n', 'code', 'txt');
-
-    main._mmdRenameDocPath('/mock/a.md', '/mock/b.md');
-    main._mmdZoomIn();
-
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/b.md');
-  });
-
-  // 以下 4 件は、かつて scrollPositionChanged 側で文書パスの採用規則を見ていたもの。
+  // 以下 2 件は、かつて scrollPositionChanged 側で文書の採用規則を見ていたもの。
   // スクロール位置の継続通知は TASK-574.3 で撤去した（位置は切替直前の pull 1 本に
-  // 揃えた）が、採用規則そのものは倍率の通知が同じ _mmdDocPath を使うので残っている。
+  // 揃えた）が、採用規則そのものは倍率の通知が同じ _mmdDocID を使うので残っている。
   // 観測点を zoomChanged へ移して規則の担保を保つ。
-  test('予告は render まで採用されない(採用前の通知は現在の文書のパスのまま)', async () => {
+  test('予告は render まで採用されない(採用前の通知は現在の文書の ID のまま)', async () => {
     const { window, main } = loadViewerMain({ initialZoom: 1 });
     const received = captureBridgeMessages(window, ['zoomChanged']);
-    main._mmdDocPath.setPending('/mock/a.md');
+    main._mmdDocID.setPending(1);
     await main.render('a\nb\n', 'code', 'txt');
 
     // 切替先の予告だけがあり render がまだ実行されていない間、DOM は旧文書のまま。
-    // ここで発火した通知が新パスを名乗ると、旧文書の値が切替先のキーへ保存される。
-    main._mmdDocPath.setPending('/mock/b.md');
+    // ここで発火した通知が新しい ID を名乗ると、旧文書の値が切替先へ保存される。
+    main._mmdDocID.setPending(2);
     main._mmdZoomIn();
 
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/a.md');
+    expect(zoomDocument(received)).toBe(1);
   });
 
-  test('予告なしの内部再描画では採用済みのパスを保つ', async () => {
+  test('予告なしの内部再描画では採用済みの ID を保つ', async () => {
     const { window, main } = loadViewerMain({ initialZoom: 1 });
     const received = captureBridgeMessages(window, ['zoomChanged']);
-    main._mmdDocPath.setPending('/mock/a.md');
+    main._mmdDocID.setPending(1);
     await main.render('a\nb\n', 'code', 'txt');
 
-    // カラースキーム変更相当(予告なしの render)でパスが消えてはならない
+    // カラースキーム変更相当(予告なしの render)で ID が消えてはならない
     await main.render('a\nb\n', 'code', 'txt');
     main._mmdZoomIn();
 
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/a.md');
-  });
-
-  test('_mmdRenameDocPath は現在のパスが一致しないとき何もしない', async () => {
-    const { window, main } = loadViewerMain({ initialZoom: 1 });
-    const received = captureBridgeMessages(window, ['zoomChanged']);
-    main._mmdDocPath.setPending('/mock/a.md');
-    await main.render('a\nb\n', 'code', 'txt');
-
-    // 別文書へ切替中の rename 等。誤った付け替えより旧キーへの短時間の保存が安全。
-    main._mmdRenameDocPath('/mock/x.md', '/mock/y.md');
-    main._mmdZoomIn();
-
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/a.md');
-  });
-
-  test('_mmdRenameDocPath は未採用の予告パスも差し替える', async () => {
-    const { window, main } = loadViewerMain({ initialZoom: 1 });
-    const received = captureBridgeMessages(window, ['zoomChanged']);
-
-    // 旧名の render が実行待ちのまま rename された場合、採用後のパスも新名になる
-    main._mmdDocPath.setPending('/mock/a.md');
-    main._mmdRenameDocPath('/mock/a.md', '/mock/b.md');
-    await main.render('a\nb\n', 'code', 'txt');
-    main._mmdZoomIn();
-
-    expect((received.at(-1)!.payload as { path: string | null }).path).toBe('/mock/b.md');
+    expect(zoomDocument(received)).toBe(1);
   });
 });
 

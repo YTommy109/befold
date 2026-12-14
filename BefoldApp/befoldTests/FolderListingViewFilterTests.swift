@@ -122,7 +122,7 @@ struct FolderListingViewFilterTests {
         let entries = [makeEntry("a.md"), makeEntry("b.md")]
         let model = makeModel(entries: [])
         // ウィンドウは一覧を空で作って非同期に埋める。本番と同じ経路で入れる。
-        model.entries = entries
+        model.setEntries(entries, for: model.entriesDirectory, didFailEnumeration: false)
 
         #expect(model.listingSource(for: directory) == .shared(SharedFolderListing(rows: entries)))
     }
@@ -135,7 +135,7 @@ struct FolderListingViewFilterTests {
         let kept = makeEntry("kept.md")
         let dropped = makeEntry("dropped.md")
         let model = makeModel(entries: [])
-        model.entries = [kept, dropped]
+        model.setEntries([kept, dropped], for: model.entriesDirectory, didFailEnumeration: false)
         model.transient.filterText = "kept"
 
         #expect(model.listingSource(for: directory) == .shared([kept]))
@@ -153,7 +153,7 @@ struct FolderListingViewFilterTests {
         let top = makeEntry("top.md")
         let nested = makeEntry("nested.md").indented(to: 1)
         let model = makeModel(entries: [])
-        model.entries = [top, nested]
+        model.setEntries([top, nested], for: model.entriesDirectory, didFailEnumeration: false)
 
         guard case let .shared(shared) = model.listingSource(for: directory) else {
             Issue.record("listingSource が .shared ではない")
@@ -170,7 +170,7 @@ struct FolderListingViewFilterTests {
     func sharesNothingBeforeEntriesArrive() {
         let model = makeModel(entries: [])
         model.display.apply(.toggleChangedFilesOnly)
-        model.entries = [makeEntry("a.md")]
+        model.setEntries([makeEntry("a.md")], for: model.entriesDirectory, didFailEnumeration: false)
         let next = directory.appendingPathComponent("sub", isDirectory: true)
         model.currentDirectory = next
 
@@ -182,7 +182,7 @@ struct FolderListingViewFilterTests {
     @Test("絞り込み OFF なら、一覧が届く前のプレビューは自前で列挙する")
     func fallsBackToOwnListingWhileWaitingWithoutGitFilter() {
         let model = makeModel(entries: [])
-        model.entries = [makeEntry("a.md")]
+        model.setEntries([makeEntry("a.md")], for: model.entriesDirectory, didFailEnumeration: false)
         let next = directory.appendingPathComponent("sub", isDirectory: true)
         model.currentDirectory = next
 

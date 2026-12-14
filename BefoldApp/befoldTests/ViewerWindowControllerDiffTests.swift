@@ -68,7 +68,11 @@ struct ViewerWindowControllerDiffTests {
         let preference = makePreference()
         let controller = makeController(preference: preference)
         defer { controller.close() }
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
         controller.store.displayMode = .source
         // 前提そのものを固定する(能力が false のままだと、以下の切替は
@@ -87,10 +91,10 @@ struct ViewerWindowControllerDiffTests {
         let controller = makeController(preference: preference)
         defer { controller.close() }
         let folder = URL(fileURLWithPath: "/mock/sub")
-        controller.fileListModel.entries = [
+        controller.fileListModel.setEntries([
             FileListEntry(url: file, kind: .file),
             FileListEntry(url: folder, kind: .folder),
-        ]
+        ], for: controller.fileListModel.entriesDirectory, didFailEnumeration: false)
         controller.fileListDidSelectFolder(folder)
         controller.store.displayMode = .source
         #expect(!controller.capabilities.canSelectDiffMode)
@@ -108,7 +112,11 @@ struct ViewerWindowControllerDiffTests {
         let preference = makePreference()
         let controller = makeController(preference: preference)
         defer { controller.close() }
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
         // レイアウトの切替は差分表示中だけ効く(AC#3)。
         controller.store.displayMode = .diff
@@ -130,7 +138,11 @@ struct ViewerWindowControllerDiffTests {
         defer { controller.close() }
         let delegate = MockViewerWindowControllerDelegate()
         controller.delegate = delegate
-        controller.fileListModel.entries = [FileListEntry(url: file, kind: .file)]
+        controller.fileListModel.setEntries(
+            [FileListEntry(url: file, kind: .file)],
+            for: controller.fileListModel.entriesDirectory,
+            didFailEnumeration: false
+        )
         controller.fileListModel.selection = file
 
         // 差分表示でないときは切り替わらないので、通知もしない。
@@ -253,7 +265,7 @@ struct ViewerWindowControllerDiffTests {
 
         // ロードが確定しても取得が起きないことまで見る(確定後は fileType 経由でも弾かれる
         // ため、確定前の 1 回を取りこぼさないよう待ってから測る)。
-        await controller.store.loadTask?.value
+        await controller.source.loadTask?.value
         #expect(controller.store.contentState.fileType == .csv(delimiter: ","))
         // 測るのは「切替先へ git を起こしたか」であって取得の総数ではない。総数で測ると、
         // 切替前の .swift に対する正当な取得まで数えてしまい、その回数は契機の重なり方で

@@ -51,6 +51,20 @@ public struct TruncationState: Equatable, Sendable {
     }
 }
 
+/// 描く文書。パス(相対リソースの基準・直接 HTML のロード先)と、ホストの文書 ID の組。
+/// ID はホストが窓の中で振る番号で、リネームでは変わらない。描画は同じ文書かを ID で判定し
+/// (`RenderedStateMirror.isFileOrModeSwitch`)、ID が無ければパスで判定する。
+/// ID に既定値を持たせないのは、渡し忘れを「ID を持たないホスト」と区別できなくなるため。
+public struct RenderDocument: Equatable, Sendable {
+    public let url: URL?
+    public let documentID: Int?
+
+    public init(url: URL?, documentID: Int?) {
+        self.url = url
+        self.documentID = documentID
+    }
+}
+
 /// `applyRender` の引数をまとめた入力。
 /// generation は呼び出し時点の contentUpdateGeneration のスナップショット。画像埋め込み
 /// (MainActor 外)から戻った際にこの値と現在値を比較し、後続の updateContent 呼び出しに
@@ -60,6 +74,7 @@ struct RenderRequest: Equatable {
     let contentRevision: Int
     let fileType: FileType
     let filePath: URL?
+    let documentID: Int?
     let isSourceMode: Bool
     let showLineNumbers: Bool
     let truncation: TruncationState

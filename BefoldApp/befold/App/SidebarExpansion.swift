@@ -9,7 +9,7 @@ import Foundation
 /// (TASK-361.4 の AC)。
 ///
 /// `@Observable` にはしない。サイドバーの描画の真実の源は
-/// `FileListModel.entries` → `visibleEntries` の 1 本で、`entries` の didSet が
+/// `FileListModel.entries` → `visibleEntries` の 1 本で、`FileListModel.commit(_:)` が
 /// 索引の作り直し・提示対象の通知をまとめて連動させている。ここも観測可能にすると
 /// 1 回の展開で 2 系統の再描画が飛び、「visibleEntries の添字 = 行番号」の前提へ
 /// 別経路から触ることになる。行を畳むのは `DirectoryListing.rows` の 1 箇所、

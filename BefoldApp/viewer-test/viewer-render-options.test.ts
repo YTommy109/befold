@@ -41,17 +41,17 @@ describe('render の表示オプション', () => {
     expect(main._mmdDocument.shape()).toBe('markdown');
   });
 
-  test('文書パスはオプションで採用し、内部再描画では変えない', async () => {
+  test('文書 ID はオプションで採用し、内部再描画では変えない', async () => {
     const { main } = loadViewerMain({});
 
-    await main.render('# a\n', 'md', null, options({ docPath: '/tmp/a.md' }));
-    expect(main._mmdDocPath.current()).toBe('/tmp/a.md');
+    await main.render('# a\n', 'md', null, options({ docID: 3 }));
+    expect(main._mmdDocID.current()).toBe(3);
 
     await main.render('# a\n', 'md');
-    expect(main._mmdDocPath.current()).toBe('/tmp/a.md');
+    expect(main._mmdDocID.current()).toBe(3);
 
     await main.render('# a\n', 'md', null, options());
-    expect(main._mmdDocPath.current()).toBeNull();
+    expect(main._mmdDocID.current()).toBeNull();
   });
 
   test('読み込み状態は前回と同じなら描画で反映し直さない', async () => {

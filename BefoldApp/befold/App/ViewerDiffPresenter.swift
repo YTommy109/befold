@@ -69,7 +69,7 @@ final class ViewerDiffPresenter {
     ///
     /// 取得は非同期のため、戻ってきた時点で表示対象が変わっていないかを URL で確認する
     /// （遅れて着地した結果が現在の表示を壊すのを防ぐ）。切替時に古い差分を捨てる側は
-    /// `ViewerStore.openFile` が担う（着地時の確認だけでは切替直後の残留を防げない）。
+    /// `ViewerDocumentPresenter.openDocument` が担う（着地時の確認だけでは切替直後の残留を防げない）。
     ///
     /// リポジトリルートの解決はクロージャで `GitDiffLoader` へ渡し、差分取得と同じ
     /// detached タスクの中で行わせる。キャッシュに無いディレクトリではリポジトリを開いて
@@ -107,7 +107,7 @@ final class ViewerDiffPresenter {
             // 取得中に OFF へ切り替わっていたら書き戻さない。表示は ViewerContentView の
             // ゲートで隠れるが、store.diffContent に古い本文が残ると次に ON にした瞬間だけ
             // 取り直し前の差分が見える。未確定(.pending)の解消は、この 3 つの bail 経路の
-            // いずれでも別の書き手(モード離脱の applyDisplayMode / 切替の openFile)が先行する。
+            // いずれでも別の書き手(モード離脱の applyDisplayMode / 切替の openDocument)が先行する。
             // 比較基準も照合する。基準を変えた直後は旧基準の取得がまだ飛んでいて、
             // URL もモードも一致したまま旧基準の差分が着地しうる。
             guard let self, currentURL() == url, isDiffShown, store.comparisonTarget == target else { return }

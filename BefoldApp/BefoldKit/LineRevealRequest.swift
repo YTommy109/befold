@@ -7,14 +7,15 @@ import Foundation
 /// 握り潰される。
 public struct LineRevealRequest: Equatable, Sendable {
     public let serial: Int
-    /// 対象文書の `normalizedPathKey`。JS 側は採用済みの文書パスと照合し、別の文書には適用しない。
-    public let path: String
+    /// 対象文書の ID(render の表示オプション docID と同じ値)。JS 側は採用済みの文書 ID と
+    /// 照合し、別の文書には適用しない。
+    public let documentID: Int
     /// 1 始まりの行番号。
     public let line: Int
 
-    public init(serial: Int, path: String, line: Int) {
+    public init(serial: Int, documentID: Int, line: Int) {
         self.serial = serial
-        self.path = path
+        self.documentID = documentID
         self.line = line
     }
 }

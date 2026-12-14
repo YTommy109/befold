@@ -24,27 +24,6 @@ extension ViewerRenderer {
         }
     }
 
-    /// ファイルの rename / move を描画状態へ追随させる。DOM は同一文書のまま名前だけが
-    /// 変わるため、再描画はせず「描画済みミラーの filePath」と「JS 側の文書パス」を
-    /// 同じ同期区間で差し替える。
-    ///
-    /// - ミラーが新パスを指すことで、後続の再ロードは同一ファイルの再描画になり
-    ///   (`isFileOrModeSwitch` が false)、保存済みスクロール位置は注入されない。
-    ///   viewer.js は render 直前の scrollTop を fallback に使うため現在位置がそのまま保たれる
-    ///   (提示開始時の保存値へ巻き戻さない = TASK-401)。
-    /// - JS 側の文書パスも即時に差し替えるため、リネーム再描画の確定前に発火した
-    ///   スクロール通知も新パスをキーに保存される(旧パスのキーは
-    ///   `ZoomStore.migrateZoom` 済みで、もう読まれない = TASK-393)。
-    ///
-    /// 描画済みの文書が oldURL と別(未描画・別文書へ切替中)の場合は何もしない。
-    public func handleRename(from oldURL: URL, to newURL: URL) {
-        guard rendered.filePath?.normalizedPathKey == oldURL.normalizedPathKey else { return }
-        var state = rendered
-        state.filePath = newURL
-        recordRendered(state)
-        scripts.send(ViewerBridge.renameDocPathScript(from: oldURL, to: newURL), label: "renameDocPath")
-    }
-
     /// 呼び出し前に `DirectHTMLModeController.exit` が空のミラーを確定させて一括破棄済みで
     /// ある前提。空のミラーとは一致しないため、再ロード後の次回更新は必ず全文 render になり、
     /// 表示オプション一式もその render と一緒に届く。

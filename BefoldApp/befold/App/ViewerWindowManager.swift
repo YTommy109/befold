@@ -2,9 +2,9 @@ import AppKit
 import BefoldKit
 import SwiftUI
 
-/// ビューアウィンドウの生成・管理(正規化パス → コントローラ辞書)を担う。
+/// ビューアウィンドウの生成・管理(開いている窓の台帳)を担う。
 ///
-/// このファイルは共有依存を受け取る composition root と、コントローラ辞書そのものの
+/// このファイルは共有依存を受け取る composition root と、台帳そのものの
 /// 出し入れ(`register` / `detach`)だけを持つ。個々の責務は責務名を冠した extension
 /// (`ViewerWindowManager+*.swift`)へ分かれている。
 ///
@@ -13,8 +13,7 @@ import SwiftUI
 ///
 /// ウィンドウイベント(クローズ・rename・ファイル切替・キー化)に伴うセッション・履歴・
 /// ブックマークの追随は、この型が保持する `ViewerWindowSessionSync` が持つ
-/// (`ViewerWindowControllerDelegate` 準拠もそちら)。辞書の実体はここに残り、
-/// 向こうは `register` / `detach` を呼ぶ。
+/// (`ViewerWindowControllerDelegate` 準拠もそちら)。台帳の実体はここに残る。
 ///
 /// 協力者として `GlobalDisplayBroadcaster`(全ウィンドウへの一括反映)と
 /// `RecentRepositoryRecorder`(「最近使ったリポジトリ」の記録)を持ち、
@@ -29,20 +28,23 @@ final class ViewerWindowManager {
     /// 文書を持たない窓(⌘T・フォルダーの一覧)の台帳と、それを開く口。
     private(set) lazy var documentless = DocumentlessWindows(
         makeController: { [unowned self] in makeDocumentlessController(opening: $0, options: $1, inheriting: $2) },
-        allControllers: { [unowned self] in allControllers }
+        register: { [unowned self] in register($0) },
+        allControllers: { [unowned self] in controllers }
     )
 
-    /// 正規化パス → そのファイルを表示中のコントローラ群。
-    /// 操作中(アクティブ)のウィンドウのサイドバー切替を最優先するため、同一ファイルを
-    /// 複数ウィンドウで開くことを許す(1 対 1 ではない)。Finder/CLI からの再オープンは
-    /// 依然として既存ウィンドウを前面化して重複を作らないが、ウィンドウ内のファイル切替では
-    /// 他ウィンドウの有無に関わらず自ウィンドウを切り替える。
-    private(set) var controllers: [String: [ViewerWindowController]] = [:]
+    /// 開いている全ての窓(文書の窓・文書の無い窓・同じファイルの重複窓)。開いた順に並ぶ。
+    ///
+    /// 窓がどのファイルを出しているかは鍵で持たず、窓の今の `fileURL` から引く
+    /// (`controllers(showing:)`)。パスを鍵にすると、ファイル切替・リネームのたびに
+    /// 鍵を付け替えることになり、文書が入るたびに台帳の載せ替えも要る(TASK-947.1)。
+    /// 同一ファイルを複数ウィンドウで開くことは許す(Finder/CLI からの再オープンは既存の窓を
+    /// 前面化するが、ウィンドウ内のファイル切替は他の窓の有無に関わらず自分を切り替える)。
+    private(set) var controllers: [ViewerWindowController] = []
 
-    /// 開いている全コントローラ(同一ファイルの重複ウィンドウと、文書の無い窓も含む)。
-    /// 全ウィンドウへの一括反映(サイドバー・ツールバー再同期など)はこれを走査する。
-    var allControllers: [ViewerWindowController] {
-        controllers.values.flatMap(\.self) + documentless.controllers
+    /// url を今表示している窓。開いた順に並ぶ。窓は高々数十なので走査で引く。
+    func controllers(showing url: URL) -> [ViewerWindowController] {
+        let key = url.normalizedPathKey
+        return controllers.filter { $0.fileURL?.normalizedPathKey == key }
     }
 
     let sessionStore: SessionStore
@@ -66,9 +68,9 @@ final class ViewerWindowManager {
     /// 提示するときの操作(nil なら提示しない)。既定は実アラートで、テストが実 NSAlert を
     /// 出さずに提示内容を検証するための唯一のシーム(SessionRestorer.presentFileNotFound と同じ形)。
     let presentFileNotFound: (URL, (() -> Void)?) -> Void
-    /// openViewer が生成するコントローラへ渡す ViewerStore の差し替え口。nil なら
+    /// openViewer が生成するコントローラへ渡す DocumentSource(読み込み・監視)の差し替え口。nil なら
     /// ViewerWindowController が従来どおり自前で生成する(本番の既定)。
-    let makeStore: (() -> ViewerStore)?
+    let makeSource: (() -> DocumentSource)?
     /// openViewer が生成するコントローラへ渡すコンテンツペインの差し替え口。nil なら
     /// ViewerWindowController が従来どおり実 ViewerContentView(実 WKWebView)を生成する(本番の既定)。
     let makeContentView: (() -> AnyView)?
@@ -88,7 +90,7 @@ final class ViewerWindowManager {
         bookmarkStore: shared.bookmarkStore,
         codeFontPreference: shared.codeFontPreference,
         csvNumberFormatPreference: shared.csvNumberFormatPreference,
-        controllers: { [weak self] in self?.allControllers ?? [] }
+        controllers: { [weak self] in self?.controllers ?? [] }
     )
     /// 「最近使ったリポジトリ」の記録役。共有索引 `gitFileIndex` をここで渡すため、
     /// 別の索引を掴んだ recorder が生まれる書き方ができない。
@@ -101,7 +103,7 @@ final class ViewerWindowManager {
     /// - Parameter shared: 窓の生成経路を素通しする共有物の束(表示設定・ストア)。
     ///   本番では必ず AppStores が持つ単一のインスタンスから組むこと。束の init に既定値が
     ///   無いことが、束の中での渡し忘れも同時に塞いでいる(ViewerWindowDependencies の doc)。
-    /// - Parameter makeStore: 生成するコントローラの ViewerStore を差し替える。既定の nil では
+    /// - Parameter makeSource: 生成するコントローラの DocumentSource を差し替える。既定の nil では
     ///   コントローラが自前で生成するため本番挙動は変わらない。テストが実 FileWatcher と
     ///   実ファイル読込を避けて生成パイプラインごと unit 化するための唯一のシーム。
     /// - Parameter makeContentView: テスト専用シーム。生成するコントローラのコンテンツペイン
@@ -127,7 +129,7 @@ final class ViewerWindowManager {
         presentFileNotFound: @escaping (URL, (() -> Void)?) -> Void = { url, onRemoveBookmark in
             FileNotFoundUI.present(url: url, over: nil, onRemoveBookmark: onRemoveBookmark)
         },
-        makeStore: (() -> ViewerStore)? = nil,
+        makeSource: (() -> DocumentSource)? = nil,
         makeContentView: (() -> AnyView)? = nil,
         gitFileIndex: any GitFileIndexing = GitCommandFileIndex(),
         recentRepositoriesStore: RecentRepositoriesStore,
@@ -144,7 +146,7 @@ final class ViewerWindowManager {
         self.windowFrame = windowFrame
         self.fileReader = fileReader
         self.presentFileNotFound = presentFileNotFound
-        self.makeStore = makeStore
+        self.makeSource = makeSource
         self.makeContentView = makeContentView
         recentRepositories = RecentRepositoryRecorder(
             store: recentRepositoriesStore, gitFileIndex: gitFileIndex,
@@ -153,49 +155,36 @@ final class ViewerWindowManager {
     }
 
     /// 開いている全ウィンドウのタブ構成を「最近使ったリポジトリ」へ記録する(アプリ終了時)。
-    /// 走査対象(`allControllers`)の組み立てを呼び出し元へ漏らさないため、ここだけ委譲で残す。
+    /// 走査対象(台帳)の組み立てを呼び出し元へ漏らさないため、ここだけ委譲で残す。
     func recordAllRecentRepositoryTabGroups() {
-        recentRepositories.recordAllTabGroups(of: allControllers)
+        recentRepositories.recordAllTabGroups(of: controllers)
     }
 
     /// Window メニューの一覧を各ウィンドウの選択中タブだけに揃える。
-    /// 対象の組み立て(`allControllers` の走査)を呼び出し元へ漏らさないため、ここで委譲する。
+    /// 対象の組み立て(台帳の走査)を呼び出し元へ漏らさないため、ここで委譲する。
     func syncWindowsMenuMembership() {
-        ViewerTabGrouping.syncWindowsMenuMembership(among: allControllers.compactMap(\.window))
+        ViewerTabGrouping.syncWindowsMenuMembership(among: controllers.compactMap(\.window))
     }
 
     /// このファイルを起点なしで開いたときに前面へ出す既存の窓があるか。
     func hasReusableWindow(for url: URL) -> Bool {
-        let candidates = controllers[url.normalizedPathKey] ?? []
-        return ViewerWindowOpenPolicy
-            .reusableController(from: candidates, disposition: .currentTab, relativeTo: nil) != nil
+        ViewerWindowOpenPolicy
+            .reusableController(from: controllers(showing: url), disposition: .currentTab, relativeTo: nil) != nil
     }
 
     /// 非同期のファイル解決を待つ間に閉じられた窓を、タブの起点へ戻さないための照合。
     func containsOpenWindow(_ window: NSWindow) -> Bool {
-        allControllers.contains { $0.window === window }
+        controllers.contains { $0.window === window }
     }
 
-    /// controller を key のコントローラ群へ登録する。
-    /// 辞書 `controllers` の書き換えはこのファイルの register / detach だけに閉じている
-    /// (`private(set)` のまま extension から直接触らせないための入口)。
-    /// 文書の無い窓に文書が入ったときもここを通るので、文書の無い窓の台帳から外す(窓はどちらか
-    /// 一方にだけ載る / TASK-944.2)。
-    func register(_ controller: ViewerWindowController, forKey key: String) {
-        documentless.remove(controller)
-        controllers[key, default: []].append(controller)
+    /// 窓を台帳へ載せる。台帳の書き換えはこのファイルの register / detach だけに閉じている
+    /// (`private(set)` のまま extension や協力型から直接触らせないための入口)。
+    func register(_ controller: ViewerWindowController) {
+        controllers.append(controller)
     }
 
-    /// 文書を開かないまま閉じた窓を、文書の無い窓の台帳から外す。2 つの台帳を書き換えるのは
-    /// この型だけにする(窓はどちらか一方にだけ載る)。
-    func forget(_ controller: ViewerWindowController) {
-        documentless.remove(controller)
-    }
-
-    /// controller を key のコントローラ群から取り除き、空になったキーは辞書から消す。
-    func detach(_ controller: ViewerWindowController, fromKey key: String) {
-        guard var list = controllers[key] else { return }
-        list.removeAll { $0 === controller }
-        controllers[key] = list.isEmpty ? nil : list
+    /// 閉じた窓を台帳から外す。
+    func detach(_ controller: ViewerWindowController) {
+        controllers.removeAll { $0 === controller }
     }
 }

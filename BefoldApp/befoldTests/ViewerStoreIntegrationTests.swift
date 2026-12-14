@@ -25,7 +25,7 @@ struct ViewerStoreIntegrationTests {
     /// 実 FileWatcher を短い debounce で生成する watcherFactory。
     /// debounceDelay は ViewerStore から渡された値(watcherDebounceDelay と同一)を
     /// そのまま使う。
-    private static func fastWatcherFactory() -> ViewerStore.WatcherFactory {
+    private static func fastWatcherFactory() -> DocumentSource.WatcherFactory {
         { url, debounceDelay, onChange, onRename in
             FileWatcher(
                 path: url,
@@ -43,14 +43,13 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(
-            lineNumbers: lineNumbersBinding(),
+        let store = DocumentSource(
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )
         let firedCount = LockedBox(0)
         store.onFileGone = { firedCount.update { $0 += 1 } }
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         // 読み込みは非同期のため、初回読み込みの完了を待ってから後続の書き換え検知に進む。
         await store.loadTask?.value
         #expect(store.contentState.content == "graph TD; A-->B")
@@ -82,12 +81,11 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
-        let store = ViewerStore(
-            lineNumbers: lineNumbersBinding(),
+        let store = DocumentSource(
             watcherFactory: Self.fastWatcherFactory(),
             watcherDebounceDelay: testDebounceDelay
         )
-        store.openFile(file)
+        store.openFile(file, documentID: 1)
         // 読み込みは非同期のため、完了を待ってから検証する。
         await store.loadTask?.value
         #expect(store.contentState.content == "graph TD; A-->B")

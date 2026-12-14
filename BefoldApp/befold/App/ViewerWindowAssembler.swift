@@ -30,8 +30,8 @@ enum ViewerWindowAssembler {
     /// 1. 起点の窓が同じフォルダを列挙済みなら、その結果を出発点にする(TASK-532)
     /// 2. サイドバー一覧を埋める(列挙はメインアクター外で走る)。引き継ぎが効いて
     ///    いれば同じ結果が返り、applyRows のガードが反映ごと畳む
-    /// 3. ストアのコールバックを配線してから開く(開いた直後の通知を取り落とさない)。
-    ///    文書を持たずに開いた窓は、配線だけ済ませて開かない(最初の切替が `openFile` を呼ぶ)
+    /// 3. 読み込みのコールバックを配線してから開く(開いた直後の通知を取り落とさない)。
+    ///    文書を持たずに開いた窓は、配線だけ済ませて開かない(最初の切替が `openDocument` を呼ぶ)
     static func openInitialDocument(
         for controller: ViewerWindowController, at fileURL: URL?,
         adopting initialListing: SidebarListingSeed?,
@@ -42,7 +42,7 @@ enum ViewerWindowAssembler {
         )
         controller.sidebar.refreshFileList()
         wireStoreCallbacks(for: controller)
-        if let fileURL { controller.store.openFile(fileURL) }
+        if let fileURL { controller.documentPresenter.openDocument(fileURL) }
     }
 
     /// ツールバーを作って取り付ける。**種別が持たないなら作らない**(TASK-593.2)。
@@ -71,7 +71,8 @@ enum ViewerWindowAssembler {
         SidebarNavigator(
             currentDirectory: opening.sidebarDirectory(home: shared.home),
             entries: [], selection: opening.documentURL, home: shared.home,
-            displayDefaults: shared.displayDefaults.binding(), overrides: overrides, git: git
+            displayDefaults: shared.displayDefaults.binding(), overrides: overrides, git: git,
+            gitIndexHub: shared.gitIndexWatchHub
         )
     }
 
@@ -101,8 +102,8 @@ enum ViewerWindowAssembler {
             // 決定は束（DocumentSurfaces）に閉じる（TASK-564.6）。
             surfaces: controller.surfaces,
             zoomStore: controller.zoomStore,
-            // 現在 URL は rename/switch で書き換わる。窓と同じ共有参照を渡し、旧値を捕捉しない。
-            currentDocument: controller.currentDocument,
+            // 現在 URL は rename/switch で書き換わる。窓と同じ source を渡し、旧値を捕捉しない。
+            source: controller.source,
             onZoomChanged: { [weak controller] zoom in controller?.store.zoom = zoom },
             onScrollPositionSaved: { [weak controller] position, url, mode in
                 controller?.applySavedScrollPositionToLiveValue(position, for: url, mode: mode)
@@ -118,16 +119,18 @@ enum ViewerWindowAssembler {
     /// 生成した split view controller は `controller.sidebarCollapsible` にも設定する
     /// （CLI の `--sidebar` / `--no-sidebar` 適用が後から参照するため）。
     static func makeSplitViewController(
-        for controller: ViewerWindowController, sidebarCollapsed: any WindowDefaultRecording<Bool>,
-        contentOverride: (() -> AnyView)?
+        for controller: ViewerWindowController, openingFileType: FileType?,
+        sidebarCollapsed: any WindowDefaultRecording<Bool>, contentOverride: (() -> AnyView)?
     ) -> NSViewController {
         let onSelectFile: (URL) -> Void = { [weak controller] url in controller?.switchFile(to: url) }
         let onNavigateToFolder: (URL) -> Void = { [weak controller] url in controller?.navigateToFolder(url) }
         let content: AnyView = contentOverride?() ?? AnyView(ViewerContentView(
             store: controller.store,
+            isRequestLanded: { [weak source = controller.source] in source?.isRequestLanded ?? false },
             // 開く対象の種別。PDF なら WKWebView を作らずに始める(TASK-564.7)。
             // 文書を持たずに開いた窓は nil で、最初の文書が着地するまで作らない(TASK-944.1)。
-            openingFileType: controller.fileURL.map(FileType.init(url:)),
+            // 窓の組み立て中はまだ何も開いていない(open は組み立ての最後)ので、開く予定の URL から導く。
+            openingFileType: openingFileType,
             findOptionsPreference: controller.findOptionsPreference,
             headingJump: controller.headingJump,
             codeFontFamily: controller.codeFontPreference.fontFamily,
@@ -254,15 +257,15 @@ enum ViewerWindowAssembler {
         }
     }
 
-    /// ViewerStore からの通知（ファイル消失・rename・再読込）をウィンドウ側の処理へ繋ぐ。
+    /// DocumentSource からの通知（ファイル消失・rename・再読込）をウィンドウ側の処理へ繋ぐ。
     static func wireStoreCallbacks(for controller: ViewerWindowController) {
-        controller.store.onFileGone = { [weak controller] in
+        controller.source.onFileGone = { [weak controller] in
             controller?.window?.close()
         }
-        controller.store.onFileRenamed = { [weak controller] oldURL, newURL in
+        controller.source.onFileRenamed = { [weak controller] oldURL, newURL in
             controller?.handleRename(from: oldURL, to: newURL)
         }
-        controller.store.onContentReloaded = { [weak controller] in
+        controller.source.onContentReloaded = { [weak controller] in
             controller?.refreshUIState()
             // 表示中ファイルの保存に git バッジを追従させる。作業ツリーの編集は
             // `.git/index` を動かさないため index 監視では拾えず、ここが唯一の契機になる。

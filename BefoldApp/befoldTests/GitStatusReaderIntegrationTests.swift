@@ -253,7 +253,7 @@ struct GitStatusReaderIntegrationTests {
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in
                 await store.statuses(forDirectoryAt: directory, target: .defaultBranch, policy: policy)
-            })
+            }), gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: temp.url.appendingPathComponent("a.md"))
         navigator.attach(to: host)
@@ -295,7 +295,7 @@ struct GitStatusReaderIntegrationTests {
             directoryLister: { _, _, _ in .empty },
             git: SidebarGitReadingStub(statuses: { directory, policy in
                 await store.statuses(forDirectoryAt: directory, target: .defaultBranch, policy: policy)
-            })
+            }), gitIndexHub: GitIndexWatchHub()
         )
         let host = SidebarNavigatorStubHost(currentFileURL: temp.url.appendingPathComponent("a.md"))
         navigator.attach(to: host)
