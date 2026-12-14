@@ -4,12 +4,13 @@ title: WebView からのスクロール・倍率の通知の保存先を、パ�
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:52Z'
-updated_date: '2026-12-13T13:38:54Z'
+updated_date: '2026-12-14T01:15:48Z'
 labels:
   - refactor
 dependencies:
   - TASK-947.2
 parent_task_id: TASK-947
+priority: medium
 ordinal: 896000
 ---
 

@@ -4,11 +4,12 @@ title: 窓の台帳をパスの辞書から窓の配列にし、ファイル切�
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:48Z'
-updated_date: '2026-12-13T12:47:53Z'
+updated_date: '2026-12-14T01:15:47Z'
 labels:
   - refactor
 dependencies: []
 parent_task_id: TASK-947
+priority: medium
 ordinal: 894000
 ---
 
