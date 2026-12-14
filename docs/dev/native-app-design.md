@@ -197,9 +197,12 @@ BefoldApp/
 ├── BefoldCLI/                  # CLI 本体（コマンド定義・起動・要求転送・ワイヤ表現）
 ├── befold-cli/                 # CLI 実行ファイル（befold コマンド。Contents/MacOS/befold-cli）
 │                               # 中身は BefoldCLIEntryPoint を呼ぶだけの薄い入口
-├── BefoldTestSupport/          # テスト共有ヘルパー
-├── befoldTests/                # 本体・BefoldKit・BefoldRenderKit の Swift Testing テスト
-│                               # （QuickLook 1 回描画・バッジ・機能プリセットもここ）
+├── BefoldTestSupport/          # テスト共有ヘルパー（依存は Foundation・Testing・BefoldKit）
+├── befoldTests/                # 本体・BefoldKit・BefoldRenderKit の単体テスト（Swift Testing）
+│                               # （機能プリセット・バッジもここ）
+├── befoldWebKitTests/          # 実 WKWebView にロードさせるテスト（QuickLook 1 回描画もここ）
+│                               # befold に依存しないので PDFView は作れない
+├── befoldPDFTests/             # 実 PDFView を作るテスト（CI は各ターゲットを別プロセスで回す）
 └── befoldCLITests/             # CLI の Swift Testing テスト
                                 # （QuickLook 関連は拡張の Info.plist 検証のみ）
 ```
@@ -466,7 +469,9 @@ Info.plist で以下を宣言する。
   ファイルのみ。Sparkle 本体の挙動は自動テスト対象外）、App/ 配下の各種永続化ストアなど、
   ロジック層は `befoldTests/` で網羅する
 - **WebView 連携**: viewer.html の JS（ズーム・検索・エラーパネル）は `WKWebView` と
-  Swift Testing を組み合わせて検証する
+  Swift Testing を組み合わせて検証する。実 WebView にロードさせるものは `befoldWebKitTests/`、
+  実 PDFView を作るものは `befoldPDFTests/` に置き、CI はターゲットごとに別プロセスで回す
+  （PDFView の解析が WebView のロードを止めるため。TASK-907 / TASK-948.3）
 - **GUI/OS 層**（メニュー・State Restoration・ウィンドウ管理の見た目）は自動テスト対象外とし、
   リリース前の手動チェックリストで担保する
 

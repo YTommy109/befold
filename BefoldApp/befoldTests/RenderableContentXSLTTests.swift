@@ -1,6 +1,7 @@
 @testable import befold
 import BefoldKit
 @testable import BefoldRenderKit
+import BefoldTestSupport
 import Foundation
 import Testing
 

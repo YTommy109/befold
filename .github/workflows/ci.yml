@@ -265,12 +265,16 @@ jobs:
       # 配送はメインランループの一巡を待つため、同じプロセスで befoldTests の
       # @MainActor テストがメインを 70 秒塞いだ回に ACK 待ち 2 件が予算切れで落ちた。
       #
-      # PDF のテストも別プロセスで回す(TASK-907)。PDFView はページごとに Vision の解析を
-      # libdispatch のワーカーで走らせ、キャッシュの無い環境(= CI のランナー)ではこれが
-      # 上限の 64 本を使い切って、同じプロセスの実 WKWebView のロードを止める。
+      # 実 PDFView のテスト(befoldPDFTests)と実 WKWebView のテスト(befoldWebKitTests)も、
+      # 単体テストとは別のプロセスで、互いにも別のプロセスで回す(TASK-907 / TASK-948.3)。
+      # PDFView はページごとに Vision の解析を libdispatch のワーカーで走らせ、キャッシュの
+      # 無い環境(= CI のランナー)ではこれが上限の 64 本を使い切って、同じプロセスの
+      # 実 WKWebView のロードを止める。
       # 実測(空のユーザーキャッシュ): 一緒に回すと 5/6 でハング、PDF を除くと 0/3、
       # PDF だけなら 0/3。ワーカーを塞ぐとロードはその解放まで進まないことも実測で確認した。
-      # 分離の漏れは PDFTestIsolationGuardTests が落とす。
+      # どのテストがどこに属するかはターゲットで決まる(SPM は全ターゲットを 1 つのバンドルに
+      # まとめるので、プロセスを分けるのはこの --filter)。置き場の漏れは
+      # RealViewPlacementGuardTests が落とす。
       #
       # テストは test-watchdog.sh 経由で回す(TASK-907)。出力が 300 秒止まったら、その時点の
       # sample と未完了のテストを残して打ち切る。正常時の出力の間隔は最大 54 秒(実測)で、
@@ -280,9 +284,10 @@ jobs:
           if [ '${{ matrix.pool }}' = strict ]; then
             export LIBDISPATCH_COOPERATIVE_POOL_STRICT=1
           fi
-          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/main" -- swift test --skip befoldCLITests --skip PDF
-          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/pdf" -- swift test --skip befoldCLITests --filter PDF
-          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/cli" -- swift test --filter befoldCLITests
+          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/main" -- swift test --filter '^befoldTests\.'
+          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/webkit" -- swift test --filter '^befoldWebKitTests\.'
+          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/pdf" -- swift test --filter '^befoldPDFTests\.'
+          ../scripts/test-watchdog.sh --diagnostics "$RUNNER_TEMP/test-hang/cli" -- swift test --filter '^befoldCLITests\.'
 
       - name: テストのハングの診断を保存する
         if: failure()
@@ -439,20 +444,21 @@ jobs:
       # FileWatcher / Debouncer は GCD/DispatchSource でスレッド安全性を保証しており、
       # データ競合の回帰を ThreadSanitizer で検出する。
       - name: ThreadSanitizer 付きでテストを実行する
-        # befoldCLITests と PDF を分ける理由は build-and-test と同じ(TASK-664 / TASK-907)。
+        # テストターゲットごとにプロセスを分ける理由は build-and-test と同じ(TASK-664 / TASK-907 / TASK-948.3)。
         # 既定の 300 秒でなく 400 秒にするのは、成功した回でもテストの完了が最大 209 秒
         # 途切れるため(TASK-923 の実測)。
         # 本体の実行だけ、同時に走るテストを 4 件に抑える(TASK-933)。Swift Testing は既定で
         # 全テストを一斉に始め、窓を作るテストが 100 枚超の窓を開いたまま await する。AppKit の
         # 描き直しは生きている窓の数に比例して重くなり、全体が制限時間を超えた。手元の 3 回ずつで
-        # 348〜385 秒 → 108〜114 秒。PDF と CLI は遅くなっていない(16 秒・12 秒)ので付けない。
+        # 348〜385 秒 → 108〜114 秒。PDF・WebKit・CLI は窓を大量に開かない(PDF と CLI は 16 秒・12 秒)ので付けない。
         # 上限下の PDF は 4 回中 1 回、TASK-907 と同じ Vision による libdispatch ワーカーの枯渇で
         # 止まった(上限との因果は未確認)。変数は experimental なので、効かなくなったら
         # ParallelizationWidthCapTests が落ちる。
         run: |
-          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4 ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/main" -- swift test --sanitize=thread --skip befoldCLITests --skip PDF
-          ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/pdf" -- swift test --sanitize=thread --skip befoldCLITests --filter PDF
-          ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/cli" -- swift test --sanitize=thread --filter befoldCLITests
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=4 ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/main" -- swift test --sanitize=thread --filter '^befoldTests\.'
+          ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/webkit" -- swift test --sanitize=thread --filter '^befoldWebKitTests\.'
+          ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/pdf" -- swift test --sanitize=thread --filter '^befoldPDFTests\.'
+          ../scripts/test-watchdog.sh --quiet-seconds 400 --diagnostics "$RUNNER_TEMP/test-hang/cli" -- swift test --sanitize=thread --filter '^befoldCLITests\.'
 
       # OS のクラッシュレポートは落ちた数秒後に書かれるので、少し待ってから集める。
       # ランナーは使い捨てなので、ここにあるレポートはこのジョブのものだけ。

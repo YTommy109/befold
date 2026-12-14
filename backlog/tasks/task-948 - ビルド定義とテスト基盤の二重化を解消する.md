@@ -1,9 +1,10 @@
 ---
 id: TASK-948
 title: ビルド定義とテスト基盤の二重化を解消する
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-12T01:32:04Z'
+updated_date: '2026-12-14T01:41:58Z'
 labels:
   - ci
   - design-audit

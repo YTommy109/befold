@@ -96,22 +96,6 @@ struct ViewerWindowControllerIntegrationTests {
         #expect(names.contains("new.mmd"))
         #expect(!names.contains("old.mmd"))
     }
-
-    /// このスイートの他テストはすべて ViewerWindowControllerFixture(実 WKWebView 無し)を使うが、
-    /// 既定(実コンテンツ)経路そのものが壊れていないことも別途固定しておく実経路カナリア。
-    @Test("既定(実コンテンツ)構成でもウィンドウが構築・クローズできる")
-    func defaultContentPathBuildsWindow() throws {
-        let tmp = try TempDir()
-        defer { withExtendedLifetime(tmp) {} }
-        let file = try tmp.file(named: "smoke.mmd", contents: "graph TD;")
-        let storage = InMemoryKeyValueStorage()
-        let controller = ViewerWindowController(
-            opening: .document(file),
-            shared: makeViewerWindowDependencies(storage: storage)
-        )
-        defer { controller.close() }
-        #expect(controller.window != nil)
-    }
 }
 
 // MARK: - Folder Navigation

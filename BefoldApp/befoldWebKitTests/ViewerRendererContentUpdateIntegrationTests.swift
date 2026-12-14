@@ -31,6 +31,10 @@ struct ViewerRendererContentUpdateIntegrationTests {
         }
     }
 
+    private static func makeWebView(with renderer: ViewerRenderer) -> WKWebView {
+        WebKitRenderSurface.make(for: renderer, initialZoom: 1.0, findOptionsPreference: nil).webView
+    }
+
     private static let truncation = ViewerRenderer.TruncationState(isTruncated: false, lineCount: 0, failed: false)
 
     /// 中断された applyRender は、表示オプションを JS へ送ってはならない。送ってから
@@ -42,7 +46,7 @@ struct ViewerRendererContentUpdateIntegrationTests {
     @Test("中断された描画は表示オプションを JS へ送り残さない")
     func abortedRenderDoesNotLeaveOptionsInJS() async throws {
         let renderer = ViewerRenderer()
-        let webView = ViewerRendererMessageStubs.makeWebView(with: renderer)
+        let webView = Self.makeWebView(with: renderer)
         try await Self.waitForWebViewLoad { renderer.readiness.isReady }
 
         let markdownURL = URL(fileURLWithPath: "/tmp/task336-abort/doc.md")

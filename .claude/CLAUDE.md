@@ -32,7 +32,7 @@ macOS 向けのドキュメント・ダイアグラムビューアアプリ。
 | `BefoldRenderKit/` | 描画エンジン `ViewerRenderer`（WKWebView ドライバ）。本体アプリと QuickLook 拡張で共有 |
 | `BefoldQuickLook/` | QuickLook 拡張（appex）。`ViewerRenderer` を直接使い 1 回描画 |
 | `BefoldCLI/` / `befold-cli/` | CLI のコマンド定義（ArgumentParser）と `befold` 実行ファイル。本体は依存しない（本体と共有する型は `BefoldKit`、`CLIInstaller` は本体側） |
-| `BefoldTestSupport/` / `befoldTests/` / `befoldCLITests/` | テスト共有ヘルパーと Swift Testing テスト |
+| `BefoldTestSupport/` / `befoldTests/` / `befoldWebKitTests/` / `befoldPDFTests/` / `befoldCLITests/` | テスト共有ヘルパーと Swift Testing テスト（置き分けはテスト規約の節） |
 
 - ファイル変更は `FileWatcher → DocumentSource → ViewerRenderer(evaluateJavaScript)` の
   同一プロセス内伝搬で反映する。
@@ -128,16 +128,22 @@ NSWindowDelegate / ArgumentParser など）は静的な呼び出し元を持た�
 
 ## テスト規約
 
-- **ユニットテスト**: `befoldTests/` — Swift Testing フレームワーク
-- **CI は PDF のテストを別プロセスで回す**（`--skip PDF` と `--filter PDF`）。PDFView の Vision 解析が、
-  キャッシュの無い環境で libdispatch のワーカーを使い切り、同じプロセスの実 WKWebView のロードを
-  止めるため（TASK-907）。PDFView を作るテストは名前に PDF を含める（`PDFTestIsolationGuardTests` が見る）。
+- **テストターゲット**（どれも Swift Testing）: 単体は `befoldTests/`、実 WKWebView にロードさせるものは
+  `befoldWebKitTests/`、実 PDFView を作るものは `befoldPDFTests/`、CLI は `befoldCLITests/`（TASK-948.3）。
+  `befoldWebKitTests` は `befold` に依存しないので、そこからは PDFView を作れない。
+  置き場の漏れは `RealViewPlacementGuardTests` が落とす
+- **CI はテストターゲットごとに別プロセスで回す**（`swift test --filter '^befoldTests\.'` など 4 本）。
+  PDFView の Vision 解析が、キャッシュの無い環境で libdispatch のワーカーを使い切り、同じプロセスの
+  実 WKWebView のロードを止めるため（TASK-907）。SPM は全ターゲットを 1 つのバンドルにまとめるので、
+  素の `swift test` は全部を 1 プロセスで回す（キャッシュが空の環境では TASK-907 のハングが起きうる）。
+  テストターゲットを足したら ci.yml の 2 ジョブとスキームにも足す（`PackageProjectTargetParityTests` が見る）。
   手元の `swift test` が固まったら、`scripts/test-watchdog.sh` を通すと止まった場所が分かる
 - テスト関数名は英語 camelCase（SwiftLint の `identifier_name` が非 ASCII 開始の名前を弾く）。
   日本語の説明が必要なら `@Test("日本語の説明")` の表示名で付ける
 - FileWatcher: 一時ファイルによる実ファイルシステムテスト
 - ViewerStore: `@MainActor` テスト（状態遷移検証）
-- WebView/GUI 層: 自動テスト対象外（リリース前手動チェック）
+- WebView/GUI 層: 実 WebKit・PDFKit の挙動そのものを見るものだけ `befoldWebKitTests` / `befoldPDFTests` で
+  自動テストする。見た目の確認はリリース前の手動チェック
 - **環境に依存する実測値をアサートしない。** 窓の寸法・画面サイズ・レイアウト結果は
   AppKit がディスプレイに合わせて切り詰めるため、手元で通っても CI の仮想ディスプレイで
   落ちる。守りたい値そのもの（定数・純粋関数の戻り値）を測ること。

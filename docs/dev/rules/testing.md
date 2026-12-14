@@ -63,9 +63,11 @@ Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-
 
 以下の関心は必ず `BefoldTestSupport` ターゲットの共有ヘルパーで満たす。テストファイル内での自作は違反:
 
-`BefoldTestSupport` は `befoldTests` / `befoldCLITests` の双方から参照する単一情報源で、
-依存は Foundation と Testing のみに保つ（GUI 本体 `befold` や `BefoldRenderKit` を
-引き込まないため）。使う側のファイルには `import BefoldTestSupport` を書く。
+`BefoldTestSupport` はすべてのテストターゲットから参照する単一情報源で、
+依存は Foundation・Testing・BefoldKit（プラットフォーム非依存）に限る（GUI 本体 `befold` や
+`BefoldRenderKit` を引き込まないため）。`befold` を要る補助（窓のフィクスチャなど）は
+SPM の制約でここに置けず、`befoldTests` の中だけで使う（TASK-948.3）。
+使う側のファイルには `import BefoldTestSupport` を書く。
 
 ポーリングヘルパー（`waitUntil` 系）は、条件が成立しないままタイムアウトしたとき
 **ヘルパー自身が `Issue.record` でテストを失敗させる**。呼び出し側の `#expect` に
@@ -110,6 +112,11 @@ Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-
   （例外: `DirectoryLister` / `DefaultFileReader` のようにテスト対象自体がファイルシステム操作
   であるスイートは、実 FS を使っても unit 扱いでよい）
 - unit テストではファイル読込を `InMemoryFileReader`、watcher をモック watcherFactory で置き換える
+- **実 WKWebView にロードさせるテストは `befoldWebKitTests`、実 PDFView を作るテストは `befoldPDFTests` に置く**
+  （TASK-948.3）。CI はテストターゲットごとに別プロセスで回し、PDFView の Vision 解析が WebView の
+  ロードを止める形（TASK-907）を避ける。引数として渡すだけの `WKWebView()` はロードしないので単体でよい。
+  置き場は `RealViewPlacementGuardTests` が見る。名前に Integration を付ける規則とは別の軸で、
+  実 FS を使う `〜IntegrationTests` は `befoldTests` に置いてよい
 - **実ネットワークに到達するテストは書かない**。HTTP は `URLProtocol` スタブか
   モック Fetcher（`ReleaseFetching` 実装）を使う
 - **モデル状態しか見ないテストで `NSWindow` + `WKWebView` をフル構築しない**。検証したいのが

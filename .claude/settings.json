@@ -141,7 +141,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "m=\"${CLAUDE_PROJECT_DIR:-.}/BefoldApp/.build/.claude-swift-dirty\"; [ -f \"$m\" ] || exit 0; rm -f \"$m\"; cd \"${CLAUDE_PROJECT_DIR:-.}/BefoldApp\" && { out=$(swift test --skip Integration --skip FileWatcherTests --skip PDF 2>&1) || { printf '%s\\n' \"$out\" | tail -20 >&2; exit 2; }; }",
+            "command": "m=\"${CLAUDE_PROJECT_DIR:-.}/BefoldApp/.build/.claude-swift-dirty\"; [ -f \"$m\" ] || exit 0; rm -f \"$m\"; cd \"${CLAUDE_PROJECT_DIR:-.}/BefoldApp\" && { out=$(swift test --skip Integration --skip FileWatcherTests --skip '^befold(WebKit|PDF)Tests\\.' 2>&1) || { printf '%s\\n' \"$out\" | tail -20 >&2; exit 2; }; }",
             "statusMessage": "swift test (unit、このターンで Swift を編集した場合のみ)",
             "timeout": 300
           }
