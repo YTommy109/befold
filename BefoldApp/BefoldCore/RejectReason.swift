@@ -21,20 +21,7 @@ public enum RejectReason: Error, Sendable, Equatable {
     /// 「拡張子は .pdf なのに中身が PDF ではない」ことをユーザーに伝えるため。
     case damagedDocument
 
-    /// ユーザー向けの表示文言。BefoldKit のリソースバンドルから取得するため、
-    /// アプリ本体だけでなく QuickLook 拡張(appex)からも利用できる。
-    public var localizedMessage: String {
-        switch self {
-        case .unsupportedFormat:
-            String(localized: "viewer.unsupported.format", bundle: .befoldKitResources)
-        case .fileTooLarge:
-            String(localized: "viewer.unsupported.tooLarge", bundle: .befoldKitResources)
-        case .binaryContent:
-            String(localized: "viewer.unsupported.binary", bundle: .befoldKitResources)
-        case .damagedDocument:
-            String(localized: "viewer.unsupported.damaged", bundle: .befoldKitResources)
-        }
-    }
+    // ユーザー向けの表示文言(localizedMessage)は BefoldKit の RejectReason+Localized.swift にある。
 
     /// CLI 出力用の英語固定メッセージ。ロケールに依存しない。
     public var cliMessage: String {

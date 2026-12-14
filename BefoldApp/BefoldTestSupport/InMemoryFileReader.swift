@@ -1,4 +1,4 @@
-import BefoldKit
+import BefoldCore
 import Foundation
 
 /// メモリ上の辞書でファイルシステムを模す FileReading 実装。

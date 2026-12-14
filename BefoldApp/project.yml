@@ -59,6 +59,21 @@ schemes:
     run:
       config: Debug
 targets:
+  # CLI と 3 つのホストが共有する核。viewer のリソースと JS ブリッジは持たない。
+  # BefoldKit が @_exported import で再公開し、CLI だけはこちらに直接依存する（TASK-955）。
+  BefoldCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: BefoldCore
+        excludes:
+          - "Resources/**"
+      - path: BefoldCore/Resources
+        buildPhase: resources
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: com.degino.befold.core
+      PRODUCT_NAME: BefoldCore
+      GENERATE_INFOPLIST_FILE: true
   BefoldKit:
     type: framework
     platform: macOS
@@ -68,6 +83,8 @@ targets:
           - "Resources/**"
       - path: BefoldKit/Resources
         buildPhase: resources
+    dependencies:
+      - target: BefoldCore
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: com.degino.befold.kit
       PRODUCT_NAME: BefoldKit
@@ -93,6 +110,7 @@ targets:
     sources:
       - path: BefoldRenderKit
     dependencies:
+      - target: BefoldCore
       - target: BefoldKit
       - target: BefoldPDFProbe
     settings:
@@ -105,11 +123,12 @@ targets:
     sources:
       - path: BefoldCLI
     dependencies:
-      - target: BefoldKit
+      # viewer のリソースと JS ブリッジを持つ BefoldKit ではなく、核の BefoldCore に依存する（TASK-955）。
+      - target: BefoldCore
       - target: BefoldPDFProbe
       # コマンド定義（BefoldCLICommand / OpenCLIOptions）がこの framework にあるため、
       # ArgumentParser もここの依存になる（TASK-456）。
-      # 本体(befold)はこの framework に依存しない(共有型は BefoldKit / TASK-698)。
+      # 本体(befold)はこの framework に依存しない(共有型は BefoldCore / TASK-698)。
       - package: swift-argument-parser
         product: ArgumentParser
     settings:
@@ -129,6 +148,8 @@ targets:
           - Info.plist
           - BefoldQuickLook.entitlements
     dependencies:
+      - target: BefoldCore
+        embed: false
       - target: BefoldKit
         embed: false
       - target: BefoldPDFProbe
@@ -180,6 +201,7 @@ targets:
       - path: befold/Resources
         buildPhase: resources
     dependencies:
+      - target: BefoldCore
       - target: BefoldKit
       # appex はこれを埋め込まず、本体アプリの Contents/Frameworks を rpath で辿る。
       # ここで同梱が外れると QuickLook 拡張が dyld で静かに起動しなくなる。
@@ -227,7 +249,7 @@ targets:
     sources:
       - path: BefoldTestSupport
     dependencies:
-      - target: BefoldKit
+      - target: BefoldCore
         link: false
     settings:
       PRODUCT_NAME: BefoldTestSupport
@@ -246,6 +268,7 @@ targets:
           - .swiftlint.yml
     dependencies:
       - target: befold
+      - target: BefoldCore
       - target: BefoldKit
       - target: BefoldPDFProbe
       # CLICheckCommand と GUI の DirectoryLister の判定一致を測るテストが両方を触るため、
@@ -267,6 +290,7 @@ targets:
         excludes:
           - .swiftlint.yml
     dependencies:
+      - target: BefoldCore
       - target: BefoldKit
       - target: BefoldRenderKit
       - target: BefoldTestSupport
@@ -282,6 +306,7 @@ targets:
           - .swiftlint.yml
     dependencies:
       - target: befold
+      - target: BefoldCore
       - target: BefoldKit
       - target: BefoldPDFProbe
       - target: BefoldRenderKit
@@ -304,7 +329,7 @@ targets:
           - .swiftlint.yml
     dependencies:
       - target: BefoldCLI
-      - target: BefoldKit
+      - target: BefoldCore
       - target: BefoldPDFProbe
       - target: BefoldTestSupport
     settings:

@@ -47,7 +47,7 @@ public enum JapaneseLawStylesheet {
     /// ソースコード表示に落ちる）。`JapaneseLawStylesheetTests` が実際に読めることを見る
     /// —— Package.swift / project.yml への登録漏れは、これが無いと実行時まで気づけない。
     static let bundled: String? = {
-        guard let url = Bundle.befoldKitResources.url(forResource: resourceName, withExtension: "xsl")
+        guard let url = Bundle.befoldCoreResources.url(forResource: resourceName, withExtension: "xsl")
         else { return nil }
         return try? String(contentsOf: url, encoding: .utf8)
     }()

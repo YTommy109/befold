@@ -74,7 +74,7 @@ Info.plist と `FileType` の対応関係は `befoldCLITests/QuickLookInfoPlistT
 `BefoldApp/project.yml` の `BefoldQuickLook` ターゲット:
 
 - `type: app-extension` / `platform: macOS`、`ENABLE_HARDENED_RUNTIME: true`
-- 依存: `BefoldKit`（embed: false）、`BefoldRenderKit`（embed: false）
+- 依存: `BefoldCore`（embed: false）、`BefoldKit`（embed: false）、`BefoldRenderKit`（embed: false）
 - `PRODUCT_BUNDLE_IDENTIFIER: com.degino.befold.quicklook`
 - `LD_RUNPATH_SEARCH_PATHS: @executable_path/../../../../Frameworks`
   — appex 実行ファイルから 4 階層上のアプリバンドル `Contents/Frameworks` を

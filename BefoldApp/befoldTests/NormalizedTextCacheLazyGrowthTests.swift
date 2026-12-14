@@ -1,3 +1,4 @@
+@testable import BefoldCore
 @testable import BefoldKit
 import Foundation
 import Testing

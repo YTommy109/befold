@@ -7,8 +7,9 @@ set -euo pipefail
 # なぜ機械で止めるか:
 # 本体が CLI 実装と ArgumentParser を抱えると、本体の変更が CLI のビルドを巻き込み、
 # 共有すべき型(CLIRequest など)の置き場が BefoldCLI に引っ張られる。共有型は
-# BefoldKit、CLIInstaller は本体に置くのが現在の構造で、依存方向は
-# befold-cli → BefoldCLI → BefoldKit の一方向。「気をつける」では戻るので、次の 2 点を固定する。
+# BefoldCore(BefoldKit が再公開する)、CLIInstaller は本体に置くのが現在の構造で、依存方向は
+# befold-cli → BefoldCLI → BefoldCore の一方向(CLI が BefoldKit に戻らないことは
+# CLIDependencyIsolationTests が見る / TASK-955)。「気をつける」では戻るので、次の 2 点を固定する。
 #   (a) befold / BefoldRenderKit の *.swift に import BefoldCLI / ArgumentParser が無い
 #   (b) BefoldApp/Package.swift の befold ターゲットの dependencies に BefoldCLI / ArgumentParser が無い
 # project.yml は見ない。依存が Package.swift と一致することを PackageProjectDependencyParityTests が
@@ -98,7 +99,7 @@ if [[ -n "$violations$manifest" ]]; then
   [[ -z "$violations" ]] || printf '%s\n' "$violations" >&2
   [[ -z "$manifest" ]] || printf '%s\n' "$manifest" >&2
   echo "" >&2
-  echo "本体と CLI が共有する型は BefoldKit へ置いてください(前例: CLIRequest / CLIOpenOptions)。" >&2
+  echo "本体と CLI が共有する型は BefoldCore へ置いてください(前例: CLIRequest / CLIOpenOptions)。" >&2
   echo "CLIInstaller は本体側の実装です。ArgumentParser への適合は BefoldCLI 側に残します。" >&2
   exit 1
 fi

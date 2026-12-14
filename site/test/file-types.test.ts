@@ -13,7 +13,7 @@ import { FEATURE_SECTIONS } from '../src/views/feature-sections'
 import { FEATURES, MORE_FEATURES } from '../src/views/shared'
 
 /**
- * 詳細ページの対応ファイルタイプ表が、実装（BefoldKit/FileType.swift）から
+ * 詳細ページの対応ファイルタイプ表が、実装（BefoldCore/FileType.swift）から
  * ずれたら落ちるようにする。Swift のソースは vitest.config.ts が読み込み、
  * TEST_FILE_TYPE_SWIFT バインディングで渡している。
  */

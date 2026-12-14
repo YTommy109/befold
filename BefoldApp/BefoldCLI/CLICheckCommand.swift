@@ -1,11 +1,11 @@
-import BefoldKit
+import BefoldCore
 import BefoldPDFProbe
 import Foundation
 
 /// `befold --check <path>` — 既存の FileType・サイズ上限定数を再利用し、befold が開けるファイルかどうかを判定する。
 public enum CLICheckCommand {
     /// ディレクトリが渡された場合、対応形式優先で中のファイルを解決する。ファイルならそのまま返す。
-    /// 実体は BefoldKit.SupportedFileResolver(GUI・CLI 双方の単一の実装元)に委譲する。
+    /// 実体は BefoldCore.SupportedFileResolver(GUI・CLI 双方の単一の実装元)に委譲する。
     public static func defaultResolveFileToOpen(at url: URL, fileReader: any FileReading) -> URL? {
         SupportedFileResolver.resolveFileToOpen(at: url, fileReader: fileReader)
     }

@@ -10,7 +10,7 @@ per-file へ移す等）変更では、**キーの読み手を消した時点で
 書き手だけを新キーへ差し替えて旧キーを放置すると、ビルドは通り、テストも通り、
 既存ユーザーの設定だけが黙って失われる。
 
-キーは `SettingKeys`（`BefoldKit/SettingKeys.swift` と `befold/App/SettingKeys+App.swift`）に
+キーは `SettingKeys`（`BefoldCore/SettingKeys.swift` と `befold/App/SettingKeys+App.swift`）に
 宣言し、ストアは `storage.value(_:)` / `storage.set(_:for:)` で読み書きする（TASK-945.1）。
 キー名の重複と廃止キーとの衝突は `scripts/check-setting-keys.sh` が落とす。
 
@@ -23,7 +23,7 @@ per-file へ移す等）変更では、**キーの読み手を消した時点で
 - **移行するなら、旧値の意味を保って新形式へ写す。** 旧キーが複数ある場合は
   組み合わせを潰さない（例: app-global の「差分 ON」と per-file の「source 表示」の
   積が `.diff` にあたる、という関係を落とさない）。
-- **移行経路は 1 本に畳む。** 移行は `SettingsMigration`（`BefoldKit/SettingsMigration.swift`）の
+- **移行経路は 1 本に畳む。** 移行は `SettingsMigration`（`BefoldCore/SettingsMigration.swift`）の
   表に段を**末尾へ**足す（TASK-945.4）。段は版数で 1 度だけ走る。ストアの `init` や起動処理に
   個別の移行を書かない。
 - **旧キーは必ず削除する。** 宣言が残るキーは `storage.remove(_:)`、宣言を消したキーは

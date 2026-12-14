@@ -29,12 +29,13 @@ let package = Package(
         .target(
             name: "BefoldCLI",
             dependencies: [
-                "BefoldKit",
+                // viewer のリソースと JS ブリッジを持つ BefoldKit ではなく、核の BefoldCore に依存する(TASK-955)。
+                "BefoldCore",
                 "BefoldPDFProbe",
                 // コマンド定義(BefoldCLICommand / OpenCLIOptions)がここにあるため、
                 // ArgumentParser は framework 側の依存になる。本体アプリ(befold)と
                 // QuickLook 拡張は BefoldCLI に依存しないので、ArgumentParser は載らない
-                // (本体と共有する型は BefoldKit にある。TASK-698)。
+                // (本体と共有する型は BefoldCore にある。TASK-698)。
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
             ],
             path: "BefoldCLI",
@@ -56,8 +57,26 @@ let package = Package(
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
             ]
         ),
+        // CLI と 3 つのホストが共有する核(FileType・ViewerLoadPipeline・CLI のワイヤ型・設定キーなど)。
+        // viewer のリソースと JS ブリッジは持たない。BefoldKit が @_exported import で再公開するので、
+        // 本体・BefoldRenderKit・QuickLook 拡張は BefoldKit を import するだけで使える。
+        // CLI だけはこちらに直接依存し、BefoldKit にリンクしない(TASK-955)。
+        .target(
+            name: "BefoldCore",
+            path: "BefoldCore",
+            resources: [
+                // 法令標準XML(e-Gov 法令検索)用の内蔵スタイルシート。文書側に
+                // XSLT が付いてこないため befold が供給する(TASK-597)。--check も
+                // ViewerLoadPipeline の全量読み込みの判定でこれを解決するため、核に置く。
+                .copy("Resources/japanese-law.xsl"),
+            ],
+            plugins: [
+                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
+            ]
+        ),
         .target(
             name: "BefoldKit",
+            dependencies: ["BefoldCore"],
             path: "BefoldKit",
             resources: [
                 .process("Resources/Localizable.xcstrings"),
@@ -67,9 +86,6 @@ let package = Package(
                 // ここでは通常のリソースとして扱う。
                 .copy("Resources/viewer-bundle.js"),
                 .copy("Resources/style.css"),
-                // 法令標準XML(e-Gov 法令検索)用の内蔵スタイルシート。文書側に
-                // XSLT が付いてこないため befold が供給する(TASK-597)。
-                .copy("Resources/japanese-law.xsl"),
                 // npm 依存から node_modules をコピーした生成物
                 // （scripts/copy-viewer-vendor.mjs）。mermaid だけは遅延ロードのため
                 // バンドルへ取り込まず、ファイルのまま同梱する。
@@ -85,7 +101,7 @@ let package = Package(
         ),
         .target(
             name: "BefoldRenderKit",
-            dependencies: ["BefoldKit", "BefoldPDFProbe"],
+            dependencies: ["BefoldCore", "BefoldKit", "BefoldPDFProbe"],
             path: "BefoldRenderKit",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
@@ -94,6 +110,7 @@ let package = Package(
         .executableTarget(
             name: "befold",
             dependencies: [
+                "BefoldCore",
                 "BefoldKit",
                 "BefoldPDFProbe",
                 "BefoldRenderKit",
@@ -129,13 +146,13 @@ let package = Package(
         // テスト用の共有ヘルパー。すべてのテストターゲットから使うため独立したターゲットに置く。
         // GUI 本体(befold)や BefoldRenderKit への依存を持ち込まないよう、依存は Foundation・
         // Testing(swift-testing。待機ヘルパーが Issue.record / SourceLocation / TimeLimitTrait を
-        // 使う)・BefoldKit(プラットフォーム非依存。FileReading の fake が要る)に限ること。
+        // 使う)・BefoldCore(プラットフォーム非依存。FileReading の fake が要る)に限ること。
         // SPM の通常ターゲットは befold(実行ファイル)に依存できないので、befold を要る補助は
         // ここに置けない(TASK-948.3)。
         // Testing はテストホスト外では解決できないため、リンクするのはテストターゲットに限る。
         .target(
             name: "BefoldTestSupport",
-            dependencies: ["BefoldKit"],
+            dependencies: ["BefoldCore"],
             path: "BefoldTestSupport",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
@@ -144,7 +161,8 @@ let package = Package(
         .testTarget(
             name: "befoldTests",
             dependencies: [
-                "befold", "BefoldKit", "BefoldPDFProbe", "BefoldCLI", "BefoldRenderKit", "BefoldTestSupport",
+                "befold", "BefoldCore", "BefoldKit", "BefoldPDFProbe", "BefoldCLI", "BefoldRenderKit",
+                "BefoldTestSupport",
                 // GitLibrary のテストが libgit2 の C API と C シムを直接叩く
                 // (検索パスの往復・config 読み出しの検証)。
                 "CGitShim",
@@ -161,7 +179,7 @@ let package = Package(
         // CI では befoldPDFTests と別のプロセスで回す。
         .testTarget(
             name: "befoldWebKitTests",
-            dependencies: ["BefoldKit", "BefoldRenderKit", "BefoldTestSupport"],
+            dependencies: ["BefoldCore", "BefoldKit", "BefoldRenderKit", "BefoldTestSupport"],
             path: "befoldWebKitTests",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
@@ -170,7 +188,9 @@ let package = Package(
         // 実 PDFView を作るテスト(TASK-948.3)。CI では単体・WebKit と別のプロセスで回す(TASK-907)。
         .testTarget(
             name: "befoldPDFTests",
-            dependencies: ["befold", "BefoldKit", "BefoldPDFProbe", "BefoldRenderKit", "BefoldTestSupport"],
+            dependencies: [
+                "befold", "BefoldCore", "BefoldKit", "BefoldPDFProbe", "BefoldRenderKit", "BefoldTestSupport",
+            ],
             path: "befoldPDFTests",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
@@ -178,7 +198,7 @@ let package = Package(
         ),
         .testTarget(
             name: "befoldCLITests",
-            dependencies: ["BefoldCLI", "BefoldKit", "BefoldPDFProbe", "BefoldTestSupport"],
+            dependencies: ["BefoldCLI", "BefoldCore", "BefoldPDFProbe", "BefoldTestSupport"],
             path: "befoldCLITests",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),

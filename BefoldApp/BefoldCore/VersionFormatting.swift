@@ -5,7 +5,7 @@ import Foundation
 /// GUI の About パネルは AppKit が Info.plist の CFBundleShortVersionString と
 /// CFBundleVersion を自動整形して同じ体裁で表示する。その体裁を CLI(`--version`)や
 /// QuickLook バッジでも再現するため、両モジュールから import できる最下層の
-/// BefoldKit に共通フォーマッタを置く。
+/// BefoldCore に共通フォーマッタを置く。
 public enum VersionFormatting {
     /// Info.plist のバージョンキー。読み取り側でリテラルを書かないようここに集約する。
     private enum InfoKey {

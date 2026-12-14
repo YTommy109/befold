@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 宣言はこのファイルとアプリ側の `SettingKeys+App.swift` の 2 か所にだけ置く。
 /// 2 つに分かれるのはモジュール境界のため(値がアプリ target の型である設定は
-/// BefoldKit から宣言できない)。キー名の重複と廃止キーとの衝突は
+/// BefoldCore から宣言できない)。キー名の重複と廃止キーとの衝突は
 /// `scripts/check-setting-keys.sh` が両ファイルから名前を拾って検査する。
 public enum SettingKeys {
     /// `SettingsMigration` が済ませた版。未設定は 0(移行前)。
@@ -19,7 +19,7 @@ public enum SettingKeys {
     // MARK: - ファイルごと
 
     /// ファイルごとの表示倍率。新しく書いた順に並べ、`ZoomStore` が件数を上限で切る(TASK-945.5)。
-    /// 移行表から書くので BefoldKit に置く。
+    /// 移行表から書くので BefoldCore に置く。
     public static let viewerZoomHistory = PerPathSetting<[PathKeyedEntry<Double>]>.json(
         "ViewerZoomHistory", default: []
     )
