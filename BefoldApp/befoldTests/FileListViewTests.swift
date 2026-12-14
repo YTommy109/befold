@@ -94,7 +94,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.file2.id)
+        view.rowActions.commitSelection(fixture.file2.id)
 
         #expect(view.model.selection == fixture.file2.id)
         #expect(selected.get() == fixture.file2.url)
@@ -110,7 +110,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.folder.id)
+        view.rowActions.commitSelection(fixture.folder.id)
 
         #expect(view.model.selection == fixture.folder.id)
         #expect(selected.get() == nil)
@@ -125,7 +125,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.file1.id)
+        view.rowActions.commitSelection(fixture.file1.id)
 
         #expect(selected.get() == nil)
     }
