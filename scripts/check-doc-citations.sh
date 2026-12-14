@@ -91,7 +91,7 @@ check_doc() {
 
 self_test() {
   local tmp
-  tmp="$(mktemp -t check-doc-citations)"
+  tmp="$(mktemp "${TMPDIR:-/tmp}/check-doc-citations.XXXXXX")"
   trap 'rm -f "$tmp"' RETURN
   cat > "$tmp" <<'EOF'
 行番号引用: `site/src/views/shared.tsx:13`

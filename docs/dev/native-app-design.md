@@ -85,9 +85,9 @@ import、`BefoldApp/Package.swift` の `befold` ターゲット、`BefoldApp/pro
 上位の `befold` の `FileListView` の両方にあり、依存が
 `befold → BefoldRenderKit → BefoldKit` の一方向なので両方から見える最下層がそこになるため。
 
-破れないよう `scripts/check-befoldkit-platform-free.sh` が担保する（pre-commit と CI の両方。
-pre-commit は `scripts/setup-git-hooks.sh` を実行したクローンにしか入らないので、
-CI 側が本命）。判定は **許可するモジュールの列挙**（allowlist）で行う。「AppKit が無いこと」を
+破れないよう `scripts/check-befoldkit-platform-free.sh` が担保する（`scripts/checks.sh` から
+pre-commit と CI の両方で走る。pre-commit は `scripts/setup-git-hooks.sh` を実行したクローンにしか
+入らないので、CI 側が本命）。判定は **許可するモジュールの列挙**（allowlist）で行う。「AppKit が無いこと」を
 見る denylist だと、名前を挙げていない `Carbon` や `CoreGraphics` が素通りするため。
 `import class AppKit.NSEvent` のような修飾つき import も拾う（型 1 つだけ借りる形で
 依存が静かに戻る経路を塞ぐ）。

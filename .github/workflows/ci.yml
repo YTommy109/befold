@@ -1,48 +1,13 @@
 name: CI
 
+# 対象のパスは on.paths ではなく changes ジョブの 1 か所で決める（TASK-948.4）。on.paths と
+# changes の正規表現の 2 か所（push と pull_request で 3 か所）に同じ一覧を書いて、コメントで
+# 同期を頼んでいた。ここでパスを絞らないので、どの PR でも changes ジョブ（ubuntu で数秒）だけは走る。
 on:
   push:
     branches: [main]
-    paths:
-      - 'BefoldApp/**'
-      - '.github/workflows/ci.yml'
-      - 'scripts/check-type-group-size.sh'
-      - 'scripts/type-group-exceptions.txt'
-      - 'scripts/check-no-detached-blocking.sh'
-      - 'scripts/check-no-home-test-dirs.sh'
-      - 'scripts/check-befoldkit-platform-free.sh'
-      - 'scripts/check-app-no-cli-dependency.sh'
-      - 'scripts/check-setting-keys.sh'
-      - 'scripts/worktree-reset.sh'
-      - 'scripts/worktree-clean.sh'
-      - 'scripts/lib/branch-completion.sh'
-      - 'scripts/test-watchdog.sh'
-      - 'scripts/check-backlog-hygiene.sh'
-      # Oxlint / Oxfmt の共通方針。ここを変えると BefoldApp の lint 結果が
-      # 変わるので、BefoldApp/** を触らない設定変更でも検査を回す。
-      - '.oxlintrc.json'
-      - '.oxfmtrc.json'
   pull_request:
     branches: [main]
-    paths:
-      - 'BefoldApp/**'
-      - '.github/workflows/ci.yml'
-      - 'scripts/check-type-group-size.sh'
-      - 'scripts/type-group-exceptions.txt'
-      - 'scripts/check-no-detached-blocking.sh'
-      - 'scripts/check-no-home-test-dirs.sh'
-      - 'scripts/check-befoldkit-platform-free.sh'
-      - 'scripts/check-app-no-cli-dependency.sh'
-      - 'scripts/check-setting-keys.sh'
-      - 'scripts/worktree-reset.sh'
-      - 'scripts/worktree-clean.sh'
-      - 'scripts/lib/branch-completion.sh'
-      - 'scripts/test-watchdog.sh'
-      - 'scripts/check-backlog-hygiene.sh'
-      # Oxlint / Oxfmt の共通方針。ここを変えると BefoldApp の lint 結果が
-      # 変わるので、BefoldApp/** を触らない設定変更でも検査を回す。
-      - '.oxlintrc.json'
-      - '.oxfmtrc.json'
   schedule:
     # ThreadSanitizer を毎日回して競合回帰を検出する（push がなくても走らせる）
     - cron: '0 15 * * *'
@@ -62,137 +27,78 @@ env:
   BEFOLD_TEST_TIMEOUT_SECONDS: 60
 
 jobs:
-  # on.paths は「その push の差分」ではなく PR 全体の変更ファイルで評価されるため、
-  # BefoldApp を含む PR では backlog だけを足した push でも PR 全体が再テストされる。
-  # その push で実際に変わったファイルを見て、重いジョブを回すかどうかを決める。
+  # 重いジョブを回すかどうかを、変わったファイルが下の APP_PATHS に当たるかで決める。
+  # 対象のパスの定義はこの 1 か所だけ（TASK-948.4）。
+  # PR への追加の push では、その push で実際に変わったファイルを見る。PR 全体で見ると、
+  # BefoldApp を含む PR では backlog だけを足した push でも PR 全体が再テストされるため。
   changes:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.check.outputs.app }}
     steps:
-      # 判定の対象は on.paths と同じ集合。片方だけ変えるとテストが黙って走らなく
-      # なるため、on.paths を変えたらここも変えること。
-      - name: この push が BefoldApp を触ったかを判定する
+      - name: 変わったファイルがアプリのビルドとテストに関わるかを判定する
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.event.after }}
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # synchronize(既存 PR への push)以外は差分の起点が無い、または初回なので
-          # 常に走らせる。判定できないときも走らせる側へ倒す(検証が黙って抜けるより、
-          # 余分に回るほうが安全)。
-          if [ "${{ github.event_name }}" != "pull_request" ] || [ "${{ github.event.action }}" != "synchronize" ]; then
+          # アプリのビルドとテストの結果を変えうるパス。Oxlint / Oxfmt の共通方針は
+          # BefoldApp の lint 結果を変えるので含める。ソースを読むだけの検査は checks.yml が
+          # パスを問わず回すので、ここには入れない。
+          APP_PATHS='^(BefoldApp/|\.github/workflows/ci\.yml$|\.ox(lint|fmt)rc\.json$|scripts/test-watchdog\.sh$)'
+
+          run_all() {
+            echo "$1"
             echo 'app=true' >> "$GITHUB_OUTPUT"
             exit 0
-          fi
-          if ! compare=$(gh api "repos/${{ github.repository }}/compare/${BEFORE}...${AFTER}"); then
-            echo '差分を取得できなかったため、すべてのジョブを走らせる'
-            echo 'app=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          }
+          # 判定できないときは走らせる側へ倒す(検証が黙って抜けるより、余分に回るほうが安全)。
+          # run_all は $(...) の中では呼ばない(exit がサブシェルだけを抜けて判定が続く)。
+          pr_files() {
+            gh api --paginate "repos/${REPO}/pulls/${PR}/files" --jq '.[].filename'
+          }
           # compare は 3 点比較なので、force-push だと before と after のマージベース
           # からの差分になり「PR が触っているファイル」ではなくなる。実測(PR #654,
           # 2b20b5f1...1d813060): 別コミットを rebase --onto で落とした force-push で
           # マージベースが自分の直前のコミットになり、Swift 12 ファイルを変更している
           # PR なのに files が backlog の 1 件だけ → app=false で build-and-test /
-          # js-test / type-group-size が揃ってスキップされた。compare API は成功する
-          # ため、上の失敗フォールバックには入らない。
-          # そこで status を見て、before が after の祖先である fast-forward('ahead')の
-          # ときだけ差分ベースのスキップを信用する。force-push は 'diverged' / 'behind'
-          # になるので走らせる側へ倒す。
-          # (push イベントの github.event.forced は pull_request のペイロードには無い
-          #  ため使えない)
-          status=$(printf '%s' "$compare" | jq -r '.status')
-          if [ "$status" != "ahead" ]; then
-            echo "before が after の祖先ではない(status=${status}, force-push 等)ため、すべてのジョブを走らせる"
-            echo 'app=true' >> "$GITHUB_OUTPUT"
-            exit 0
+          # js-test がスキップされた。compare API は成功するため、失敗のフォールバックには
+          # 入らない。そこで status を見て、before が after の祖先である fast-forward('ahead')の
+          # ときだけ差分を信用する。force-push は 'diverged' / 'behind' になる。
+          # compare の files は 300 件で切られるので、300 件なら全体を見たことにしない。
+          pushed_files() {
+            local compare status
+            compare=$(gh api "repos/${REPO}/compare/${BEFORE}...${AFTER}") || return 1
+            status=$(printf '%s' "$compare" | jq -r '.status')
+            [ "$status" = ahead ] || { echo "before が after の祖先ではない(status=${status})" >&2; return 1; }
+            [ "$(printf '%s' "$compare" | jq '.files | length')" -lt 300 ] || return 1
+            printf '%s' "$compare" | jq -r '.files[]?.filename'
+          }
+
+          if [ "$EVENT" = pull_request ]; then
+            # PR の初回・再オープンでは PR 全体を、追加の push ではその push の差分を見る。
+            # push の差分が取れなければ PR 全体に戻す。
+            if [ "$ACTION" != synchronize ] || ! files=$(pushed_files); then
+              files=$(pr_files) || run_all 'PR の変更ファイルを取得できなかったため、すべてのジョブを走らせる'
+            fi
+          else
+            files=$(pushed_files) || run_all 'main への push の差分を取得できなかったため、すべてのジョブを走らせる'
           fi
-          files=$(printf '%s' "$compare" | jq -r '.files[]?.filename')
-          if printf '%s\n' "$files" | grep -qE '^(BefoldApp/|\.github/workflows/ci\.yml$|\.ox(lint|fmt)rc\.json$|scripts/(check-type-group-size\.sh|type-group-exceptions\.txt|check-no-detached-blocking\.sh|check-no-home-test-dirs\.sh|check-befoldkit-platform-free\.sh|check-app-no-cli-dependency\.sh|check-setting-keys\.sh|worktree-reset\.sh|worktree-clean\.sh|lib/branch-completion\.sh|test-watchdog\.sh|check-backlog-hygiene\.sh)$)'; then
+
+          printf '%s\n' "$files"
+          if printf '%s\n' "$files" | grep -qE "$APP_PATHS"; then
             echo 'app=true' >> "$GITHUB_OUTPUT"
           else
             echo 'app=false' >> "$GITHUB_OUTPUT"
-            echo "この push は BefoldApp を触っていないため、ビルドとテストをスキップする"
+            echo "アプリのビルドとテストに関わるファイルが変わっていないため、スキップする"
           fi
-          printf '%s\n' "$files"
-
-  # 型グループ（Foo.swift + 同ディレクトリの Foo+*.swift の合算）の行数閾値。
-  # 手元の pre-commit は警告どまりなので、ブロックはここで行う(TASK-428.3)。
-  # 集計はファイルを読むだけでビルドが要らないため、macOS の build-and-test を待たせず
-  # ubuntu の独立ジョブにして失敗を早く返す。
-  type-group-size:
-    needs: changes
-    if: github.event_name != 'schedule' && needs.changes.outputs.app == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v5
-
-      # 判定そのものが壊れた状態でグリーンになるのを防ぐ。
-      - name: 判定の self-test を通す
-        run: scripts/check-type-group-size.sh --self-test
-
-      # pre-commit を --no-verify で飛ばしても Task.detached が入らないようにする。
-      - name: Task.detached の混入を検査する
-        run: |
-          scripts/check-no-detached-blocking.sh --self-test
-          scripts/check-no-detached-blocking.sh
-
-      - name: テストがホーム直下に一時ディレクトリを作っていないことを検査する
-        run: |
-          scripts/check-no-home-test-dirs.sh --self-test
-          scripts/check-no-home-test-dirs.sh
-
-      # pre-commit は scripts/setup-git-hooks.sh を実行したクローンにしか入らないため、
-      # BefoldKit のプラットフォーム非依存は CI 側でも見る(TASK-594)。
-      - name: BefoldKit がプラットフォーム依存を import していないことを検査する
-        run: |
-          scripts/check-befoldkit-platform-free.sh --self-test
-          scripts/check-befoldkit-platform-free.sh
-
-      # 本体が BefoldCLI / ArgumentParser を抱えない依存方向の固定(TASK-698)。
-      - name: 本体が BefoldCLI に依存していないことを検査する
-        run: |
-          scripts/check-app-no-cli-dependency.sh --self-test
-          scripts/check-app-no-cli-dependency.sh
-
-      # 設定の読み書きを型付きのキー定義に通し、キー名の重複を止める(TASK-945.1)。
-      - name: 設定の読み書きが SettingKeys を通っていることを検査する
-        run: |
-          scripts/check-setting-keys.sh --self-test
-          scripts/check-setting-keys.sh
-
-      # 完了判定が誤って「未マージ」と止めたり、未プッシュコミットを見逃して切り直したり
-      # しないこと(TASK-670)。判定が壊れた状態でグリーンになるのを防ぐ。
-      - name: worktree-reset の完了判定の self-test を通す
-        run: scripts/worktree-reset.sh --self-test
-
-      # 同じ判定(scripts/lib/branch-completion.sh)で worktree とブランチを削除するので、
-      # 未プッシュコミットを持つブランチが [gone] でも残ること(TASK-905)。
-      - name: worktree-clean の削除対象の self-test を通す
-        run: scripts/worktree-clean.sh --self-test
-
-      # /pr が backlog-hygiene-reviewer を起動するかをこの判定で決めるので、
-      # 判定が壊れて違反も要判定も出なくなった状態を防ぐ。
-      - name: backlog 運用の機械検査の self-test を通す
-        run: scripts/check-backlog-hygiene.sh --self-test
-
-      # 終了コード 2 は「不要になった恒久例外が残っている」。判定が緩むのはその 1 グループ
-      # だけで、返済した側を赤くするのは筋が悪いのでここでは落とさず警告に留める。
-      - name: 型グループの行数が閾値以内であることを確認する
-        run: |
-          set -uo pipefail
-          status=0
-          scripts/check-type-group-size.sh --check || status=$?
-          if [ "$status" = 2 ]; then
-            echo "::warning::不要になった恒久例外が残っています。scripts/type-group-exceptions.txt から該当行を削除してください"
-            exit 0
-          fi
-          exit "$status"
 
   build-and-test:
     # PR と main push で走らせる（nightly は TSan のみで十分）
@@ -401,8 +307,12 @@ jobs:
         run: npm run check:third-party-licenses
 
   thread-sanitizer:
-    # コストが高いため PR では回さず、main push と nightly に限定する
-    if: github.event_name == 'push' || github.event_name == 'schedule'
+    # コストが高いため PR では回さず、main push と nightly に限定する。main push では
+    # changes の判定に従う（nightly では changes が走らないので needs の結果を見ない）。
+    needs: changes
+    if: >-
+      !cancelled() && (github.event_name == 'schedule'
+      || (github.event_name == 'push' && needs.changes.outputs.app == 'true'))
     runs-on: macos-26
     # TSan 計装で 5〜15 倍遅くなるため、通常ジョブより広く取る。
     timeout-minutes: 60
