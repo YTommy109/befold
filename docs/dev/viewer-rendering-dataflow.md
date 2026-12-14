@@ -13,9 +13,9 @@ Swift 側の**読み込み**（チャンク分割・エンコーディング・�
 
 ## FileType — 種別・レンダラ・同梱アセット対応
 
-`BefoldApp/BefoldCore/FileType.swift`。`enum FileType` は 8 ケース（`mmd /
+`BefoldApp/BefoldCore/FileType.swift`。`enum FileType` は 9 ケース（`mmd /
 markdown / svg / html / csv(delimiter:) / image(mimeType:) / pdf /
-code(language:)`）。plaintext は独立ケースではなく `.code(language: "plaintext")`
+code(language:) / xml`）。plaintext は独立ケースではなく `.code(language: "plaintext")`
 として表現する。拡張子→種別は `typeByExtension`（唯一の情報源）で決まり、未知
 拡張子は plaintext へフォールバックする。`jsValue` が JS へ渡す type 文字列。
 
@@ -25,34 +25,35 @@ code(language:)`）。plaintext は独立ケースではなく `.code(language: 
 | `.markdown` | md, markdown | `md` | markdown-it + DOMPurify + highlight.js |
 | `.svg` | svg | `svg` | `svgDataURI()` で `<img>` 化（外部ライブラリ無し） |
 | `.html` | html, htm | `html` | 無し（別途「直接 HTML モード」あり） |
-| `.csv` | csv / tsv | `csv` | viewer.js の `parseCsv` / `buildTableHtml`（自前） |
+| `.csv` | csv / tsv | `csv` | `csv-html.ts` の `parseCsv` / `buildTableHtml`（自前） |
 | `.image` | png, jpg, gif, webp, bmp, ico | `image` | `imageDataURI()` で base64 `<img>`（自前） |
-| `.pdf` | pdf | `pdf` | `base64ToBytes` → Blob → iframe |
+| `.pdf` | pdf | `pdf` | viewer.html を通らず `PDFView` で描く（[PDF](./file-type-display.md#pdf)） |
 | `.code` | swift, py, go, ts, json, yaml…（40+ 種） | `code` | highlight.js（common ビルド） |
+| `.xml` | xml | `code`（XSL を解決できたら `xslt`） | WebKit 同梱の `XSLTProcessor`（[XML](./file-type-display.md#xmlxslt-変換)） |
 
 `jsValue` から呼ばれる JS 描画関数（ビルダー）の対応は
 [viewer.html の JS 分岐](#viewerhtml-の-js-分岐)の表を唯一の情報源とする。
 
 種別が描画方針を分岐させるプロパティ:
 
-- `isBinaryContent`（`.image` / `.pdf` のみ true）: base64 でバイナリ読込
+- `isBinaryContent`（`.image` / `.pdf` のみ true）: バイナリとして読み込む（image は base64、pdf は `Data` のまま）
 - `isRenderable`（`.code` 以外 true）: `.code` はソース表示のみでレンダリング切替不可
 - `supportsSourceMode`（`isRenderable && !isBinaryContent`）: mmd/md/svg/html/csv が
   ソース ↔ レンダリング切替の対象
-- `isChunkable`（`.csv` / `.code` / `.markdown` のみ true）: 行/ブロック単位で段階
+- `isChunkable`（`.csv` / `.code` / `.markdown` / `.xml` のみ true）: 行/ブロック単位で段階
   描画できる。mmd/svg/html/image/pdf は全量描画
 
 ## 読み込み側の 3 分類（概要）
 
 `BefoldApp/BefoldCore/ViewerLoadPipeline.load(...)` が種別を 3 つに分けて `Outcome`
-（`.missing` / `.chunked` / `.full`）を返す。詳細は
+（`.missing` / `.chunked` / `.full` / `.binary`）を返す。詳細は
 [テキスト読み込みデータフロー](./text-loading-dataflow.md)。
 
 | 分類 | 対象 | 読込方法 | サイズ上限 |
 |---|---|---|---|
-| バイナリ | image / pdf | `ContentLoader.load` で base64 → `.full` | 50MB |
+| バイナリ | image / pdf | image は `ContentLoader.load` で base64 → `.full`、pdf は `ContentLoader.loadData` で `Data` → `.binary` | 50MB |
 | 非行指向テキスト | mmd / svg / html | 全量読込 → `.full` | 10MB（QuickLook 1 回描画時は 2MB） |
-| 行指向テキスト | csv / code / markdown | `StringChunkReader` で先頭チャンク → `.chunked` | 100MB（`NormalizedTextCache.maxFileSizeBytes`。超過時は `fileTooLarge` で reject） |
+| 行指向テキスト | csv / code / markdown / xml | `StringChunkReader` で先頭チャンク → `.chunked` | 100MB（`NormalizedTextCache.maxFileSizeBytes`。超過時は `fileTooLarge` で reject） |
 
 ## viewer.html の JS 分岐
 
@@ -69,17 +70,17 @@ esbuild が `BefoldApp/BefoldKit/Resources/viewer-bundle.js` へ 1 本にバン�
   `exposeGlobals()` で Swift から呼ぶ関数を `globalThis` に載せ、初期化を行う。
 
 `async function render(content, type, lang)`（`render.ts`）が描画の起点。
-`#diagram-wrap` からクラスを一括除去 → 前回 PDF blob を解放 → type で分岐する。
+`#diagram-wrap` からクラスを一括除去 → 描画形（shape）で分岐する。
 
-| type | ビルダー | viewer.js ヘルパー |
+| type | ビルダー | JS ヘルパー |
 |---|---|---|
 | `mmd` | `_renderMmd`（`<pre class="mermaid">`） | `mermaidTheme` |
 | `svg` | `_renderSvg`（img + zoom wrap） | `svgDataURI` |
 | `html` | `_renderHtml`（sandbox iframe, srcdoc） | — |
 | `csv` | `_renderCsv`（table） | `parseCsv`, `buildTableHtml` |
 | `image` | `_renderImage`（fit + img） | `imageDataURI`, `imageFitSize` |
-| `pdf` | `_renderPdf`（blob iframe） | `base64ToBytes` |
-| `code` | `_renderCode` | `renderCodeHtml`（highlightCode + 行番号 table） |
+| `xslt`（XSL を解決できた xml） | `_renderXslt`（XSLT 変換結果） | — |
+| `code` | `_renderSource` | `renderCodeHtml`（highlightCode + 行番号 table） |
 | 既定（md 等） | `_renderMarkdown`（`md.render` + DOMPurify） | `sanitizeRenderedHtml`, `highlightCode` |
 
 分岐後、全種別共通で `await _mmdRunMermaid()` が走り、Markdown 内の ` ```mermaid `
@@ -88,8 +89,8 @@ esbuild が `BefoldApp/BefoldKit/Resources/viewer-bundle.js` へ 1 本にバン�
 ズーム・スクロール復元へ続く。
 
 **描画形（shape）が分岐の単一の情報源**: `render` は type と表示モードから
-`renderShape(type, mode)`（viewer.js の純粋関数）で「いま描く形」を 1 回だけ決め、
-その値でビルダーを選ぶと同時に `_mmdRenderedAs` へ記録する。差分が組み上がった
+`renderShape(type, mode)`（`render-shape.ts` の純粋関数）で「いま描く形」を 1 回だけ決め、
+その値でビルダーを選ぶと同時に `_mmdDocument.recordShape` で記録する。差分が組み上がった
 場合だけ `_renderDiffHtmlIfAvailable` が `'diff'` へ上書きする。
 
 | shape | 描画 | 追記（`appendChunk`） |
@@ -99,14 +100,14 @@ esbuild が `BefoldApp/BefoldKit/Resources/viewer-bundle.js` へ 1 本にバン�
 | `csv-source` | `_renderSource`（`renderCsvSourceHtml`／レインボー着色） | `csvSourceInnerHtml` で行追記 |
 | `code` | `_renderSource`（`renderCodeHtml`） | `codeChunkInnerHtml`（前方文脈付き highlight.js）で行追記 |
 | `diff` | `_renderSource`（差分 HTML） | 追記しない（蓄積のみ） |
-| `mmd` / `svg` / `html` / `image` / `pdf` | 各ビルダー | `isChunkable == false` のため来ない |
+| `mmd` / `svg` / `html` / `image` | 各ビルダー | `isChunkable == false` のため来ない |
 
-**ソースモード**: `renderShape` が `mode === 'source'` かつ type が code/image/pdf
+**ソースモード**: `renderShape` が `mode === 'source'` かつ type が code/image
 以外を `code`（CSV だけ `csv-source`）へ写す。コード種別は常にソース表示なので、
 モードによらず `code` になる。ソース表示の入口は `_renderSource` の 1 本だけで、
 種別ごとの言語写像は `_sourceLanguage`（xml/markdown/plaintext）が持つ。
 
-**`appendChunk` は type で分岐しない。** 追記先は `_mmdRenderedAs` だけで決める。
+**`appendChunk` は type で分岐しない。** 追記先は `recordShape` で記録した描画形だけで決める。
 同じ type でも表示モードや差分の有無で DOM の形が変わるため、type から推し直すと
 `render` 側の判定と食い違う（ソース表示中の Markdown 追記が描画済み HTML として
 挟まる = TASK-414）。DOM の形（`table.diff-table` や `pre code.csv-source`）を
@@ -213,7 +214,7 @@ viewer.html の読み込み前に user script（atDocumentStart）で `window._m
 
 ## JS 評価の口
 
-Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRenderer.scripts`）を通す。
+Swift から viewer の JS への評価はすべて `ViewerScriptPort`（`ViewerRenderer.scripts`）を通す。
 
 - `send` は viewer.html の準備完了（`ViewerReadinessGate`）まで保留し、失敗を用途ラベル付きでログに残す。
   アプリ側の操作（ズーム・検索・ジャンプ・スクロール位置の取得）、行の表示、
@@ -226,14 +227,16 @@ Swift から viewer.js への評価はすべて `ViewerScriptPort`（`ViewerRend
 
 `BefoldApp/BefoldKit/ViewerBridge.swift` が Swift → JS の関数名・メッセージ名を
 一元管理する（`ViewerBridgeTests` が `viewer.html` 側定義と突合する）。
+JS → Swift のメッセージ名は `ViewerBridgeMessage`（`BefoldApp/BefoldKit/ViewerBridgeMessage.swift`）が持つ
+（`ViewerBridgeContractTests` が JS 側の postMessage 呼び出しと突合する）。
 
 - 描画呼び出しの組み立て: `renderScript` / `appendChunkScript` は
   共通の `callScript` に集約し、`fn(<JSON化content>, '<type>', <JSON化lang または null>, <JSON化オプション>)`
   を生成する。`lang` は `FileType.renderLangArgument`（code=言語名 / csv=区切り文字 / image=MIME）のみ。
   content とオプションは `JSONEncoder` でエスケープし JS インジェクションを防ぐ。
-- JS → Swift メッセージ: `scrollPositionChanged` / `zoomChanged` /
-  `referenceActivated` / `loadMoreLines` / `resolveReferences` /
-  `findOptionsChanged`。ペイロードキーは `PayloadKey` 列挙で契約化する。
+- JS → Swift メッセージ: `zoomChanged` / `findOptionsChanged` / `jumpLevelsChanged` /
+  `referenceActivated` / `referenceContextMenu` / `loadMoreLines` /
+  `resolveReferences`。ペイロードキーは `ViewerBridgeMessage.PayloadKey` 列挙で契約化する。
 - `awaitRenderScript`（`callAsyncJavaScript` 用）は QuickLook の 1 回描画ホストが
   render 完了を await するために使う（[QuickLook 拡張](./quicklook.md#oneshot-描画完了検知)参照）。
 
