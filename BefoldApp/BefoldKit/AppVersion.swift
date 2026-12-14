@@ -5,7 +5,10 @@ import Foundation
 /// CFBundleShortVersionString / CFBundleVersion を読む。バンドル外(SPM 単体ビルド等)では
 /// `fallback` を使う。
 public enum AppVersion {
-    public static let fallback = "1.28.2"
+    /// バンドル外で動いていることを示す印で、版数ではない。版数の情報源は project.yml の
+    /// MARKETING_VERSION だけにする（TASK-948.2）。以前はここにも版数を書き、bump.sh が両方を
+    /// 書き換え、テストで一致を照合していた。
+    public static let fallback = "0.0.0-unbundled"
 
     /// バージョン文字列が SemVer のプレリリース（ハイフン接尾辞）かどうか。
     /// dev リリースは `release.yml` がタグ名 `v1.4.10-dev.N` から MARKETING_VERSION を
