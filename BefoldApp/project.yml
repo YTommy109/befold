@@ -5,6 +5,10 @@ options:
   deploymentTarget:
     macOS: "14.2"
   xcodeVersion: "26.5"
+# ターゲットの依存（dependencies）と外部パッケージの版の指定は Package.swift と同じものを書く。
+# ずれると PackageProjectDependencyParityTests が落ちる（TASK-954）。1 か所へまとめる案は、
+# 本体が SPM では実行ファイルのターゲットで Xcode 側に残ることと、.app が 26 MB から 35 MB に
+# 増えることから採らなかった（経緯は TASK-954 の Notes）。
 packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
@@ -14,7 +18,6 @@ packages:
     from: "1.5.0"
   # git 連携の実体。libgit2 の C ソースを SPM ターゲットとしてビルドするパッケージで、
   # プリビルドの XCFramework ではないため cmake を必要としない。
-  # Package.swift 側と同じ pin を書く（ずれるとビルド系で挙動が変わる）。
   libgit2:
     url: https://github.com/ibrahimcetin/libgit2.git
     exactVersion: "1.9.2"
@@ -105,7 +108,7 @@ targets:
       - target: BefoldKit
       - target: BefoldPDFProbe
       # コマンド定義（BefoldCLICommand / OpenCLIOptions）がこの framework にあるため、
-      # ArgumentParser もここの依存になる（Package.swift 側と揃える / TASK-456）。
+      # ArgumentParser もここの依存になる（TASK-456）。
       # 本体(befold)はこの framework に依存しない(共有型は BefoldKit / TASK-698)。
       - package: swift-argument-parser
         product: ArgumentParser
