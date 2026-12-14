@@ -6,7 +6,7 @@ set -euo pipefail
 #
 # 違反（終了コード 1）: ルールから機械的に確定するもの
 #   - backlog/ 配下の未コミットの変更（取り残し）
-#   - ブランチで追加・更新したタスクに priority が無い
+#   - ブランチで追加・更新したタスクに priority か type が無い（type は付け忘れが 11 件続いた）
 # 要判定（終了コード 0）: 機械的には確定せず、backlog-hygiene-reviewer に渡すもの
 #   - 既存タスクの ordinal が変わっている（--ordinal で順序を表そうとしていないか）
 #   - feat / fix のコミットにタスクや Issue との対応が見当たらない
@@ -49,9 +49,12 @@ run_checks() {
   local status path
   while IFS=$'\t' read -r status path; do
     [ -n "$path" ] || continue
-    if ! git show "HEAD:$path" | awk 'NR == 1 { next } /^---$/ { exit } /^priority:[[:space:]]*[^[:space:]]/ { found = 1 } END { exit !found }'; then
-      add_violation "priority が無いタスク: $path"
-    fi
+    local field
+    for field in priority type; do
+      if ! git show "HEAD:$path" | awk -v key="$field" 'NR == 1 { next } /^---$/ { exit } $0 ~ "^" key ":[[:space:]]*[^[:space:]]" { found = 1 } END { exit !found }'; then
+        add_violation "$field が無いタスク: $path"
+      fi
+    done
     if [ "$status" = "M" ] && git diff "$merge_base" HEAD -- "$path" | grep -qE '^[-+]ordinal:'; then
       add_needs "ordinal が変わったタスク: $path"
     fi
@@ -110,7 +113,7 @@ self_test() {
 
   tg init -q -b main
   mkdir -p "$repo/backlog/tasks"
-  task_file TASK-1 $'priority: low\n' 1000 > "$repo/backlog/tasks/task-1 - a.md"
+  task_file TASK-1 $'priority: low\ntype: task\n' 1000 > "$repo/backlog/tasks/task-1 - a.md"
   tg add -A
   tg commit -q -m 'chore: 初期状態'
 
@@ -123,19 +126,31 @@ self_test() {
   expect '未コミットの backlog 変更' 1 1 0
 
   start_branch
-  task_file TASK-2 '' 2000 > "$repo/backlog/tasks/task-2 - b.md"
+  task_file TASK-2 $'type: task\n' 2000 > "$repo/backlog/tasks/task-2 - b.md"
   tg add -A
   tg commit -q -m 'chore: 起票する'
   expect 'priority が無いタスク' 1 1 0
 
   start_branch
-  task_file TASK-2 $'priority: high\n' 2000 > "$repo/backlog/tasks/task-2 - b.md"
+  task_file TASK-2 $'priority: low\n' 2000 > "$repo/backlog/tasks/task-2 - b.md"
+  tg add -A
+  tg commit -q -m 'chore: 起票する'
+  expect 'type が無いタスク' 1 1 0
+
+  start_branch
+  task_file TASK-2 '' 2000 > "$repo/backlog/tasks/task-2 - b.md"
+  tg add -A
+  tg commit -q -m 'chore: 起票する'
+  expect 'priority も type も無いタスク' 1 2 0
+
+  start_branch
+  task_file TASK-2 $'priority: high\ntype: task\n' 2000 > "$repo/backlog/tasks/task-2 - b.md"
   tg add -A
   tg commit -q -m 'chore: 起票する'
   expect '新規タスクの ordinal は要判定にしない' 0 0 0
 
   start_branch
-  task_file TASK-1 $'priority: low\n' 9000 > "$repo/backlog/tasks/task-1 - a.md"
+  task_file TASK-1 $'priority: low\ntype: task\n' 9000 > "$repo/backlog/tasks/task-1 - a.md"
   tg add -A
   tg commit -q -m 'chore: 順序を変える'
   expect '既存タスクの ordinal の変更' 0 0 1

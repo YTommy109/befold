@@ -4,13 +4,14 @@ title: ViewerStore から読み込みと監視を別の型に分け、現在の 
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:55Z'
-updated_date: '2026-12-14T01:15:49Z'
+updated_date: '2026-12-14T02:33:27Z'
 labels:
   - refactor
 dependencies:
   - TASK-947.3
 parent_task_id: TASK-947
 priority: medium
+type: task
 ordinal: 897000
 ---
 

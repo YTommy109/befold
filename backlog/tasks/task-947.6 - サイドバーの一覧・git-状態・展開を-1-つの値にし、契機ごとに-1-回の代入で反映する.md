@@ -4,12 +4,13 @@ title: サイドバーの一覧・git 状態・展開を 1 つの値にし、契
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:59Z'
-updated_date: '2026-12-14T01:15:50Z'
+updated_date: '2026-12-14T02:33:29Z'
 labels:
   - refactor
 dependencies: []
 parent_task_id: TASK-947
 priority: medium
+type: task
 ordinal: 899000
 ---
 

@@ -4,12 +4,13 @@ title: .git/index の監視をアプリで 1 つのハブにし、窓は購読�
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:57Z'
-updated_date: '2026-12-14T01:15:50Z'
+updated_date: '2026-12-14T02:33:28Z'
 labels:
   - refactor
 dependencies: []
 parent_task_id: TASK-947
 priority: medium
+type: task
 ordinal: 898000
 ---
 
