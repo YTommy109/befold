@@ -204,7 +204,7 @@ BefoldApp/
 ├── befold/                     # 本体アプリ（com.degino.befold）
 │   ├── App/                    # ライフサイクル・ウィンドウ管理・メニュー・各種永続化ストア
 │   ├── Viewer/                 # ビューア本体（ViewerWebView・サイドバー・検索・ナビゲーション）
-│   ├── FileWatching/           # FileWatcher, Debouncer
+│   ├── FileWatching/           # FileWatcher, Debouncer, FileFingerprint
 │   ├── Updates/                # UpdateChannel（Sparkle の appcast フィード切替）
 │   └── Resources/               # AppIcon.icns, Localizable.xcstrings
 ├── BefoldQuickLook/            # QuickLook 拡張（app-extension、com.degino.befold.quicklook）
