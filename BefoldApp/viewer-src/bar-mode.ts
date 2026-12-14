@@ -9,7 +9,8 @@
 
 import { closeCurrentBar, currentBar, setOnBarChange } from './bar.js';
 import { _mmdFind, _mmdOpenFind, isFindInputFocused } from './find.js';
-import { _mmdJump, _mmdOpenJump, jumpAvailableKinds, setOnAvailabilityChange } from './jump.js';
+import { jumpAvailableKinds, setOnAvailabilityChange } from './jump-availability.js';
+import { _mmdJump, _mmdOpenJump } from './jump.js';
 
 type BarMode = 'search' | 'heading' | 'changeBlock' | 'functionDefinition';
 

@@ -1,18 +1,11 @@
-// 全体ズームとダイアグラム個別ズーム。倍率の保持・クランプ計算と、それを DOM へ
-// 適用する処理を 1 モジュールに置く(適用側は倍率の持ち主を知らないと書けないため)。
+// 全体ズームとダイアグラム個別ズームを DOM へ適用する。倍率の保持・クランプ計算は
+// zoom-store.ts の _mmdZoom が持ち、ここはその値を読んで適用するだけにする。
 
 import { _MSG_ZOOM_CHANGED, _mmdPostMessage } from './bridge.js';
 import { _mmdDocID } from './doc-id.js';
+import { DIAGRAM_ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, _mmdZoom } from './zoom-store.js';
 
-// 全体ズームの範囲と刻みは Swift の ZoomLimits が唯一の情報源で、読み込み前に
-// window._mmdZoomLimits として注入される(ZoomLimits.script)。ここに数値を持たない。
-var ZOOM_MIN = window._mmdZoomLimits!.min;
-var ZOOM_MAX = window._mmdZoomLimits!.max;
-var ZOOM_STEP = window._mmdZoomLimits!.step;
-var ZOOM_DEFAULT = window._mmdZoomLimits!.default;
 var BASE_SCALE = 0.75;
-// ダイアグラム個別ズームの上限。全体ズーム(ZOOM_MAX)より広く取り、細部の確認に使う。
-var DIAGRAM_ZOOM_MAX = 3.0;
 
 // CSS zoom は非標準プロパティで、型定義上は文字列しか受け取らない。CSSOM は
 // 代入値を必ず文字列化するため、String() を挟んでも実行時の値は同じ。
@@ -20,31 +13,8 @@ function setZoomStyle(el: HTMLElement, value: number): void {
   el.style.zoom = String(value);
 }
 
-function clampZoom(z: number, max?: number): number {
-  if (max === undefined) {
-    max = ZOOM_MAX;
-  }
-  return Math.max(ZOOM_MIN, Math.min(max, z));
-}
-
-function stepZoom(current: number, delta: number, max?: number): number {
-  return clampZoom(Math.round((current + delta) * 100) / 100, max);
-}
-
-function wheelZoom(current: number, deltaY: number, max?: number): number {
-  return clampZoom(Math.round((current - deltaY * 0.01) * 1000) / 1000, max);
-}
-
 function zoomLabel(zoom: number): string {
   return Math.round(zoom * 100) + '%';
-}
-
-function parseStoredZoom(raw: string | number | null | undefined): number {
-  // Number() に替えると '' が 0 になり、未保存相当の値を倍率 0 として
-  // clampZoom へ渡してしまう。NaN 判定で既定値へ落とす現在の縮退を保つ。
-  // oxlint-disable-next-line unicorn/prefer-number-coercion
-  var z = parseFloat(String(raw));
-  return isNaN(z) ? ZOOM_DEFAULT : z;
 }
 
 // .diagram-zoom-scroll(枠)の高さ。ズーム後の実寸とビューポート上限の小さい方。
@@ -79,70 +49,6 @@ function imageFitSize(
   var scale = Math.min(1, availWidth / naturalWidth, availHeight / naturalHeight);
   return { width: naturalWidth * scale, height: naturalHeight * scale };
 }
-
-// 全体ズーム(⌘+/-/0・Ctrl+ホイール)・直近通知値・ダイアグラム個別ズームの 3 つを
-// このストアのクロージャに閉じる。倍率のクランプは書き込みメソッド側で必ず行うため、
-// 読み手(適用関数)は value() / diagramValue() の値をそのまま使える。
-function _createZoomStore() {
-  var zoom = ZOOM_DEFAULT;
-  // 直近で postMessage した倍率。adoptStored() が注入値で初期化し、実際に変化した
-  // 時だけ通知する（ページ初期化や render() のたびに UserDefaults へ書き込まれるのを防ぐ）。
-  var lastPosted = ZOOM_DEFAULT;
-  // ブロック順インデックス → ズーム倍率。セッション内のみ保持し、再レンダリング
-  // をまたいで維持する（永続化はしない。ウィンドウを閉じるとリセット）。
-  // markdown 編集でブロックの順番が変わるとズームが別のダイアグラムに付くが、
-  // 影響がセッション内に限られるため許容する（設計書参照）。
-  var diagramZooms = new Map<number, number>();
-
-  function diagramValue(index: number): number {
-    // has() の直後なので get() は必ず値を返す（! は実行時の振る舞いを変えない）。
-    return diagramZooms.has(index) ? diagramZooms.get(index)! : ZOOM_DEFAULT;
-  }
-
-  return {
-    value: function (): number {
-      return zoom;
-    },
-    // Swift が注入した保存値を採用する。範囲外の保存値はクランプした値を採用しつつ、
-    // 直近通知値には注入値そのままを記録する: 次の takePostable() が補正後の値を
-    // 通知対象として返し、Swift 側の保存値が正される。
-    adoptStored: function (raw: string | number | null | undefined): void {
-      var parsed = parseStoredZoom(raw);
-      zoom = clampZoom(parsed);
-      lastPosted = parsed;
-    },
-    step: function (delta: number): void {
-      zoom = stepZoom(zoom, delta);
-    },
-    wheel: function (deltaY: number): void {
-      zoom = wheelZoom(zoom, deltaY);
-    },
-    reset: function (): void {
-      zoom = ZOOM_DEFAULT;
-    },
-    // 直近通知値と変わっていれば通知すべき倍率を返し、同時に直近通知値を更新する。
-    // 変わっていなければ null を返す（通知は不要）。
-    takePostable: function (): number | null {
-      if (zoom === lastPosted) {
-        return null;
-      }
-      lastPosted = zoom;
-      return zoom;
-    },
-    diagramValue: diagramValue,
-    diagramStep: function (index: number, delta: number): void {
-      diagramZooms.set(index, stepZoom(diagramValue(index), delta, DIAGRAM_ZOOM_MAX));
-    },
-    diagramWheel: function (index: number, deltaY: number): void {
-      diagramZooms.set(index, wheelZoom(diagramValue(index), deltaY, DIAGRAM_ZOOM_MAX));
-    },
-    diagramReset: function (index: number): void {
-      diagramZooms.set(index, ZOOM_DEFAULT);
-    },
-  };
-}
-
-var _mmdZoom = _createZoomStore();
 
 function _mmdInitZoom(): void {
   _mmdZoom.adoptStored(window._mmdInitialZoom);
@@ -345,20 +251,10 @@ function _mmdWrapDiagrams(diagramWrap: HTMLElement, rendered: Iterable<HTMLEleme
 }
 
 export {
-  ZOOM_MIN,
-  ZOOM_MAX,
-  ZOOM_STEP,
-  ZOOM_DEFAULT,
   BASE_SCALE,
-  DIAGRAM_ZOOM_MAX,
-  clampZoom,
-  stepZoom,
-  wheelZoom,
   zoomLabel,
-  parseStoredZoom,
   diagramScrollHeight,
   imageFitSize,
-  _mmdZoom,
   _mmdInitZoom,
   _mmdApplyZoom,
   _mmdZoomIn,
