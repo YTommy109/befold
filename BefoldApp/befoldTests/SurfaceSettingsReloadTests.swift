@@ -52,17 +52,6 @@ struct SurfaceSettingsReloadTests {
         }
     }
 
-    @Test("面を構成すると、生成時の値が窓のライブ値の出発点になる")
-    func makingSurfaceSeedsLiveSettings() throws {
-        let renderer = ViewerRenderer()
-        _ = WebKitRenderSurface.make(
-            for: renderer, initialZoom: 1.0, findOptionsPreference: nil, codeFontFamily: "Menlo"
-        )
-
-        let sources = try #require(renderer.surfaceSettings.userScriptSources())
-        #expect(sources.contains(ViewerBridge.monoFontFamilyScript("Menlo")))
-    }
-
     @Test("ライブ値は窓（renderer）ごとで、別の窓の変更は混ざらない")
     func liveSettingsArePerRenderer() throws {
         let (changed, _) = makeRenderer()

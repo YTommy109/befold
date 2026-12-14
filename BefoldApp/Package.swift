@@ -124,13 +124,16 @@ let package = Package(
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
             ]
         ),
-        // テスト用の共有ヘルパー。befoldTests / befoldCLITests の双方から使うため
-        // 独立したターゲットに置く。GUI 本体(befold)や BefoldRenderKit・BefoldKit への
-        // 依存を持ち込まないよう、依存は Foundation と Testing(swift-testing。待機
-        // ヘルパーが Issue.record / SourceLocation / TimeLimitTrait を使う)のみに保つこと。
+        // テスト用の共有ヘルパー。すべてのテストターゲットから使うため独立したターゲットに置く。
+        // GUI 本体(befold)や BefoldRenderKit への依存を持ち込まないよう、依存は Foundation・
+        // Testing(swift-testing。待機ヘルパーが Issue.record / SourceLocation / TimeLimitTrait を
+        // 使う)・BefoldKit(プラットフォーム非依存。FileReading の fake が要る)に限ること。
+        // SPM の通常ターゲットは befold(実行ファイル)に依存できないので、befold を要る補助は
+        // ここに置けない(TASK-948.3)。
         // Testing はテストホスト外では解決できないため、リンクするのはテストターゲットに限る。
         .target(
             name: "BefoldTestSupport",
+            dependencies: ["BefoldKit"],
             path: "BefoldTestSupport",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
@@ -146,6 +149,27 @@ let package = Package(
                 .product(name: "libgit2", package: "libgit2"),
             ],
             path: "befoldTests",
+            plugins: [
+                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
+            ]
+        ),
+        // 実 WKWebView のロードを走らせるテスト(TASK-948.3)。befold に依存させないので、
+        // PDFView(befold の ZoomingPDFView)をこのターゲットからは作れない。PDFView の Vision 解析が
+        // libdispatch のワーカーを使い切ると同じプロセスの WebView のロードが止まる(TASK-907)ため、
+        // CI では befoldPDFTests と別のプロセスで回す。
+        .testTarget(
+            name: "befoldWebKitTests",
+            dependencies: ["BefoldKit", "BefoldRenderKit", "BefoldTestSupport"],
+            path: "befoldWebKitTests",
+            plugins: [
+                .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
+            ]
+        ),
+        // 実 PDFView を作るテスト(TASK-948.3)。CI では単体・WebKit と別のプロセスで回す(TASK-907)。
+        .testTarget(
+            name: "befoldPDFTests",
+            dependencies: ["befold", "BefoldKit", "BefoldPDFProbe", "BefoldRenderKit", "BefoldTestSupport"],
+            path: "befoldPDFTests",
             plugins: [
                 .plugin(name: "SwiftLintBuildToolPlugin", package: "SwiftLintPlugins"),
             ]

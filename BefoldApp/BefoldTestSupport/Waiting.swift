@@ -262,3 +262,12 @@ public func drainMainQueue() async {
         DispatchQueue.main.async { continuation.resume() }
     }
 }
+
+/// MainActor 上の保留タスク(グレースタスクの継続など)を進めるため数回 yield する。
+/// 「発火しない」ことを確認する否定的アサーションで使う。
+@MainActor
+public func yieldMainActor(_ times: Int = 10) async {
+    for _ in 0 ..< times {
+        await Task.yield()
+    }
+}

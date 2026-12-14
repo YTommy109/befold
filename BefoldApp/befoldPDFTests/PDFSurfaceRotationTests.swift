@@ -239,31 +239,6 @@ struct PDFSurfaceRotationTests {
         #expect(abs(pdfView.scaleFactor - scaleAfterSwitch) < 0.0001)
     }
 
-    /// 回した結果は窓のライブ値（`store.pdfRotation`）へ追随する（#742）。再読込は
-    /// このライブ値を面へ渡すので、追随しないと開いた時点の角度へ戻る。
-    @Test("回転操作の結果は窓のライブ値へ追随し、記憶へは書かない")
-    func rotatingFollowsTheLiveValue() async throws {
-        // 回せるのは PDF を読み込めた後だけ（`canRotate`）なので、実ファイルで開く。
-        let tmp = try TempDir()
-        defer { withExtendedLifetime(tmp) {} }
-        let pdf = try tmp.file(named: "doc.pdf", data: minimalPDFData())
-        let fixture = ViewerWindowControllerFixture(
-            file: pdf, realFileSystem: true, prefix: "PDFSurfaceRotationTests.live"
-        )
-        let controller = fixture.controller
-        defer { controller.close() }
-        await waitUntilOnMainActor { controller.store.contentState.data != nil }
-        // content ペインはプレースホルダなので、PDF の面は手で繋ぐ（本番は `PDFPreviewView` が繋ぐ）。
-        let pdfView = makeView()
-        controller.surfaces.pdf.pdfView = pdfView
-
-        controller.documentPresenter.rotate(byDegrees: 90)
-
-        #expect(pdfView.addedRotation == 90)
-        #expect(controller.store.pdfRotation == 90)
-        #expect(controller.documentPresenter.presentationMemory.rotation(for: pdf) == 0)
-    }
-
     /// 回転の記憶は窓の生存期間だけ（位置・表示モードと同じ寿命）。
     @Test("回転は窓の記憶に乗り、新しい窓へは持ち越さない")
     func rotationLivesOnlyInTheWindowMemory() {

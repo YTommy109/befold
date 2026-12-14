@@ -159,27 +159,6 @@ struct BefoldCLICommandTests {
         #expect(BefoldCLICommand.configuration.version == AppVersion.current)
     }
 
-    /// project.yml の MARKETING_VERSION(言語をまたぐ定数)を実ファイルから読み取り、
-    /// AppVersion.current とのドリフトを検知する(ViewerBridgeTests のソース突き合わせの流儀)。
-    @Test("project.yml の MARKETING_VERSION が AppVersion.current と一致する")
-    func projectYmlMarketingVersionMatchesAppVersionConstant() throws {
-        let projectYmlURL = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent() // befoldCLITests/
-            .deletingLastPathComponent() // BefoldApp/
-            .appendingPathComponent("project.yml")
-        let projectYml = try String(contentsOf: projectYmlURL, encoding: .utf8)
-
-        let marketingVersionLine = try #require(
-            projectYml.components(separatedBy: .newlines).first { $0.contains("MARKETING_VERSION:") }
-        )
-        let marketingVersion = marketingVersionLine
-            .components(separatedBy: "MARKETING_VERSION:")[1]
-            .trimmingCharacters(in: .whitespaces)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-
-        #expect(marketingVersion == AppVersion.current)
-    }
-
     @Test("help文言は英語で統一されている")
     func helpTextIsEnglishOnly() {
         let abstract = BefoldCLICommand.configuration.abstract

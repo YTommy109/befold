@@ -243,14 +243,13 @@ swift package plugin --allow-writing-to-package-directory swiftformat
     たとえば「`AppVersion.current` == `AppVersion.current`」や、Swift 側の定数同士を比較する
     テストは、相手（`project.yml` の `MARKETING_VERSION`）が食い違ってもグリーンのままで、
     ドリフトを一切検知できない。テストは**必ず相手側ファイルをパース・読み取りして比較する**
-    こと（`project.yml` を読んで `MARKETING_VERSION` を抽出し `AppVersion.current` と照合する、
-    `viewer-bundle.js` のソースを読んで数値リテラルを照合する `ViewerBridgeTests.zoomRangeMatchesZoomStore`
+    こと（`viewer-bundle.js` のソースを読んで数値リテラルを照合する `ViewerBridgeTests.zoomRangeMatchesZoomStore`
     の流儀）。
   - セルフチェック指標: 「相手側の値を書き換えたらこのテストは落ちるか？」を自問する。
     落ちないならトートロジーであり、検証になっていない。
   （`AppVersion.current` と `MARKETING_VERSION` の二重定義で、project.yml 側の相互参照コメントが
   欠落し、かつ検証テストが両辺とも `AppVersion.current` 由来でトートロジーになっていて
-  ドリフトを検知できなかった実例）
+  ドリフトを検知できなかった実例。この二重定義は TASK-948.2 で解消し、版数は `MARKETING_VERSION` だけに置いた）
 - **設定値の断片を UI 文言に埋め込むときはドリフトを前提に扱う**。メニュー項目の
   `keyEquivalent`（`MainMenuBuilder.swift`）のような「実体」を、人間可読な断片
   （`⌘B`）としてローカライズ文言（`Localizable.xcstrings` のツールチップ等）へ書き写すのは、

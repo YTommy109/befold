@@ -52,7 +52,10 @@ struct DocumentSurfaceLazyWebViewTests {
     }
 
     private func makeStore() -> ViewerStore {
-        ViewerStore(lineNumbers: lineNumbersBinding(), contentState: ViewerContentState())
+        ViewerStore(
+            lineNumbers: WindowDefault(storage: InMemoryKeyValueStorage(), key: SettingKeys.showLineNumbers).binding(),
+            contentState: ViewerContentState()
+        )
     }
 
     /// 配線の確認は 1 件だけ実階層で見る。判定そのものは下の純関数テストが持つ

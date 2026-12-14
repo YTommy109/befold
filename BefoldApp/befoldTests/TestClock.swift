@@ -106,15 +106,6 @@ final class TestClock: Clock, @unchecked Sendable {
     }
 }
 
-/// MainActor 上の保留タスク(グレースタスクの継続など)を進めるため数回 yield する。
-/// 「発火しない」ことを確認する否定的アサーションで使う。
-@MainActor
-func yieldMainActor(_ times: Int = 10) async {
-    for _ in 0 ..< times {
-        await Task.yield()
-    }
-}
-
 /// 条件が満たされるまで MainActor 上で yield し続ける。実時間 sleep には依存しない。
 /// 「発火する」ことを確認する肯定的アサーションで使う。
 /// `maxYields` に達しても条件が成立しなければ失敗を記録する（黙って素通りさせない）。

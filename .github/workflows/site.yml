@@ -1,9 +1,9 @@
 name: Site CI
 
 # 配布サイト Worker (site/) の検証。ci.yml とは別ワークフローにしている。
-# ci.yml は on.paths が BefoldApp/** に絞られており job を足しても site/ の
-# 変更では起動せず、paths に site/** を足すと site だけの変更で高コストな
-# macOS ランナー(swift build / test)まで走ってしまうため。
+# ci.yml の重いジョブは changes ジョブの判定(BefoldApp/** など)で絞られており、
+# job を足しても site/ の変更では走らず、判定に site/** を足すと site だけの変更で
+# 高コストな macOS ランナー(swift build / test)まで走ってしまうため。
 on:
   push:
     branches: [main]

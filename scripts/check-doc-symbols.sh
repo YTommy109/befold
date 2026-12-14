@@ -135,7 +135,7 @@ check_doc() {
 
 self_test() {
   local tmp
-  tmp="$(mktemp -t check-doc-symbols)"
+  tmp="$(mktemp "${TMPDIR:-/tmp}/check-doc-symbols.XXXXXX")"
   trap 'rm -f "$tmp"' RETURN
   cat > "$tmp" <<'EOF'
 削除済みの例: `BookmarkShortcut.keyEquivalent(isSourceDiffEnabled:)`

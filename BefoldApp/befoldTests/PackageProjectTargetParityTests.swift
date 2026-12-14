@@ -33,14 +33,14 @@ struct PackageProjectTargetParityTests {
     }
 
     /// `.target(` / `.executableTarget(` / `.testTarget(` の直後の `name:` を拾う。
-    private static func packageTargetNames() throws -> Set<String> {
+    private static func packageTargetNames(
+        calls: Set<String> = [".target(", ".executableTarget(", ".testTarget("]
+    ) throws -> Set<String> {
         let lines = try lines(of: "Package.swift")
         var names: Set<String> = []
         for (index, line) in lines.enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            let isTargetCall = trimmed == ".target(" || trimmed == ".executableTarget("
-                || trimmed == ".testTarget("
-            guard isTargetCall, index + 1 < lines.count else { continue }
+            guard calls.contains(trimmed), index + 1 < lines.count else { continue }
             let next = lines[index + 1].trimmingCharacters(in: .whitespaces)
             guard next.hasPrefix("name: \""), let name = next.split(separator: "\"").dropFirst().first
             else { continue }
@@ -74,5 +74,26 @@ struct PackageProjectTargetParityTests {
 
         #expect(packageTargets.subtracting(projectTargets) == Self.packageOnlyTargets)
         #expect(projectTargets.subtracting(packageTargets) == Self.projectOnlyTargets)
+    }
+
+    /// CI はテストターゲットごとに `--filter '^<ターゲット>\.'` で別のプロセスに分けて回す
+    /// （TASK-948.3）。新しいテストターゲットを足して ci.yml に書き忘れると、そのテストは
+    /// CI で 1 件も走らないまま緑になる。Xcode のスキームの test.targets も同じ。
+    @Test("どのテストターゲットも CI の 2 つのジョブと Xcode のスキームで回る")
+    func everyTestTargetRunsInCIAndTheScheme() throws {
+        let testTargets = try Self.packageTargetNames(calls: [".testTarget("])
+        #expect(testTargets.contains("befoldTests"))
+        let workflow = try String(
+            contentsOf: Self.appDirectory().deletingLastPathComponent()
+                .appendingPathComponent(".github/workflows/ci.yml"),
+            encoding: .utf8
+        )
+        let project = try Self.lines(of: "project.yml")
+        for target in testTargets {
+            // build-and-test と thread-sanitizer の 2 か所。
+            let filter = "--filter '^\(target)\\.'"
+            #expect(workflow.components(separatedBy: filter).count - 1 == 2, "ci.yml に \(filter) が 2 か所無い")
+            #expect(project.contains("        - \(target)"), "project.yml のスキームの test.targets に \(target) が無い")
+        }
     }
 }

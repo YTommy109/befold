@@ -1,0 +1,42 @@
+name: Checks
+
+# ソースを読むだけで済む検査（TASK-948.4）。pre-commit と同じ scripts/checks.sh を呼ぶ。
+# 対象のパスで絞らない: 文書・backlog・解析用のスクリプトだけを変えたコミットも、
+# 手元のフックを通らなければここでしか捕まえられない。ubuntu で 1 分かからない。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: checks-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v5
+
+      # check-doc-symbols / check-doc-citations が rg を使う（ubuntu のランナーには入っていない）。
+      - name: ripgrep をインストールする
+        run: sudo apt-get update -q && sudo apt-get install -y -q ripgrep
+
+      - name: ソースの検査一式を通す
+        run: scripts/checks.sh
+
+      # 型グループ（Foo.swift + 同ディレクトリの Foo+*.swift の合算）の行数閾値（TASK-428.3）。
+      # 手元の pre-commit は警告どまりなので、ブロックはここで行う。
+      # 終了コード 2 は「不要になった恒久例外が残っている」。判定が緩むのはその 1 グループ
+      # だけで、返済した側を赤くするのは筋が悪いのでここでは落とさず警告に留める。
+      - name: 型グループの行数が閾値以内であることを確認する
+        run: |
+          set -uo pipefail
+          status=0
+          scripts/check-type-group-size.sh --check || status=$?
+          if [ "$status" = 2 ]; then
+            echo "::warning::不要になった恒久例外が残っています。scripts/type-group-exceptions.txt から該当行を削除してください"
+            exit 0
+          fi
+          exit "$status"

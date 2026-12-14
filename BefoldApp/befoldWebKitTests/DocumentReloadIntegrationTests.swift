@@ -31,7 +31,9 @@ struct DocumentReloadIntegrationTests {
     @Test("実 WebKit の再読み込み後にも Markdown 本文が残る")
     func realReloadKeepsMarkdown() async throws {
         let renderer = ViewerRenderer()
-        let webView = ViewerRendererMessageStubs.makeWebView(with: renderer)
+        let webView = WebKitRenderSurface.make(
+            for: renderer, initialZoom: 1.0, findOptionsPreference: nil
+        ).webView
         webView.frame = CGRect(x: 0, y: 0, width: 800, height: 600)
         let delegate = Delegate()
         renderer.delegate = delegate

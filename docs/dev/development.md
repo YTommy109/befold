@@ -15,8 +15,11 @@ bash scripts/setup-git-hooks.sh
 | フック | スクリプト | 内容 |
 | --- | --- | --- |
 | `post-checkout` | `worktree-init.sh` | worktree 作成時の初期化 |
-| `pre-commit` | `block-main-commits.sh` | main への直接コミットをブロック（`ALLOW_MAIN_COMMIT=1` で通過） |
-| `pre-commit` | `swiftformat-lint.sh` | CI と同じ SwiftFormat チェック |
+| `pre-commit` | `pre-commit.sh` | main への直接コミットのブロック（`ALLOW_MAIN_COMMIT=1` で通過）、SwiftFormat・Oxlint/Oxfmt、`checks.sh`、型グループの肥大化の警告 |
+
+`checks.sh` はソースを読むだけで済む検査の一式で、CI（`.github/workflows/checks.yml`）も同じものを呼ぶ。
+検査を足すときは `checks.sh` に 1 行足す。フックは `pre-commit.sh` を呼ぶだけなので、
+中身を変えても `setup-git-hooks.sh` を実行し直さなくてよい。
 
 ## ビルド
 

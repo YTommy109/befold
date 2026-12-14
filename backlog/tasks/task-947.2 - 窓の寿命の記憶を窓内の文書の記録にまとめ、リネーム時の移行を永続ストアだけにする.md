@@ -4,13 +4,14 @@ title: 窓の寿命の記憶を窓内の文書の記録にまとめ、リネー�
 status: Done
 assignee: []
 created_date: '2026-12-13T12:30:50Z'
-updated_date: '2026-12-14T01:15:47Z'
+updated_date: '2026-12-14T02:33:26Z'
 labels:
   - refactor
 dependencies:
   - TASK-947.1
 parent_task_id: TASK-947
 priority: medium
+type: task
 ordinal: 895000
 ---
 

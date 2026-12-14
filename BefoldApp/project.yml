@@ -26,8 +26,7 @@ settings:
     # CFBundleVersion / CFBundleShortVersionString はアプリ本体と一致している必要があり
     # (不一致だと ValidateEmbeddedBinary が警告し、公証で弾かれる)、
     # ターゲットごとに書くとドリフトする。scripts/bump.sh もこの 1 行を書き換える。
-    # BefoldKit/AppVersion.swift の `AppVersion.current` と値を一致させる
-    # (BefoldCLICommandTests.projectYmlMarketingVersionMatchesAppVersionConstant で照合)
+    # 版数の情報源はここだけ。Info.plist の無い SPM 単体ビルドでは AppVersion.fallback の印を名乗る。
     MARKETING_VERSION: "1.28.2"
     CURRENT_PROJECT_VERSION: "1890"
 schemes:
@@ -47,6 +46,8 @@ schemes:
       coverageEnabled: false
       targets:
         - befoldTests
+        - befoldWebKitTests
+        - befoldPDFTests
         - befoldCLITests
   befold-cli:
     build:
@@ -222,6 +223,9 @@ targets:
     platform: macOS
     sources:
       - path: BefoldTestSupport
+    dependencies:
+      - target: BefoldKit
+        link: false
     settings:
       PRODUCT_NAME: BefoldTestSupport
       SKIP_INSTALL: true
@@ -244,6 +248,39 @@ targets:
       # CLICheckCommand と GUI の DirectoryLister の判定一致を測るテストが両方を触るため、
       # テストだけが BefoldCLI に依存する(本体 befold は依存しない / TASK-698)。
       - target: BefoldCLI
+      - target: BefoldRenderKit
+      - target: BefoldTestSupport
+    settings:
+      BUNDLE_LOADER: "$(TEST_HOST)"
+      TEST_HOST: "$(BUILT_PRODUCTS_DIR)/befold.app/Contents/MacOS/befold"
+      GENERATE_INFOPLIST_FILE: true
+  # 実 WKWebView のロードを走らせるテスト（TASK-948.3）。befold に依存しないので
+  # テストホストは要らない（befoldCLITests と同じ形）。PDFView をここから作れない構造にしておく。
+  befoldWebKitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: befoldWebKitTests
+        excludes:
+          - .swiftlint.yml
+    dependencies:
+      - target: BefoldKit
+      - target: BefoldRenderKit
+      - target: BefoldTestSupport
+    settings:
+      GENERATE_INFOPLIST_FILE: true
+  # 実 PDFView を作るテスト（TASK-948.3）。befold の型を使うので befoldTests と同じくアプリをホストにする。
+  befoldPDFTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: befoldPDFTests
+        excludes:
+          - .swiftlint.yml
+    dependencies:
+      - target: befold
+      - target: BefoldKit
+      - target: BefoldPDFProbe
       - target: BefoldRenderKit
       - target: BefoldTestSupport
     settings:
