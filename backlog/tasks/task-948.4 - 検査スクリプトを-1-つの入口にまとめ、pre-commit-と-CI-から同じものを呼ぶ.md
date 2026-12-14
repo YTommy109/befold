@@ -4,7 +4,7 @@ title: 検査スクリプトを 1 つの入口にまとめ、pre-commit と CI �
 status: Done
 assignee: []
 created_date: '2026-12-12T01:32:29Z'
-updated_date: '2026-12-14T02:23:14Z'
+updated_date: '2026-12-14T02:52:33Z'
 labels:
   - ci
   - design-audit
@@ -73,6 +73,8 @@ ordinal: 879000
 - 外した対象パス（check-*.sh・worktree-*・branch-completion・type-group-exceptions）を使う macOS のジョブは無い（ci.yml の scripts/ の参照は test-watchdog.sh だけ）。PackageProjectTargetParityTests は 2 件とも通った
 - setup-git-hooks.sh が書くフックは、呼ぶスクリプトが無いブランチでは警告して終了 0 で抜ける。フックは全 worktree で共有されるので、入れ直した後に pre-commit.sh の無い古いブランチでコミットが止まらないようにした
 - 利用者がすること: メインのクローンで scripts/setup-git-hooks.sh を実行し直す。それまでは旧フックが動く。実行し直したら check-analytics-query-guard.sh を消せる
+
+2026-12-14 利用者がメインのクローンで setup-git-hooks.sh を実行し直し、フックが scripts/pre-commit.sh を呼ぶ形に替わった。互換のために残していた check-analytics-query-guard.sh を削除した（analytics-query.sh --self-test は checks.sh から直接呼んでいる）
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

@@ -48,7 +48,6 @@ elsewhere=(
   check-destructive-migrations.sh    # 配布サイトの D1 のマイグレーション（site*.yml）
   check-pending-migrations.sh        # 同上
   check-yomiyasu.sh                  # .md の編集時フック（.claude/settings.json）
-  check-analytics-query-guard.sh     # 旧形式の pre-commit フックの互換（中身は analytics-query.sh --self-test）
 )
 
 unlisted=()
