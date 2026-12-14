@@ -15,8 +15,9 @@ import SwiftUI
 /// ブックマークの追随は、この型が保持する `ViewerWindowSessionSync` が持つ
 /// (`ViewerWindowControllerDelegate` 準拠もそちら)。台帳の実体はここに残る。
 ///
-/// 協力者として `GlobalDisplayBroadcaster`(全ウィンドウへの一括反映)と
-/// `RecentRepositoryRecorder`(「最近使ったリポジトリ」の記録)を持ち、
+/// 協力者として `GlobalDisplayBroadcaster`(全ウィンドウへの一括反映)、
+/// `RecentRepositoryRecorder`(「最近使ったリポジトリ」の記録)、
+/// `ViewerWindowBuilder`(新規ウィンドウのコントローラの生成)を持ち、
 /// タブグループ規則は `ViewerTabGrouping`、既存ウィンドウへの CLI オプション適用は
 /// `ViewerDisplayOptionsApplier` が持つ。
 ///
@@ -50,13 +51,8 @@ final class ViewerWindowManager {
     let sessionStore: SessionStore
     let recentDocumentsStore: RecentDocumentsStore
     /// 窓の生成経路を素通しする共有物の束(表示設定・ストア)。全ウィンドウで同じ答えに
-    /// なる必要があるものをここで 1 つ持ち、openViewer が丸ごとコントローラへ渡す。
+    /// なる必要があるものをここで 1 つ持ち、`builder` が丸ごとコントローラへ渡す。
     let shared: ViewerWindowDependencies
-    /// 全ウィンドウで共有する差分の取得元。ここで 1 つ持つことが、GitDiffLoader の
-    /// 「同じ要求が重なったら差分取得を二重に走らせない」を窓をまたいで成立させている。
-    /// 窓ごとに持つと、同じファイルを 2 窓で開いた状態の 1 回の保存で
-    /// libgit2 の差分取得が窓の数だけ走る(TASK-325)。
-    let diffLoader: GitDiffLoader
     /// 新しいウィンドウの出発点になる寸法。**アプリ全体で 1 個**(AppStores が唯一の
     /// インスタンスを持つ)。既定引数を置かないのは、渡し忘れがコンパイルエラーにならず
     /// 静かに別インスタンスになるため(TASK-319 と同じ理由)。
@@ -68,12 +64,6 @@ final class ViewerWindowManager {
     /// 提示するときの操作(nil なら提示しない)。既定は実アラートで、テストが実 NSAlert を
     /// 出さずに提示内容を検証するための唯一のシーム(SessionRestorer.presentFileNotFound と同じ形)。
     let presentFileNotFound: (URL, (() -> Void)?) -> Void
-    /// openViewer が生成するコントローラへ渡す DocumentSource(読み込み・監視)の差し替え口。nil なら
-    /// ViewerWindowController が従来どおり自前で生成する(本番の既定)。
-    let makeSource: (() -> DocumentSource)?
-    /// openViewer が生成するコントローラへ渡すコンテンツペインの差し替え口。nil なら
-    /// ViewerWindowController が従来どおり実 ViewerContentView(実 WKWebView)を生成する(本番の既定)。
-    let makeContentView: (() -> AnyView)?
     /// 生成する全ウィンドウで共有する git 追跡ファイルの索引。同じリポジトリのファイルを
     /// 全ウィンドウ・Quick Open で共有する追跡ファイル索引。複数ウィンドウで開いても
     /// index の列挙は 1 回で済み、照合索引の実体も 1 つで済む(モノレポでは
@@ -96,6 +86,10 @@ final class ViewerWindowManager {
     /// 別の索引を掴んだ recorder が生まれる書き方ができない。
     let recentRepositories: RecentRepositoryRecorder
 
+    /// 新規ウィンドウのコントローラの生成(初期表示状態の解決と共有依存の受け渡し)。
+    /// init の中で 1 個だけ作り、差分の取得元とテスト用の差し替え口はここだけが持つ。
+    let builder: ViewerWindowBuilder
+
     /// 開閉に伴うセッション・履歴・ブックマークの追随。コントローラの delegate になる。
     /// マネージャが所有し、向こうは unowned でこちらを見る。
     private(set) lazy var sessionSync = ViewerWindowSessionSync(manager: self)
@@ -117,7 +111,7 @@ final class ViewerWindowManager {
     ///
     /// 既定値を残してある引数は、いずれも**共有インスタンスの受け渡しではなく実装の
     /// 選択**である(`fileReader` / `gitFileIndex` は本番実装 ⇄ テスト用の差し替え、
-    /// `diffLoader` はこの型が唯一の持ち主で、既定値は「その 1 つを作る」意味)。
+    /// `diffLoader` はこの型(が持つ `builder`)が唯一の持ち主で、既定値は「その 1 つを作る」意味)。
     /// この区別が守られていることは `SharedDependencyDefaultsTests` が
     /// init の宣言を読んで検証する(TASK-558)。
     init(
@@ -142,16 +136,18 @@ final class ViewerWindowManager {
         self.sessionStore = sessionStore
         self.recentDocumentsStore = recentDocumentsStore
         self.shared = shared
-        self.diffLoader = diffLoader
         self.windowFrame = windowFrame
         self.fileReader = fileReader
         self.presentFileNotFound = presentFileNotFound
-        self.makeSource = makeSource
-        self.makeContentView = makeContentView
+        builder = ViewerWindowBuilder(
+            shared: shared, diffLoader: diffLoader, gitFileIndex: gitFileIndex, windowFrame: windowFrame,
+            makeSource: makeSource, makeContentView: makeContentView
+        )
         recentRepositories = RecentRepositoryRecorder(
             store: recentRepositoriesStore, gitFileIndex: gitFileIndex,
             resolveIdentity: repositoryIdentityResolver, onRepositoryRecorded: onRepositoryRecorded
         )
+        builder.host = self
     }
 
     /// 開いている全ウィンドウのタブ構成を「最近使ったリポジトリ」へ記録する(アプリ終了時)。

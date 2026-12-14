@@ -29,7 +29,7 @@ extension ViewerWindowManager {
     ) -> ViewerWindowController? {
         guard fileReader.fileExists(at: url) else {
             // 新規オープン時点ではまだ親ウィンドウが無いため over: nil でモーダル表示する。
-            presentFileNotFound(url, removeBookmarkAction(for: url))
+            presentFileNotFound(url, shared.bookmarkStore.removalAction(for: url))
             return nil
         }
 
@@ -79,7 +79,7 @@ extension ViewerWindowManager {
         // (TASK-532)。一覧は disposition では絞らない——新規タブでも新規ウィンドウでも、
         // 同じ一覧を出すなら空から作り直す理由が無い。開閉だけはタブに限って引き継ぐ。
         let seed = SidebarInheritance.seed(from: sourceWindow, opensAsTab: disposition == .newTab)
-        let controller = makeController(
+        let controller = builder.makeController(
             opening: .document(url), options: options, forceSidebarVisible: forceSidebarVisible,
             kind: disposition == .slide ? .slide : .viewer,
             inheriting: seed
@@ -102,64 +102,17 @@ extension ViewerWindowManager {
         return controller
     }
 
-    /// 見つからなかったファイルがブックマーク済みなら、それを外す操作を返す(でなければ nil)。
-    /// ブックマークは「該当ファイルを開いてトグルオフする」でしか外せないため、開けなくなった
-    /// ファイルはこの経路が唯一の個別の外し口になる(issue #485)。
-    private func removeBookmarkAction(for url: URL) -> (() -> Void)? {
-        guard shared.bookmarkStore.isBookmarked(url) else { return nil }
-        return { [bookmarkStore = shared.bookmarkStore] in bookmarkStore.remove(url) }
-    }
-
     /// 文書の無い窓(`DocumentlessWindows`)の生成と delegate の配線。台帳への登録は呼び出し側が行う。
     func makeDocumentlessController(
         opening: ViewerWindowOpening, options: CLIOpenOptions, inheriting seed: SidebarInheritance.Seed
     ) -> ViewerWindowController {
         // フォルダーを開いた窓はサイドバーを出して始める(`--no-sidebar` が優先。文書の窓と同じ解決順)。
-        let controller = makeController(
+        let controller = builder.makeController(
             opening: opening, options: options, forceSidebarVisible: opening.initialTarget.folderURL != nil,
             kind: .viewer, inheriting: seed
         )
         controller.delegate = sessionSync
         return controller
-    }
-
-    /// 新規ウィンドウのコントローラを、初期表示状態(サイドバー開閉・ウィンドウ枠)を
-    /// 解決したうえで生成する。共有依存の渡し先はここ 1 箇所で、渡し忘れれば
-    /// コンパイルが落ちる(既定値を持たない引数として受けている)。
-    private func makeController(
-        opening: ViewerWindowOpening, options: CLIOpenOptions, forceSidebarVisible: Bool,
-        kind: ViewerWindowKind, inheriting seed: SidebarInheritance.Seed
-    ) -> ViewerWindowController {
-        // 解決の規則は ViewerWindowOpenPolicy が持つ(純粋な判定)。ここでは記憶へ書き戻さない。
-        // 書くのは利用者の開閉操作だけ(ADR 0002「窓の状態」)で、スライド窓は toggleSidebar が
-        // no-op になることで構造的に届かない。
-        let initialSidebarCollapsed = ViewerWindowOpenPolicy.initialSidebarCollapsed(
-            kind: kind, showSidebar: options.showSidebar, forceSidebarVisible: forceSidebarVisible,
-            sourceCollapsed: seed.sidebarCollapsed,
-            remembered: shared.sidebarCollapseDefaults.savedValue
-        )
-        // 寸法はアプリ全体で 1 個。**ここで書き戻さない**——かつては解決結果をファイルへ
-        // 書き戻しており、一度開いたファイルが自分の古い値に固定されていた(TASK-583)。
-        // 再起動時に窓ごとの寸法を戻すのは SessionRestorer の仕事。
-        let initialFrameDescriptor = windowFrame.lastUserAdjustedFrameDescriptor(for: kind)
-
-        return ViewerWindowController(
-            opening: opening,
-            shared: shared,
-            diffLoader: diffLoader,
-            gitFileIndex: gitFileIndex,
-            gitStatusStore: gitStatusStore,
-            initialSidebarCollapsed: initialSidebarCollapsed,
-            kind: kind,
-            initialFrameDescriptor: initialFrameDescriptor,
-            inheriting: seed,
-            cliOverrides: CLIDisplayOverrides(options),
-            source: makeSource?(),
-            makeContentView: makeContentView,
-            openFileElsewhere: { [weak self] in
-                self?.openElsewhere($0, disposition: $1, placement: $2, relativeTo: $3)
-            }
-        )
     }
 
     /// サイドバーの「新しいタブ/ウィンドウで開く」の振り分け。フォルダーならその一覧の窓

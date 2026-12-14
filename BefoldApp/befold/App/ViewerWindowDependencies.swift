@@ -17,7 +17,7 @@ import Foundation
 /// - `windowFrame`: `ViewerWindowController` は受け取らない。束へ入れると窓側から
 ///   見えるようになるが、これは「解決結果を書き戻さない」と決めた相手(TASK-583)なので
 ///   見える範囲を広げない。`ViewerWindowManager` の stored property のまま。
-/// - `diffLoader`: 両側で型が違う(マネージャは非 Optional = この型が唯一の持ち主、
+/// - `diffLoader`: 両側で型が違う(マネージャ側は非 Optional = `ViewerWindowBuilder` が唯一の持ち主、
 ///   コントローラは `GitDiffLoader?` で nil = 差分を取りに行かない)。1 フィールドへ
 ///   畳むとどちらかの性質を捨てることになるため、両側の引数として残す。
 /// - `gitFileIndex` / `gitStatusStore`: 既定が「リポジトリを開かない縮退状態」で、

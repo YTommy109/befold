@@ -69,6 +69,15 @@ public final class BookmarkStore {
         mutate { $0.remove(url) }
     }
 
+    /// 見つからなかったファイルがブックマーク済みなら、それを外す操作を返す(でなければ nil)。
+    /// ブックマークは「該当ファイルを開いてトグルオフする」でしか外せないため、開けなくなった
+    /// ファイルはこの経路が唯一の個別の外し口になる(issue #485)。使うのは
+    /// `ViewerWindowManager.openViewer` のファイル存在ガード。
+    public func removalAction(for url: URL) -> (() -> Void)? {
+        guard isBookmarked(url) else { return nil }
+        return { [self] in remove(url) }
+    }
+
     /// 指定 URL 群をまとめて取り除く。書き込みは 1 回で、取り除く対象が 1 件も無ければ書かない。
     public func removeAll(_ urls: [URL]) {
         mutate { $0.removeAll(urls) }
