@@ -4,7 +4,8 @@ import Foundation
 ///
 /// 抱える関心は 1 つ——`FileListModel.entries` という 1 本の出力を作ること。
 /// そのための**状態**(`expansion`)・**材料**(`lastListing`)・**取得**(`childrenLister`)・
-/// **組み立てと反映**(`applyRows`)をここに閉じる。展開と寿命を共有するスナップショット
+/// **組み立てと反映**(`applyRows`)をここに閉じる(子リスト着地ごとの組み直しをまとめる予約は
+/// `SidebarRebuildCoalescer`)。展開と寿命を共有するスナップショット
 /// root の中継(TASK-481)も持つ——`expansion` を `private` に保つための薄い委譲で、
 /// 行の組み立てとは別の関心だが置き場は寿命の結合が決める。`SidebarNavigator` から分けているのは
 /// 行数ではなく、`lastListing` を `private` にできるようにするため。別ファイルの
@@ -78,7 +79,7 @@ final class SidebarTreePresenter {
     /// 同期で組む経路(畳み・ルートの一覧の着地)を個別に手当てせず、ここ 1 箇所で済ませる。
     @discardableResult
     func applyRows(_ listing: DirectoryListing, for directory: URL) -> [FileListEntry] {
-        dropPendingRebuild()
+        rebuilds.cancel()
         lastListing = listing
         let isTree = fileListModel.display.layoutMode == .tree
         // ドリルダウン表示では展開の材料を渡さない。展開状態が残っていても
@@ -107,50 +108,9 @@ final class SidebarTreePresenter {
         applyRows(lastListing, for: fileListModel.entriesDirectory)
     }
 
-    /// 予約中の組み直し。nil なら予約なし。本体は同期処理だけなので、走り始めた時点で
-    /// nil に戻しても、他の誰かが「走り途中」を観測することはない。
-    ///
-    /// 寿命は `expansion` と同じで、`invalidateExpansion` が取り消して捨てる(TASK-649)。
-    /// 残すと、展開を捨てた後に予約済みの組み直しが走り、`lastReveal` の無い状態で
-    /// レビュー表示の規則を通って、捨てた展開を全件開き直す。
-    /// 同期の組み直し(`applyRows`)も、先に組んで用済みになった予約を捨てる(TASK-655)。
-    private var pendingRebuild: Task<Void, Never>?
-
-    private func dropPendingRebuild() {
-        pendingRebuild?.cancel()
-        pendingRebuild = nil
-    }
-
-    /// 組み直しが予約中か。`pendingRebuild` の寿命をテストが測るための読み取り窓。
-    var hasPendingRebuild: Bool {
-        pendingRebuild != nil
-    }
-
-    /// 予約した組み直しが走り始める前に待つもの。**テスト専用**で、本番は常に nil。
-    ///
-    /// 着地(予約)と予約の実行はどちらもメインアクターの別ジョブで、間にテストが入れる
-    /// 保証は無い。譲りの回数で「予約中」を捕まえる形は負荷次第で落ちた(TASK-661)ので、
-    /// テストはここで予約を止めておいてから観測する。
-    var scheduledRebuildHold: (@MainActor () async -> Void)?
-
-    /// 子リストの着地ごとの組み直しを、同じ時期に届いたぶんで 1 回へまとめる(TASK-637)。
-    ///
-    /// 組み直しは全行の組み立てで、700 行で 1 回約 12ms(実測)。着地ごとに組み直すと、
-    /// レビュー表示で 400 フォルダーを一度に開いたとき 400 回走り、全行が揃うまで約 3.8 秒
-    /// かかった。まとめると 80ms(`.tmp` の 400 変更フォルダーのリポジトリで実測)。
-    /// 組み直しは次のメインアクター実行へ遅れるが、読むのはその時点の `lastListing` なので
-    /// 古い材料で組むことはない。
-    private func scheduleRebuild() {
-        guard pendingRebuild == nil else { return }
-        pendingRebuild = Task {
-            await self.scheduledRebuildHold?()
-            // 取り消された予約は `pendingRebuild` を触らない。既に次の予約が入っていれば
-            // それを消してしまう。
-            guard !Task.isCancelled else { return }
-            self.pendingRebuild = nil
-            self.rebuildRows()
-        }
-    }
+    /// 子リストの着地ごとの組み直しの予約(TASK-637)。寿命は `expansion` と同じで、
+    /// `invalidateExpansion` と `applyRows` が取り消す。テストは予約の寿命をここで測る。
+    let rebuilds = SidebarRebuildCoalescer()
 
     /// 走行中の子リスト取得(フォルダーの pathKey ごとに最新の 1 本)と、その券。待ち合わせ専用。
     ///
@@ -185,7 +145,7 @@ final class SidebarTreePresenter {
             if let task = next?.task {
                 awaited.insert(task)
                 await task.value
-            } else if let rebuild = pendingRebuild {
+            } else if let rebuild = rebuilds.pending {
                 await rebuild.value
             } else {
                 return
@@ -232,7 +192,7 @@ final class SidebarTreePresenter {
     /// ツリー表示へ戻るときに呼ぶ。
     func invalidateExpansion() {
         expansion.invalidateAll()
-        dropPendingRebuild()
+        rebuilds.cancel()
         lastReveal = nil
     }
 
@@ -365,7 +325,7 @@ final class SidebarTreePresenter {
             // 拒否された着地は展開の材料を変えないので組み直さない。券を無効にした側
             // (畳み・取り直し・展開の破棄)が行の面倒を見ている(TASK-649)。
             guard self.expansion.apply(children, for: token) else { return }
-            self.scheduleRebuild()
+            self.rebuilds.schedule { self.rebuildRows() }
         }
         childTasks[token.key] = (token, task)
     }
