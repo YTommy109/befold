@@ -24,40 +24,38 @@ struct PDFSurfaceLoadTests {
                 fileReader: reader,
                 chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
-            )
+            ),
+            host: .app
         )
     }
 
-    @Test("PDF は base64 の .full ではなく生データの .binary で返る")
+    @Test("PDF は base64 の .image ではなく生データの .pdf で返る")
     func pdfLoadsAsRawBinary() async {
         let data = minimalPDFData()
 
         let outcome = await makeOutcome(data: data)
 
-        guard case let .binary(loaded) = outcome else {
-            Issue.record(".binary を期待したが \(outcome) だった")
+        guard case let .pdf(loaded, contentHash) = outcome else {
+            Issue.record(".pdf を期待したが \(outcome) だった")
             return
         }
-        #expect(loaded.rejectReason == nil)
-        #expect(loaded.data == data)
-        #expect(loaded.contentHash != nil)
+        #expect(loaded == data)
+        #expect(contentHash != nil)
     }
 
     @Test("PDF として開けないデータは damagedDocument で拒否される")
     func damagedPDFIsRejected() async {
         let outcome = await makeOutcome(data: Data("not a pdf".utf8))
 
-        guard case let .binary(loaded) = outcome else {
-            Issue.record(".binary を期待したが \(outcome) だった")
-            return
-        }
         // 読み込み自体は成功しているので、ここで理由を付けないと PDFView が
         // 黙って空白を出すだけになる(バナーも出ない)。
-        #expect(loaded.rejectReason == .damagedDocument)
-        #expect(loaded.data == nil)
+        guard case .rejected(.damagedDocument) = outcome else {
+            Issue.record(".rejected(.damagedDocument) を期待したが \(outcome) だった")
+            return
+        }
     }
 
-    @Test("画像は従来どおり base64 の .full 経路のまま")
+    @Test("画像は base64 の .image で返る")
     func imagesStayOnTheBase64Path() async {
         let url = URL(fileURLWithPath: "/files/img.png")
         let reader = InMemoryFileReader()
@@ -70,35 +68,60 @@ struct PDFSurfaceLoadTests {
                 fileReader: reader,
                 chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
-            )
+            ),
+            host: .app
         )
 
-        guard case .full = outcome else {
-            Issue.record(".full を期待したが \(outcome) だった")
+        guard case .image = outcome else {
+            Issue.record(".image を期待したが \(outcome) だった")
             return
         }
     }
 
-    @Test("base64 経路とデータ経路はサイズ上限と hash の規則を共有する")
-    func bothBinaryPathsShareLimitsAndHash() {
+    @Test("画像と PDF はサイズ上限と hash の規則を共有する")
+    func bothBinaryPathsShareLimitsAndHash() async {
         let reader = InMemoryFileReader()
-        let file = URL(fileURLWithPath: "/files/doc.pdf")
-        let data = Data([0x25, 0x50, 0x44, 0x46])
-        reader.setDataFile(data, at: file)
-        let loader = ContentLoader(fileReader: reader)
+        let image = URL(fileURLWithPath: "/files/doc.png")
+        let pdf = URL(fileURLWithPath: "/files/doc.pdf")
+        let data = minimalPDFData()
+        reader.setDataFile(data, at: image)
+        reader.setDataFile(data, at: pdf)
 
-        let asData = loader.loadData(from: file, computeHash: true)
-        let asBase64 = loader.load(from: file, fileType: .pdf, computeHash: true)
-        #expect(asData.data == data)
-        #expect(asBase64.content == data.base64EncodedString())
+        let asImage = await load(image, .image(mimeType: "image/png"), reader)
+        let asPDF = await load(pdf, .pdf, reader)
+        guard case let .image(base64, imageHash) = asImage, case let .pdf(raw, pdfHash) = asPDF else {
+            Issue.record(".image と .pdf を期待したが \(asImage) / \(asPDF) だった")
+            return
+        }
+        #expect(base64 == data.base64EncodedString())
+        #expect(raw == data)
         // hash はどちらも base64 化前の生データから取るので一致する。
-        #expect(asData.contentHash == asBase64.contentHash)
+        #expect(imageHash != nil)
+        #expect(imageHash == pdfHash)
 
-        reader.setSize(ContentLoader.maxFileSizeBytes + 1, at: file)
-        let oversized = loader.loadData(from: file, computeHash: true)
-        #expect(oversized.rejectReason == .fileTooLarge)
-        #expect(oversized.data == nil)
-        #expect(oversized.contentHash == nil)
+        for (url, fileType) in [(image, FileType.image(mimeType: "image/png")), (pdf, .pdf)] {
+            reader.setSize(LoadHost.app.sizeLimit(for: .binary) + 1, at: url)
+            let oversized = await load(url, fileType, reader)
+            guard case .rejected(.fileTooLarge) = oversized else {
+                Issue.record("\(fileType) は .rejected(.fileTooLarge) を期待したが \(oversized) だった")
+                continue
+            }
+        }
+    }
+
+    private func load(
+        _ url: URL, _ fileType: FileType, _ reader: InMemoryFileReader
+    ) async -> ViewerLoadPipeline.Outcome {
+        await ViewerLoadPipeline.load(
+            ViewerLoadPipeline.Inputs(
+                resolved: url,
+                fileType: fileType,
+                fileReader: reader,
+                chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
+                isPDFReadable: PDFDataProbe.isReadable
+            ),
+            host: .app
+        )
     }
 
     @MainActor

@@ -104,7 +104,6 @@ final class DocumentSource {
     /// 注入された fileReader。ウィンドウ層(ViewerWindowController)が pathResolver の構築に
     /// 同一インスタンスを共有できるよう、fileExists 越しだけでなく直接公開する。
     let fileReader: any FileReading
-    let contentLoader: ContentLoader
 
     /// 要求中の文書に内容が着地しているか(着地した URL が要求中の URL と同じか)。
     /// 切替直後から着地までは false。差分の表示を未確定にする判定に使う(TASK-942)。
@@ -134,7 +133,6 @@ final class DocumentSource {
         self.watcherDebounceDelay = watcherDebounceDelay
         makeChunkedReader = chunkedReaderFactory ?? ViewerLoadPipeline.defaultChunkedReaderFactory
         self.fileReader = fileReader
-        contentLoader = ContentLoader(fileReader: fileReader)
         // グレース期間は watcher の debounce から導出するため、テストで短い debounce を
         // 注入すれば自動的に短縮される(プロダクト既定 0.2s なら従来どおり 1.0s)。
         fileGoneWatchdog = FileGoneWatchdog(clock: clock, gracePeriod: watcherDebounceDelay * 5)

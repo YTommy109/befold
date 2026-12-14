@@ -28,19 +28,18 @@ public enum ViewerLoadPipeline {
 
     /// 1 回の読み込みの入力。
     ///
-    /// 個別の引数で渡すと `load` の引数が 6 個になり `function_parameter_count` に
+    /// 個別の引数で渡すと `load` の引数が増えて `function_parameter_count` に
     /// 触れるが、束ねたのは数合わせではなく、これらが「1 回の読み込みの入力」という
     /// 1 つの関心だから(befold 側にあった `LoadInputs` を、判定 probe を加えて
     /// ここへ引き上げたもの。同じ束が 2 つあると片方だけに項目が増える)。
     ///
-    /// `fileReader` と `contentLoader` を両方持つのは、後者が前者から作られる一方で
-    /// `ViewerStore` が `ContentLoader` を使い回すため。**同じ `FileReading` から
-    /// 作ること**——別々に渡すと、存在確認とデータ読み出しが違うファイル像を見る。
+    /// 存在確認もデータの読み出しも `fileReader` 1 つで行う。かつては読み出し用の
+    /// `ContentLoader` を別に受け取っており、別々の `FileReading` を見る組み合わせが
+    /// 書けてしまっていた。
     public struct Inputs: Sendable {
         public let resolved: URL
         public let fileType: FileType
         public let fileReader: any FileReading
-        public let contentLoader: ContentLoader
         public let chunkedReaderFactory: ChunkedReaderFactory
         /// PDF として開けるかの判定。既定値は構造上置けない(上の typealias を参照)。
         public let isPDFReadable: PDFReadabilityProbe
@@ -49,91 +48,65 @@ public enum ViewerLoadPipeline {
             resolved: URL,
             fileType: FileType,
             fileReader: any FileReading,
-            contentLoader: ContentLoader,
             chunkedReaderFactory: @escaping ChunkedReaderFactory,
             isPDFReadable: @escaping PDFReadabilityProbe
         ) {
             self.resolved = resolved
             self.fileType = fileType
             self.fileReader = fileReader
-            self.contentLoader = contentLoader
             self.chunkedReaderFactory = chunkedReaderFactory
             self.isPDFReadable = isPDFReadable
-        }
-
-        /// `contentLoader` を同じ `fileReader` から作る簡便版。
-        ///
-        /// **既定はこちら。** 上の初期化子は `ViewerStore` のように `ContentLoader` を
-        /// 窓の寿命にわたって使い回すホストのためにある。両者を別々に渡せる形だけを
-        /// 残すと、存在確認(fileReader)とデータ読み出し(contentLoader)が違う
-        /// `FileReading` を見る組み合わせが書けてしまい、コンパイルでは捕まらない。
-        public init(
-            resolved: URL,
-            fileType: FileType,
-            fileReader: any FileReading,
-            chunkedReaderFactory: @escaping ChunkedReaderFactory,
-            isPDFReadable: @escaping PDFReadabilityProbe
-        ) {
-            self.init(
-                resolved: resolved,
-                fileType: fileType,
-                fileReader: fileReader,
-                contentLoader: ContentLoader(fileReader: fileReader),
-                chunkedReaderFactory: chunkedReaderFactory,
-                isPDFReadable: isPDFReadable
-            )
         }
     }
 
     /// 読み込みの結果。呼び出し側(ViewerStore)がメインアクターへ持ち帰って一括適用する。
+    ///
+    /// 見つからない・拒否・テキスト・バイナリを別の case に分ける。成功の case は拒否理由を
+    /// 持てず、拒否の case は内容・hash・キャッシュを持てない。「hash は読み込みに成功した
+    /// ときだけ付く」という規則はこの形で守られる(拒否理由だけが違う読み込み同士に同じ
+    /// hash が付くと、同一内容スキップが拒否理由の変化を握り潰す)。
     public enum Outcome: Sendable {
         /// ファイルが存在しない(削除グレース期間を開始する)。
         case missing
+        /// 表示できない。理由はバナーの文言に使う。
+        case rejected(RejectReason)
         /// 行指向ファイルのチャンクセッションを開始し、先頭チャンクを読み込んだ。
         case chunked(session: any ChunkedTextReading, cache: NormalizedTextCache, firstChunk: String, isAtEnd: Bool)
-        /// 全量読み込みの結果(rejectReason を含みうる)。
-        case full(ContentLoader.LoadedContent, cache: NormalizedTextCache?)
-        /// バイナリを**生データのまま**読み込んだ結果(PDF)。base64 化しないのは
-        /// `PDFView` が `Data` を直接受けられるため。画像は `data:` URI として JS へ
-        /// 渡すので `.full`(base64)のままで、この case を通らない。
-        case binary(ContentLoader.LoadedData)
+        /// テキストを全量読み込んだ。`hasDeclaredHTMLCharset` は HTML のときだけ non-nil
+        /// (BOM か meta charset で文字コードを宣言しているか)。
+        case text(String, cache: NormalizedTextCache, hasDeclaredHTMLCharset: Bool?)
+        /// 画像を base64 で読み込んだ。`data:` URI として JS へ渡すため。base64 化を
+        /// ここ(メインアクターの外)で済ませるのは、最大 50MB の変換を受け手に載せないため。
+        case image(base64: String, contentHash: Int?)
+        /// PDF を**生データのまま**読み込んだ。`PDFView` が `Data` を直接受けられるため
+        /// base64 化しない(ADR 0009)。
+        case pdf(Data, contentHash: Int?)
     }
 
     /// ファイルの存在確認・NormalizedTextCache 生成・チャンクセッション生成・全量読み込みを行う。
     /// nonisolated async のため呼び出し元のアクターを離れて実行され、
     /// I/O・デコードがメインスレッドを塞がない。
-    /// oneShotLoad: true の場合、ライブリロードの同一内容スキップにしか使わない dataHash の
-    /// 計算とエンコーディング判定の全量フォールバックスキャンを省略する(QuickLook 拡張のような
-    /// 1回描画のみのホスト向け。詳細は NormalizedTextCache.init 参照)。ViewerStore は
-    /// 同一内容スキップに dataHash を必要とするため既定の false のまま呼び出す。
+    ///
+    /// host: サイズ上限・hash の計算・文字コード判定の走査量を決めるホスト(`LoadHost`)。
+    /// 既定値を置かない(渡し忘れたホストが黙ってアプリ扱いになるため)。
     /// embedLocalImages: markdown 内のローカル画像を MarkdownImageEmbedder のキャッシュへ
     /// ウォームアップするかどうか。render 経路(ViewerRenderer+RenderHelpers.swift)は
     /// 従来どおり render 直前に embedLocalImages を呼ぶが、ここで先に同じ (mtime, size) キーの
     /// キャッシュを温めておくことで、render 側の呼び出しをメインスレッド上のディスク読込・
     /// base64 エンコード無しのキャッシュヒットにする。ホストが画像埋め込みを無効化する場合
     /// (QuickLook 等、rendererFeatures.embedImages == false)は false を渡し、
-    /// 読込権限のないファイルへ触れないようにする。
+    /// 読込権限のないファイルへ触れないようにする。ホストからは導かない(QuickLook は
+    /// 描画の設定から決めるため)。
     public static func load(
         _ inputs: Inputs,
-        oneShotLoad: Bool = false,
+        host: LoadHost,
         embedLocalImages: Bool = true,
         imageEmbedder: MarkdownImageEmbedder = .shared
     ) async -> Outcome {
         guard inputs.fileReader.fileExists(at: inputs.resolved) else { return .missing }
 
-        if inputs.fileType == .pdf {
-            let loaded = inputs.contentLoader.loadData(from: inputs.resolved, computeHash: !oneShotLoad)
-            return .binary(validated(loaded, isPDFReadable: inputs.isPDFReadable))
-        }
-
         if inputs.fileType.isBinaryContent {
-            // 同一内容スキップ用の hash は LoadedContent が運ぶ(バイナリは
-            // NormalizedTextCache を作らないので cache: nil のまま)。oneShotLoad の扱いは
-            // テキスト側(NormalizedTextCache)と同じ規則。
-            let loaded = inputs.contentLoader.load(
-                from: inputs.resolved, fileType: inputs.fileType, computeHash: !oneShotLoad
-            )
-            return .full(loaded, cache: nil)
+            return loadBinary(inputs, host: host)
         }
 
         // 拒否理由を binaryContent として区別するのは、ここに来るのが必ず
@@ -141,30 +114,22 @@ public enum ViewerLoadPipeline {
         // (isBinary の判定条件)。汎用の unsupportedFormat に丸めると、
         // テキストのはずのファイルに NUL が混入した事故を追跡できない。
         if inputs.fileReader.isBinary(at: inputs.resolved) {
-            return .full(
-                ContentLoader.LoadedContent(rejectReason: .binaryContent, content: ""),
-                cache: nil
-            )
+            return .rejected(.binaryContent)
         }
 
-        let sizeLimit = inputs.fileType.isChunkable
-            ? NormalizedTextCache.maxFileSizeBytes
-            : nonChunkableSizeLimit(oneShotLoad: oneShotLoad)
+        let sizeLimit = host.sizeLimit(for: inputs.fileType.isChunkable ? .chunkedText : .wholeText)
         if let size = inputs.fileReader.fileSize(at: inputs.resolved), size > sizeLimit {
-            return .full(
-                ContentLoader.LoadedContent(rejectReason: .fileTooLarge, content: ""),
-                cache: nil
-            )
+            return .rejected(.fileTooLarge)
         }
 
         do {
             let data = try inputs.fileReader.readData(from: inputs.resolved)
 
             guard inputs.fileType.isChunkable else {
-                return try loadFull(data: data, fileType: inputs.fileType, oneShotLoad: oneShotLoad)
+                return try loadWhole(data: data, fileType: inputs.fileType, host: host)
             }
             return try await loadChunked(
-                inputs, data: data, oneShotLoad: oneShotLoad,
+                inputs, data: data, host: host,
                 embedLocalImages: embedLocalImages, imageEmbedder: imageEmbedder
             )
         } catch {
@@ -172,24 +137,32 @@ public enum ViewerLoadPipeline {
             // 事前サイズチェックをすり抜けた場合(fileSize が nil を返した、または
             // チェック後にファイルが肥大化した TOCTOU)、NormalizedTextCache.init が
             // fileTooLarge を投げる。これを unsupportedFormat に丸めず理由を保持する。
-            let reason: RejectReason = error is NormalizedTextCacheError ? .fileTooLarge : .unsupportedFormat
-            return .full(
-                ContentLoader.LoadedContent(rejectReason: reason, content: ""),
-                cache: nil
-            )
+            return .rejected(error is NormalizedTextCacheError ? .fileTooLarge : .unsupportedFormat)
         }
     }
 
-    /// PDF として開けないデータを拒否理由へ落とす。
-    ///
-    /// 読み込み自体は成功しているため、ここで見なければ `rejectReason` は nil のまま
-    /// `PDFView` が黙って空白を出す(バナーも出ない)。判定は注入された probe に委ね、
-    /// 表示側が `PDFDocument` を作る条件と 1 つの事実を共有する。
-    private static func validated(
-        _ loaded: ContentLoader.LoadedData, isPDFReadable: PDFReadabilityProbe
-    ) -> ContentLoader.LoadedData {
-        guard let data = loaded.data, !isPDFReadable(data) else { return loaded }
-        return ContentLoader.LoadedData(rejectReason: .damagedDocument, data: nil)
+    /// 画像・PDF の読み込み。サイズ上限・拒否理由・hash の規則を 2 つの形式で共有し、
+    /// 最後に運び方(base64 か Data か)だけを分ける。経路ごとに上限や理由がずれると、
+    /// 同じファイルが種別によって別の理由で拒否される。
+    private static func loadBinary(_ inputs: Inputs, host: LoadHost) -> Outcome {
+        let url = inputs.resolved.resolvingSymlinksInPath()
+        if let size = inputs.fileReader.fileSize(at: url), size > host.sizeLimit(for: .binary) {
+            return .rejected(.fileTooLarge)
+        }
+        guard let data = try? inputs.fileReader.readData(from: url) else {
+            return .rejected(.unsupportedFormat)
+        }
+        // hash は base64 化する前の生データから取る(base64 は約 1.33 倍に膨らむため)。
+        // 画像と PDF で同じファイルには同じ値が付く。
+        let hash = host.contentHash(of: data)
+        guard inputs.fileType == .pdf else {
+            return .image(base64: data.base64EncodedString(), contentHash: hash)
+        }
+        // 読み込み自体は成功しているため、ここで見なければ `PDFView` が黙って空白を出す
+        // (バナーも出ない)。判定は注入された probe に委ね、表示側が `PDFDocument` を
+        // 作る条件と 1 つの事実を共有する。
+        guard inputs.isPDFReadable(data) else { return .rejected(.damagedDocument) }
+        return .pdf(data, contentHash: hash)
     }
 
     /// チャンク読み込み経路。先頭チャンクだけを描いて残りは追記で足す。
@@ -197,20 +170,20 @@ public enum ViewerLoadPipeline {
     /// 先頭チャンクを読んだ時点で「打ち切ったままでは表示できない」と分かったものは、
     /// ここで全量読み込みへ切り替える(`needsWholeDocument` を参照)。
     private static func loadChunked(
-        _ inputs: Inputs, data: Data, oneShotLoad: Bool,
+        _ inputs: Inputs, data: Data, host: LoadHost,
         embedLocalImages: Bool, imageEmbedder: MarkdownImageEmbedder
     ) async throws -> Outcome {
         // 先頭チャンク描画に必要な範囲だけを正規化・行分割する
         // (ファイル全体を materialize しない。100MB 級ファイルでの
         // ピークメモリ・CPU 削減のため。詳細は NormalizedTextCache 参照)。
-        let cache = try NormalizedTextCache(data: data, normalizeFully: false, oneShotLoad: oneShotLoad)
+        let cache = try NormalizedTextCache(data: data, normalizeFully: false, host: host)
         let reader = try inputs.chunkedReaderFactory(cache, inputs.fileType)
         let firstChunk = try await reader.readNextChunk()
         let truncatesTransformable = !firstChunk.isAtEnd && needsWholeDocument(
-            inputs, prolog: firstChunk.text, byteCount: data.count, oneShotLoad: oneShotLoad
+            inputs, prolog: firstChunk.text, byteCount: data.count, host: host
         )
         if truncatesTransformable {
-            return try loadFull(data: data, fileType: inputs.fileType, oneShotLoad: oneShotLoad)
+            return try loadWhole(data: data, fileType: inputs.fileType, host: host)
         }
         if embedLocalImages, inputs.fileType == .markdown {
             // markdown もチャンク読み込みの対象になったため(Issue #307)、
@@ -238,62 +211,34 @@ public enum ViewerLoadPipeline {
     /// 判定をここに置くのは、`FileType.isChunkable` がファイルを見られないため
     /// (XSL の有無は拡張子から決まらない。TASK-596 と同じ理由)。
     ///
-    /// 全量読み込みに切り替えると上限が `NormalizedTextCache.maxFileSizeBytes`(100MB)から
-    /// `fullLoadSizeLimit`(本体 20MB / QuickLook 2MB)へ下がるため、超えるものは
+    /// 全量読み込みに切り替えると上限が `LoadShape.chunkedText`(100MB)から
+    /// `LoadShape.xmlTransform`(本体 20MB / QuickLook 2MB)へ下がるため、超えるものは
     /// 切り替えず従来どおりチャンク読み込みで段階描画する —— 変換はできないが、
     /// `fileTooLarge` の空表示よりソースが読めるほうがよい。
     ///
     /// - Parameter prolog: 先頭チャンク。`<?xml-stylesheet?>` はプロローグにしか
     ///   置けないため、全文と同じ答えが出る。
     private static func needsWholeDocument(
-        _ inputs: Inputs, prolog: String, byteCount: Int, oneShotLoad: Bool
+        _ inputs: Inputs, prolog: String, byteCount: Int, host: LoadHost
     ) -> Bool {
-        guard inputs.fileType == .xml,
-              byteCount <= fullLoadSizeLimit(fileType: .xml, oneShotLoad: oneShotLoad)
-        else {
-            return false
-        }
+        guard inputs.fileType == .xml, byteCount <= host.sizeLimit(for: .xmlTransform) else { return false }
         return XSLStylesheetResolver.resolve(
             xml: prolog, fileURL: inputs.resolved, fileReader: inputs.fileReader
         ) != nil
     }
 
-    /// 全量読み込みの上限。XSLT 変換に載る XML だけは別の上限を使う
-    /// (変換後は素の HTML で、非行指向テキストの描画より軽い。実測は
-    /// `ContentLoader.maxXMLTransformSizeBytes` のコメントを参照)。
-    /// QuickLook(oneShotLoad)は形式によらず厳しいほうの上限のままにする ——
-    /// 20MB の XML を appex のメモリで抱えさせないため。
-    public static func fullLoadSizeLimit(fileType: FileType, oneShotLoad: Bool) -> Int {
-        if fileType == .xml, !oneShotLoad { return ContentLoader.maxXMLTransformSizeBytes }
-        return nonChunkableSizeLimit(oneShotLoad: oneShotLoad)
-    }
-
-    /// チャンク読み込みできない形式(mmd/svg/html)のサイズ上限。
-    /// 静的1回描画ホスト(QuickLook 拡張)ではより厳しい上限を使う。
-    /// これらは全量を一括で DOM 化するため、WebContent のメモリと描画時間が
-    /// サイズにほぼ比例して伸びる(詳細は定数側のコメント)。
-    static func nonChunkableSizeLimit(oneShotLoad: Bool) -> Int {
-        oneShotLoad
-            ? ContentLoader.maxOneShotTextFileSizeBytes
-            : ContentLoader.maxTextFileSizeBytes
-    }
-
-    /// チャンク非対応(mmd/svg/html)の全量読み込み。
+    /// 全量読み込み。チャンクにできない形式(mmd/svg/html)と、XSLT で変換表示する XML が通る。
     /// 画像埋め込みのウォームアップはチャンク経路(markdown)側で行うため、ここでは不要。
-    private static func loadFull(data: Data, fileType: FileType, oneShotLoad: Bool) throws -> Outcome {
-        let cache = try NormalizedTextCache(data: data, oneShotLoad: oneShotLoad)
-        if cache.text.utf8.count > fullLoadSizeLimit(fileType: fileType, oneShotLoad: oneShotLoad) {
-            return .full(
-                ContentLoader.LoadedContent(rejectReason: .fileTooLarge, content: ""),
-                cache: nil
-            )
+    ///
+    /// 上限はデコード後の大きさで見る(読む前のサイズ確認はバイト数なので、非 UTF-8 が
+    /// デコードで膨らむぶんはここで捕まえる)。
+    private static func loadWhole(data: Data, fileType: FileType, host: LoadHost) throws -> Outcome {
+        let cache = try NormalizedTextCache(data: data, host: host)
+        let limit = host.sizeLimit(for: fileType == .xml ? .xmlTransform : .wholeText)
+        if cache.text.utf8.count > limit {
+            return .rejected(.fileTooLarge)
         }
         let hasDeclaredHTMLCharset = fileType == .html ? HTMLCharsetNormalizer.hasCharsetDeclaration(data) : nil
-        return .full(
-            ContentLoader.LoadedContent(
-                rejectReason: nil, content: cache.text, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset
-            ),
-            cache: cache
-        )
+        return .text(cache.text, cache: cache, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset)
     }
 }

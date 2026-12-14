@@ -56,8 +56,8 @@ public enum CLICheckCommand {
     /// 代償としてファイルを全量読む。--check は 1 パスあたり 1 回の実行なので許容し、
     /// 画像埋め込み(embedLocalImages)は判定に不要なため省く。
     ///
-    /// oneShotLoad は渡さない(GUI と同じ false)。hash を省けるのは利点だが、同じ引数が
-    /// QuickLook 用のサイズ上限(2MB)と文字コード走査の短縮も兼ねており、GUI と判定がずれる(#812)。
+    /// ホストは `.check`。上限と文字コードの判定はアプリと同じで、判定に使わない hash だけを省く
+    /// (`LoadHost` を参照。QuickLook 用の 2MB 上限を受け取っていた #812 の再発を型で防ぐ)。
     private static func rejectReason(
         for fileType: FileType, target: URL, fileReader: any FileReading
     ) async -> RejectReason? {
@@ -69,20 +69,18 @@ public enum CLICheckCommand {
                 chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
             ),
+            host: .check,
             embedLocalImages: false
         )
         switch outcome {
         case .missing:
             // 段階 1・3 の存在確認を通った後に消えた場合(TOCTOU)。開けないことに変わりはない。
             return .unsupportedFormat
-        case .chunked:
-            // 行指向ファイルの先頭チャンクを読めた = GUI も開ける。
+        case let .rejected(reason):
+            return reason
+        case .chunked, .text, .image, .pdf:
+            // 読めた = GUI も開ける。
             return nil
-        case let .binary(loaded):
-            // PDF の生データ経路。読めたか(rejectReason が nil か)だけを見る点は .full と同じ。
-            return loaded.rejectReason
-        case let .full(content, _):
-            return content.rejectReason
         }
     }
 }

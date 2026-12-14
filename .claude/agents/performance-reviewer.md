@@ -1,6 +1,6 @@
 ---
 name: performance-reviewer
-description: befold のファイル監視・チャンク読み込み・WKWebView 再描画まわりのパフォーマンスをレビューする。FileWatching/・StringChunkReader・ContentLoader・ViewerStore・ViewerWebView.swift・BefoldRenderKit/ を含む差分をレビューするとき、またはユーザーがパフォーマンスレビューを依頼したときに使う。
+description: befold のファイル監視・チャンク読み込み・WKWebView 再描画まわりのパフォーマンスをレビューする。FileWatching/・StringChunkReader・ViewerLoadPipeline・ViewerStore・ViewerWebView.swift・BefoldRenderKit/ を含む差分をレビューするとき、またはユーザーがパフォーマンスレビューを依頼したときに使う。
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -27,7 +27,7 @@ tools: Read, Grep, Glob, Bash
 差分がパフォーマンスに無関係なら「対象なし」と報告して終える。
 
 - `BefoldApp/befold/FileWatching/` 配下（`FileWatcher`, `Debouncer`）
-- `BefoldApp/BefoldCore/StringChunkReader.swift`, `ContentLoader.swift`, `ViewerLoadPipeline.swift`
+- `BefoldApp/BefoldCore/StringChunkReader.swift`, `ViewerLoadPipeline.swift`, `LoadHost.swift`
 - `BefoldApp/befold/Viewer/ViewerStore.swift`（`ViewerStore+*.swift` を含む）, `ViewerWebView.swift`
 - `BefoldApp/BefoldRenderKit/` 配下（`ViewerRenderer` ほか `evaluateJavaScript` を呼ぶ層）
 

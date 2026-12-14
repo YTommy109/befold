@@ -16,7 +16,7 @@ public struct MarkdownImageEmbedder: Sendable {
         FileType.imageExtensionMimeTypes.merging(["svg": "image/svg+xml"]) { current, _ in current }
 
     /// 1 画像あたりのサイズ上限。バイナリ表示と同じ上限を単一情報源から参照する。
-    public static let defaultMaxImageSizeBytes = ContentLoader.maxFileSizeBytes
+    public static let defaultMaxImageSizeBytes = LoadHost.app.sizeLimit(for: .binary)
 
     /// <img> タグの走査前に行う安価な絞り込み。正規表現より先にこれで弾く。
     /// 大文字の <IMG も HTML として有効なため大文字小文字を無視して探す。

@@ -115,14 +115,14 @@ viewer.html・style.css・mermaid 初期化設定は BefoldKit の `Resources/` 
 （実測: e-Gov 法令XMLは最小の日本国憲法 1,476 行でも該当する）。
 
 - **判定**: `ViewerLoadPipeline.needsWholeDocument` が先頭チャンクを読んだ直後に行い、
-  全量読み込み（`.full`）へ切り替える。`FileType.isChunkable` に持たせないのは、
+  全量読み込み（`.text`）へ切り替える。`FileType.isChunkable` に持たせないのは、
   XSL の有無が拡張子から決まらないため
 - **上限を超える場合**: 切り替えるとサイズ上限が 100MB から
-  `ViewerLoadPipeline.fullLoadSizeLimit`（本体 20MB / QuickLook 2MB）へ下がるので、
+  `LoadShape.xmlTransform` の上限（本体 20MB / QuickLook 2MB）へ下がるので、
   それを超えるものは切り替えず従来どおり段階描画する——変換はできないが
   `fileTooLarge` の空表示よりソースが読めるほうがよい
 
-**本体の 20MB は XSLT 変換に載る XML 専用の上限**（`ContentLoader.maxXMLTransformSizeBytes`、
+**本体の 20MB は XSLT 変換に載る XML 専用の上限**（`LoadHost.sizeLimit(for:)` の `xmlTransform` 行、
 TASK-609）。
 
 | 対象 | 上限 | 理由 |

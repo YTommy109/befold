@@ -44,7 +44,7 @@ struct MarkdownImageEmbedderSharedInstanceTests {
                     try ViewerLoadPipeline.defaultChunkedReaderFactory(cache, fileType)
                 },
                 isPDFReadable: PDFDataProbe.isReadable
-            ),
+            ), host: .app,
             embedLocalImages: true
         )
 

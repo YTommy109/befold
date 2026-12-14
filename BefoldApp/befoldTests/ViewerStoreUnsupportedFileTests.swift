@@ -28,7 +28,7 @@ struct ViewerStoreUnsupportedFileTests {
         ),
         UnsupportedFileCase(
             name: "サイズ超過ファイル", filename: "huge.html", content: "<h1>Hello</h1>",
-            configure: { reader, url in reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: url) },
+            configure: { reader, url in reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: url) },
             expectedReason: .fileTooLarge
         ),
     ]
@@ -73,7 +73,7 @@ struct ViewerStoreUnsupportedFileTests {
         let file = URL(fileURLWithPath: "/files/ok.md")
         let reader = InMemoryFileReader()
         reader.setFile("# Hello", at: file)
-        reader.setSize(ContentLoader.maxTextFileSizeBytes, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText), at: file)
 
         let store = makeSource(reader: reader)
         await openAndLoad(store, file)

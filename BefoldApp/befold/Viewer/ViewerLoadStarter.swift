@@ -18,8 +18,8 @@ enum ViewerLoadStarter {
     /// 読み込みが進むことを見て固定している。
     ///
     /// `Task.detached` は使わない（このリポジトリでは pre-commit が禁止している）。
-    /// 捕捉する 3 つはいずれも Sendable（`FileReading` / `ContentLoader` / `@Sendable`
-    /// クロージャ）なので、アクターを離れて渡せる。
+    /// 捕捉するものはいずれも Sendable（`FileReading` / `@Sendable` クロージャ）なので、
+    /// アクターを離れて渡せる。
     ///
     /// - Parameter apply: 読み込み結果を表示へ渡す処理。MainActor 上で 1 回だけ呼ばれる。
     nonisolated static func start(
@@ -27,7 +27,7 @@ enum ViewerLoadStarter {
         apply: @escaping @MainActor (ViewerLoadPipeline.Outcome) -> Void
     ) -> Task<Void, Never> {
         Task {
-            let outcome = await ViewerLoadPipeline.load(inputs)
+            let outcome = await ViewerLoadPipeline.load(inputs, host: .app)
             // キャンセルの確認は MainActor へ戻る前に行う。戻ってから見ると、
             // 閉じた窓の状態へ触りに行くぶんだけ無駄が増える。
             guard !Task.isCancelled else { return }

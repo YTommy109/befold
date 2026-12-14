@@ -153,8 +153,8 @@ WKNavigationDelegate, WKScriptMessageHandler`。責務は「WKWebView の構成�
 
 `loadOneShot(url:)` の流れ:
 
-1. `ViewerLoadPipeline.load(..., oneShotLoad: true)` で静的に読み込む（1 回描画
-   時のテキスト上限は `maxOneShotTextFileSizeBytes = 2MB`）。
+1. `ViewerLoadPipeline.load(..., host: .quickLook)` で静的に読み込む（全量テキストと
+   XSLT 変換の上限は 2MB。上限の表は `LoadHost.sizeLimit(for:)`）。
 2. 結果を値型 `OneShotRender`（content / fileType / rejectReason / truncation）へ
    純変換する。ViewerStore の世代管理・キャッシュを持たない最小構成。
 3. `makeWebView` で `viewer.html` を構成する。
@@ -188,7 +188,7 @@ sequenceDiagram
   Finder->>PVC: preparePreviewOfFile(at:)
   PVC->>PVC: FileType 対応確認 / rendererFeatures = .quickLookRestricted
   PVC->>R: loadOneShot(url:)
-  R->>R: ViewerLoadPipeline.load(oneShotLoad: true)
+  R->>R: ViewerLoadPipeline.load(host: .quickLook)
   R->>JS: viewer.html を loadFileURL → didFinish で isReady
   R->>JS: callAsyncJavaScript(await render(content, type))
   JS-->>R: Promise 解決（mermaid 描画完了）

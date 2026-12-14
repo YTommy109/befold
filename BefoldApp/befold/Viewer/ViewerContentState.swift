@@ -223,34 +223,38 @@ extension ViewerContentState.DisplayState {
                 tracksLineCount: true,
                 hasDeclaredHTMLCharset: nil
             )
-        case let .binary(loaded):
-            // PDF の生データ経路。content は空のままで、描くのは PDFView(`data`)。
-            // 拒否理由の扱いと hash の規則は .full と同じ。
+        case let .rejected(reason):
+            // 拒否は hash を持たないので、同一内容スキップに掛からず必ず表示し直す
+            // (拒否理由が変わればバナーの文言も変わる)。
+            self.init(fileType: fileType, rejectReason: reason)
+        case let .text(text, cache, hasDeclaredHTMLCharset):
             self.init(
-                fileType: fileType,
-                contentHash: loaded.contentHash,
-                chunkSession: nil,
-                rejectReason: loaded.rejectReason,
-                isTruncated: false,
-                content: "",
-                data: loaded.data,
-                tracksLineCount: false,
-                hasDeclaredHTMLCharset: nil
+                fileType: fileType, contentHash: cache.dataHash, content: text,
+                hasDeclaredHTMLCharset: hasDeclaredHTMLCharset
             )
-        case let .full(loaded, cache):
-            self.init(
-                fileType: fileType,
-                // テキストは NormalizedTextCache、バイナリは LoadedContent が hash を運ぶ。
-                // どちらも「読み込みに成功したときだけ non-nil」という同じ規則に従う。
-                contentHash: cache?.dataHash ?? loaded.contentHash,
-                chunkSession: nil,
-                rejectReason: loaded.rejectReason,
-                isTruncated: false,
-                content: loaded.content,
-                data: nil,
-                tracksLineCount: false,
-                hasDeclaredHTMLCharset: loaded.hasDeclaredHTMLCharset
-            )
+        case let .image(base64, contentHash):
+            self.init(fileType: fileType, contentHash: contentHash, content: base64)
+        case let .pdf(data, contentHash):
+            // content は空のままで、描くのは PDFView(`data`)。
+            self.init(fileType: fileType, contentHash: contentHash, data: data)
         }
+    }
+
+    /// チャンク読み込みでない表示状態。指定しない項目は「無い」(nil・空・false)。
+    private init(
+        fileType: FileType, contentHash: Int? = nil, rejectReason: RejectReason? = nil,
+        content: String = "", data: Data? = nil, hasDeclaredHTMLCharset: Bool? = nil
+    ) {
+        self.init(
+            fileType: fileType,
+            contentHash: contentHash,
+            chunkSession: nil,
+            rejectReason: rejectReason,
+            isTruncated: false,
+            content: content,
+            data: data,
+            tracksLineCount: false,
+            hasDeclaredHTMLCharset: hasDeclaredHTMLCharset
+        )
     }
 }

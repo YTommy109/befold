@@ -11,7 +11,7 @@ import Testing
 @Suite
 struct StringChunkReaderMarkdownTests {
     private func makeCache(_ text: String) throws -> NormalizedTextCache {
-        try NormalizedTextCache(data: Data(text.utf8))
+        try NormalizedTextCache(data: Data(text.utf8), host: .app)
     }
 
     private func readAll(_ reader: StringChunkReader) async -> [String] {

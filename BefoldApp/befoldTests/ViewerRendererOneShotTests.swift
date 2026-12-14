@@ -15,12 +15,9 @@ struct ViewerRendererOneShotTests {
 
     // MARK: - Outcome → OneShotRender 変換
 
-    @Test("full outcome の rejectReason がそのまま伝播する")
-    func fullOutcomePropagatesRejectReason() {
-        let outcome = ViewerLoadPipeline.Outcome.full(
-            ContentLoader.LoadedContent(rejectReason: .fileTooLarge, content: ""),
-            cache: nil
-        )
+    @Test("rejected outcome の拒否理由がそのまま伝播する")
+    func rejectedOutcomePropagatesRejectReason() {
+        let outcome = ViewerLoadPipeline.Outcome.rejected(.fileTooLarge)
         let render = OneShotRenderer.render(
             from: outcome, url: URL(fileURLWithPath: "/tmp/big.md"), fileType: .markdown
         )
@@ -30,12 +27,10 @@ struct ViewerRendererOneShotTests {
         #expect(render.truncation == ViewerRenderer.TruncationState(isTruncated: false, lineCount: 0, failed: false))
     }
 
-    @Test("full outcome の正常系は content を渡し reject しない")
-    func fullOutcomePassesContentWhenAccepted() {
-        let outcome = ViewerLoadPipeline.Outcome.full(
-            ContentLoader.LoadedContent(rejectReason: nil, content: "# hello"),
-            cache: nil
-        )
+    @Test("text outcome は content を渡し reject しない")
+    func textOutcomePassesContent() throws {
+        let cache = try NormalizedTextCache(data: Data("# hello".utf8), host: .quickLook)
+        let outcome = ViewerLoadPipeline.Outcome.text("# hello", cache: cache, hasDeclaredHTMLCharset: nil)
         let render = OneShotRenderer.render(
             from: outcome, url: URL(fileURLWithPath: "/tmp/a.md"), fileType: .markdown
         )
@@ -49,7 +44,7 @@ struct ViewerRendererOneShotTests {
     func chunkedOutcomeReportsTruncationAndLineCount() throws {
         let url = URL(fileURLWithPath: "/tmp/oneshot-chunk.log")
         let data = try #require("line1\nline2\nline3\n".data(using: .utf8))
-        let cache = try NormalizedTextCache(data: data, normalizeFully: false, oneShotLoad: true)
+        let cache = try NormalizedTextCache(data: data, normalizeFully: false, host: .quickLook)
         let reader = StringChunkReader(cache: cache, respectsCSVQuotes: false)
 
         let outcome = ViewerLoadPipeline.Outcome.chunked(
@@ -70,7 +65,7 @@ struct ViewerRendererOneShotTests {
     func chunkedOutcomeCountsTrailingPartialLine() throws {
         let url = URL(fileURLWithPath: "/tmp/oneshot-partial.log")
         let data = try #require("a\nb\nc".data(using: .utf8))
-        let cache = try NormalizedTextCache(data: data, normalizeFully: false, oneShotLoad: true)
+        let cache = try NormalizedTextCache(data: data, normalizeFully: false, host: .quickLook)
         let reader = StringChunkReader(cache: cache, respectsCSVQuotes: false)
 
         // チャンク境界が行の途中に来る(強制分割)ケース。isAtEnd=false のときのみ

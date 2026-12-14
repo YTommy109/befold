@@ -3,7 +3,7 @@
 import Foundation
 import Testing
 
-/// NormalizedTextCache(data:normalizeFully:false) の増分正規化(ensureNormalized)を検証する。
+/// NormalizedTextCache(data:normalizeFully:false, host: .app) の増分正規化(ensureNormalized)を検証する。
 /// 先頭チャンク描画に必要な範囲だけをデコード/正規化/インデックス化し、
 /// ファイル全体を materialize しない読込経路があることを確認する。
 @Suite
@@ -24,7 +24,7 @@ struct NormalizedTextCacheLazyGrowthTests {
         let text = Self.largeText
         #expect(text.utf8.count > 2 * 1024 * 1024)
 
-        let cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false)
+        let cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false, host: .app)
         #expect(cache.isFullyNormalized == false)
         #expect(cache.lineCount < Self.largeTextLineCount)
         #expect(cache.normalizedByteCount < text.utf8.count)
@@ -38,7 +38,7 @@ struct NormalizedTextCacheLazyGrowthTests {
         let text = Self.largeText
         #expect(text.utf8.count > 2 * 1024 * 1024)
 
-        let cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false)
+        let cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false, host: .app)
         let reader = StringChunkReader(cache: cache)
         let first = await reader.readNextChunk()
 
@@ -52,7 +52,7 @@ struct NormalizedTextCacheLazyGrowthTests {
     @Test("ensureNormalized は要求された行数に達するかファイル全体正規化のどちらか早い方で停止する")
     func ensureNormalizedStopsAtEarlierTarget() throws {
         let text = Self.largeText
-        var cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false)
+        var cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false, host: .app)
 
         cache.ensureNormalized(minimumLineCount: 1500, minimumByteCount: .max)
         #expect(cache.lineCount >= 1500)
@@ -65,7 +65,7 @@ struct NormalizedTextCacheLazyGrowthTests {
         // minimumByteCount = maxChunkBytes まで進めた時点で「まだ全体正規化されていない」ことを
         // 検証するので、フィクスチャは maxChunkBytes より確実に大きければよい(倍率は余裕分)。
         let text = String(repeating: "A", count: StringChunkReader.defaultMaxChunkBytes * 5)
-        var cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false)
+        var cache = try NormalizedTextCache(data: Data(text.utf8), normalizeFully: false, host: .app)
 
         cache.ensureNormalized(minimumLineCount: .max, minimumByteCount: StringChunkReader.defaultMaxChunkBytes)
         #expect(cache.normalizedByteCount >= StringChunkReader.defaultMaxChunkBytes)
@@ -86,7 +86,7 @@ struct NormalizedTextCacheLazyGrowthTests {
         let source = Self.boundaryText
         let expected = source.replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
-        var cache = try NormalizedTextCache(data: Data(source.utf8), normalizeFully: false)
+        var cache = try NormalizedTextCache(data: Data(source.utf8), normalizeFully: false, host: .app)
         #expect(cache.normalizedByteCount == 0)
         var growthCount = 0
         while !cache.isFullyNormalized {
@@ -117,9 +117,9 @@ struct NormalizedTextCacheLazyGrowthTests {
         let text = String(repeating: "x", count: StringChunkReader.defaultMaxChunkBytes * 3 + 12345)
         let data = Data(text.utf8)
 
-        let eager = try NormalizedTextCache(data: data, normalizeFully: true)
+        let eager = try NormalizedTextCache(data: data, normalizeFully: true, host: .app)
 
-        var lazy = try NormalizedTextCache(data: data, normalizeFully: false)
+        var lazy = try NormalizedTextCache(data: data, normalizeFully: false, host: .app)
         lazy.ensureFullyNormalized()
 
         #expect(lazy.text == eager.text)
@@ -131,9 +131,9 @@ struct NormalizedTextCacheLazyGrowthTests {
         let text = Self.boundaryText
         let data = Data(text.utf8)
 
-        let eager = try NormalizedTextCache(data: data, normalizeFully: true)
+        let eager = try NormalizedTextCache(data: data, normalizeFully: true, host: .app)
 
-        let lazyCache = try NormalizedTextCache(data: data, normalizeFully: false)
+        let lazyCache = try NormalizedTextCache(data: data, normalizeFully: false, host: .app)
         let reader = StringChunkReader(cache: lazyCache)
         var chunks: [String] = []
         while true {
