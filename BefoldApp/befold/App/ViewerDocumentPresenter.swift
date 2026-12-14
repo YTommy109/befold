@@ -46,15 +46,8 @@ final class ViewerDocumentPresenter {
     /// サイドバーの git 状態の取り直し(比較基準の変更で新基準のバッジを取るため)。
     private let refreshGitStatuses: () -> Void
 
-    /// cmd+U で離れた直前のモードと、その時のファイル。cmd+U はソース側（`.source` / `.diff`）と
-    /// レンダリング側（`.rendered` / `.renderedDiff`）を往復するので、どちら側から離れても記憶し、
-    /// 反対側へ戻るときに使う（差分を出していたなら差分へ戻る / TASK-483）。
-    /// 保存値からは復元できない: 離脱側の cmd+U が保存値を上書きするため（TASK-370）。
-    /// 記憶するのは `toggleSourceView()`、捨てるのは `setDisplayMode(_:)`（cmd+U 以外の
-    /// モード指定はすべてそこを通る）。この 2 つに閉じる。
-    /// ファイルはパスではなく文書の記録で覚える。リネームしても同じ文書として照合できる
-    /// (パスで覚えていた頃はリネームで戻り先が失われた / TASK-947.2)。
-    private var sourceToggleReturn: (document: DocumentRecord, mode: ViewerDisplayMode)?
+    /// cmd+U の戻り先の記憶（規則と経緯は `SourceToggleReturn` の doc）。
+    private var sourceToggleReturn = SourceToggleReturn()
 
     init(
         store: ViewerStore,
@@ -230,7 +223,7 @@ final class ViewerDocumentPresenter {
         // モードを指定し直した時点で、cmd+U の戻り先の記憶は役目を終える。残しておくと
         // 「diff → cmd+U → cmd+2(source) → cmd+U → cmd+U」で diff へ戻ってしまう。
         // cmd+U 自身もここを通るので、toggleSourceView は呼んだ後に記憶し直す。
-        sourceToggleReturn = nil
+        sourceToggleReturn.forget()
         saveScrollPositionBeforeTransition()
         applyDisplayMode(newValue)
         // 提示開始（モード切替）。切替先モードのキーから復元位置を読む。ここも保存値を読んで
@@ -323,11 +316,12 @@ final class ViewerDocumentPresenter {
     /// 他の入口（⌘1〜⌘3・ツールバー）は関与しない。
     func toggleSourceView() {
         guard let url = source.requestedURL else { return }
-        let leaving = (document: documents.recordCreating(for: url), mode: store.effectiveDisplayMode)
+        let leaving = documents.recordCreating(for: url)
+        let leavingMode = store.effectiveDisplayMode
         let target = sourceToggleTarget
         setDisplayMode(target)
         // 実際に移れたときだけ、離れたモードを戻り先として覚える。
-        if store.effectiveDisplayMode == target { sourceToggleReturn = leaving }
+        if store.effectiveDisplayMode == target { sourceToggleReturn.remember(leaving, mode: leavingMode) }
     }
 
     /// cmd+U の行き先。いまソース側ならレンダリング側、レンダリング側ならソース側。
@@ -337,19 +331,12 @@ final class ViewerDocumentPresenter {
     /// 「差分 → cmd+U → cmd+U」が差分へ戻れるようにするため（規則だけだと往路で差分が外れる）。
     var sourceToggleTarget: ViewerDisplayMode {
         let toSource = !store.isSourceMode
-        return rememberedToggleTarget(toSource: toSource)
+        return sourceToggleReturn.target(toSource: toSource, current: currentRecord, canSelect: canSelect)
             ?? store.effectiveDisplayMode.switchingSide(toSource: toSource, canSelect: canSelect)
     }
 
     /// いま提示している文書の記録(無ければ nil)。⌘U の戻り先の照合に使う。
     private var currentRecord: DocumentRecord? {
         source.requestedURL.flatMap { documents.record(for: $0) }
-    }
-
-    /// cmd+U の戻り先の記憶のうち、いま使えるもの。別ファイル・同じ側・選べないモードは使わない。
-    private func rememberedToggleTarget(toSource: Bool) -> ViewerDisplayMode? {
-        guard let last = sourceToggleReturn, last.document === currentRecord else { return nil }
-        guard last.mode.isSourceMode == toSource, canSelect(last.mode) else { return nil }
-        return last.mode
     }
 }

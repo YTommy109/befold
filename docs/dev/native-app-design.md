@@ -271,7 +271,8 @@ BefoldApp/
 | `CLIInstaller` | `/usr/local/bin/befold` に CLI 実行ファイルへの symlink を設置（詳細は [CLI 起動経路](./cli-launch.md#cliinstaller-が設置する-shim)） |
 | `ViewerWindowController` | 1 ウィンドウ分のビューア制御（依存の保持と生成手順、および外から来る契機の受け口）。実処理は独立した協働オブジェクトへ出してある（下記）。手元に残る拡張は `+FileNavigation` 提示対象の移動 / `+MenuActions` メニュー・ツールバー由来の `@objc` アクションと validate / `+References` 参照のオープン / `+Capabilities` 能力導出の入力集め / `+SidebarHost`・`+Renderer`・`+WindowDelegate` 各プロトコル準拠 |
 | `ViewerWindowAssembler` | ウィンドウ生成時の部品の組み立てと配線（分割ビュー・サイドバーナビゲータ・WebView コマンド・ストア購読・スワイプ監視）。工程の中身だけを持ち、順序制約は `ViewerWindowController.init` に残す |
-| `ViewerDocumentPresenter` | 文書の状態（表示モード・倍率・スクロール位置）の遷移と提示開始の 3 契機（ADR 0002 段 1）。cmd+U の戻り先の記憶と、窓の生存期間だけの記憶（`WindowPresentationMemory` と文書の記録 `WindowDocuments`）の所有もここに閉じる |
+| `ViewerDocumentPresenter` | 文書の状態（表示モード・倍率・スクロール位置）の遷移と提示開始の 3 契機（ADR 0002 段 1）。cmd+U の戻り先の記憶（`SourceToggleReturn`）と、窓の生存期間だけの記憶（`WindowPresentationMemory` と文書の記録 `WindowDocuments`）の所有もここに閉じる |
+| `SourceToggleReturn` | cmd+U で離れた直前のモードと文書の記録。戻り先として使えるか（同じ文書・反対側・いま選べるモード）の照合だけを持つ値型で、`ViewerDocumentPresenter` が窓ごとに 1 個持つ |
 | `ViewerDiffPresenter` | git 差分の非同期取得・世代管理・レイアウト設定。取得を登録した契機で `ViewerDiffContent.pending` を立て、着地で確定させる（確定差分を表示中の取り直しでは降格しない） |
 | `ViewerDiffContent` | 差分取得の結果状態（`unavailable` / `pending` / `diff(String)`）。「未着」と「確定して差分なし」を型で区別する。未確定の間、レンダラ（`ContentUpdatePlanner`）は描画済みの表示があれば再描画を見送って前の表示を残す。モード切替でもファイル切替でも、差分なしのソースが一瞬見える中間状態を作らない（TASK-407 / TASK-942）。本文が現在のファイルに着地するまでは、差分モードの状態を未確定として渡す（`DocumentSurfaceStack.rendererDiffState`） |
 | `ViewerCapabilitiesFactory` | 提示状態から `ViewerCapabilities` を導出する純関数（ADR 0002 段 2）。どの入力を信じるかをここ 1 箇所に置く |
