@@ -21,17 +21,17 @@ struct RelativePathCopyConsistencyTests {
         let fixture = makeFixture()
         defer { fixture.close() }
         let model = fixture.controller.fileListModel
-        model.rootDirectory = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests")
-        model.baseDirectory = BaseDirectoryDescriptor(
+        model.pathBase.rootDirectory = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests")
+        model.pathBase.baseDirectory = BaseDirectoryDescriptor(
             gitRoot: URL(fileURLWithPath: "/tmp/repo"),
-            workspaceRoot: model.rootDirectory
+            workspaceRoot: model.pathBase.rootDirectory
         )
         let target = URL(fileURLWithPath: "/tmp/repo/src/a.swift")
 
         let fromReferenceMenu = fixture.controller.referenceMenu.relativePathForCopy(target)
 
         #expect(fromReferenceMenu == "src/a.swift")
-        #expect(fromReferenceMenu == model.relativePathForCopy(target))
+        #expect(fromReferenceMenu == model.pathBase.relativePathForCopy(target))
     }
 
     @Test("baseDirectory 未解決でも参照メニューとサイドバーの結果が一致する")
@@ -39,13 +39,13 @@ struct RelativePathCopyConsistencyTests {
         let fixture = makeFixture()
         defer { fixture.close() }
         let model = fixture.controller.fileListModel
-        model.rootDirectory = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests")
-        model.baseDirectory = nil
+        model.pathBase.rootDirectory = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests")
+        model.pathBase.baseDirectory = nil
         let target = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests/sub/a.swift")
 
         let fromReferenceMenu = fixture.controller.referenceMenu.relativePathForCopy(target)
 
         #expect(fromReferenceMenu == "sub/a.swift")
-        #expect(fromReferenceMenu == model.relativePathForCopy(target))
+        #expect(fromReferenceMenu == model.pathBase.relativePathForCopy(target))
     }
 }

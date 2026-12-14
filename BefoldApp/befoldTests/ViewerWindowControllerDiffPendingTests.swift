@@ -178,7 +178,7 @@ struct ViewerWindowControllerDiffPendingTests {
         // 準備を抜けた時点で解決は着地済み。ここが nil なら解決はまだ飛行中で、
         // 後から着地した `gitContextDidChange()` が確定済みの状態を `.pending` へ戻す
         // (CI で落ちた形そのもの)。共有ヘルパーの awaitSettled を外すとここで落ちる。
-        #expect(controller.fileListModel.baseDirectory != nil)
+        #expect(controller.fileListModel.pathBase.baseDirectory != nil)
 
         controller.setDisplayMode(.diff)
         await controller.diffRefreshTask?.value

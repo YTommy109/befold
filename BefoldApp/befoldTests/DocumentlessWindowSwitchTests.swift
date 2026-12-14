@@ -111,7 +111,7 @@ struct DocumentlessWindowSwitchTests {
 
         await blank.sidebar.awaitSettled()
         #expect(blank.fileListModel.currentDirectory.normalizedPathKey == root)
-        #expect(blank.fileListModel.rootDirectory.normalizedPathKey == root)
+        #expect(blank.fileListModel.pathBase.rootDirectory.normalizedPathKey == root)
         #expect(blank.sidebar.expandedFolderURLs[folder.normalizedPathKey] != nil)
         #expect(blank.fileListModel.selection?.normalizedPathKey == inner.normalizedPathKey)
     }

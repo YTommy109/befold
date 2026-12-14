@@ -75,7 +75,7 @@ struct SidebarHeaderControlsModel: Equatable {
     ///     通し忘れる(`SidebarDisplayOverrides` と同じ理由、TASK-413 と同型)。⋯ の
     ///     チェックを `isOn(_:)` で導くのにも 4 値が揃っている必要がある。
     ///   - canFilterChangedFiles: git 管理下で「変更のあるファイルのみ」を出して
-    ///     よいか(`FileListModel.canFilterChangedFiles`)。**既定値を持たせない。**
+    ///     よいか(`SidebarPathBase.canFilterChangedFiles`)。**既定値を持たせない。**
     ///     渡し忘れが「git 管理外でもボタンが出る」へ静かに倒れる形を作らないため。
     ///   - comparisonTarget / comparisonResolution: 窓の比較基準と、取得済みの解決結果。
     ///     選択肢(スタック全体を出すか)は解決結果から導く。**既定値を持たせない**。

@@ -32,7 +32,7 @@ struct SidebarContextMenu: View {
             }
             openElsewhereButtons
             Button(String(localized: "sidebar.context.copyPath", bundle: .l10n)) {
-                Pasteboard.writeString(model.relativePathForCopy(entry.url))
+                Pasteboard.writeString(model.pathBase.relativePathForCopy(entry.url))
             }
             copyRemoteLinkButton
             Button(String(localized: "sidebar.context.revealInFinder", bundle: .l10n)) {

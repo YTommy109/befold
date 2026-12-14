@@ -57,13 +57,13 @@ extension SidebarNavigator {
     /// target が rootDirectory の祖先(より上位)なら、そこを新たな最上位として記録する。
     /// 既に到達した最上位より下位・並列のディレクトリへ移動しても rootDirectory は変えない。
     func updateRootDirectory(with target: URL) {
-        let rootKey = fileListModel.rootDirectory.normalizedPathKey
+        let rootKey = fileListModel.pathBase.rootDirectory.normalizedPathKey
         let targetKey = target.normalizedPathKey
         let rootComponents = rootKey.split(separator: "/")
         let targetComponents = targetKey.split(separator: "/")
         guard targetComponents.count < rootComponents.count,
               rootComponents.starts(with: targetComponents)
         else { return }
-        fileListModel.rootDirectory = target
+        fileListModel.pathBase.rootDirectory = target
     }
 }

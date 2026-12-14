@@ -51,8 +51,8 @@ struct SidebarNavigatorBaseDirectoryTests {
 
         await navigator.awaitSettled()
 
-        #expect(navigator.fileListModel.baseDirectory?.kind == .gitRoot)
-        #expect(navigator.fileListModel.baseDirectory?.url == gitRoot)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.kind == .gitRoot)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.url == gitRoot)
     }
 
     @Test("git 管理外では基準ディレクトリが rootDirectory になる")
@@ -63,8 +63,8 @@ struct SidebarNavigatorBaseDirectoryTests {
 
         await navigator.awaitSettled()
 
-        #expect(navigator.fileListModel.baseDirectory?.kind == .plainFolder)
-        #expect(navigator.fileListModel.baseDirectory?.url == directory)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.kind == .plainFolder)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.url == directory)
     }
 
     /// 扱えないリポジトリ(partial clone / reftable / 未知の `extensions.*`)を
@@ -78,8 +78,8 @@ struct SidebarNavigatorBaseDirectoryTests {
 
         await navigator.awaitSettled()
 
-        #expect(navigator.fileListModel.baseDirectory?.kind == .unusableRepository)
-        #expect(navigator.fileListModel.baseDirectory?.url == directory)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.kind == .unusableRepository)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.url == directory)
     }
 
     @Test("一覧の再取得でも基準ディレクトリが取り直される")
@@ -91,11 +91,11 @@ struct SidebarNavigatorBaseDirectoryTests {
         )
         defer { withExtendedLifetime(host) {} }
         await navigator.awaitSettled()
-        navigator.fileListModel.baseDirectory = nil
+        navigator.fileListModel.pathBase.baseDirectory = nil
 
         navigator.refreshFileList()
         await navigator.awaitSettled()
 
-        #expect(navigator.fileListModel.baseDirectory?.url == gitRoot)
+        #expect(navigator.fileListModel.pathBase.baseDirectory?.url == gitRoot)
     }
 }

@@ -317,6 +317,8 @@ BefoldApp/
 | `FileListRowActions` | サイドバーの行への操作（クリック・テーブル発の選択の書き戻し・行の動作）を、選択の書き込みと `FileListViewDelegate` への配送へ結び付ける規則。描画もジェスチャの認識も持たない。`FileListView` とキー操作（`FileListView+Keyboard`）は、認識した操作をここへ渡す |
 | `SidebarTransientState` | サイドバーの**保存値の対を持たない**見せ方（名前フィルター）。窓ごとで永続化せず、再起動すれば必ず初期値へ戻る。保存値を持つ表示 4 値（`SidebarDisplayDefaults`）と分ける境界がこれ |
 | `SidebarDisplayState` | サイドバー表示 4 値の**この窓でのライブ値**（ADR 0002「窓の状態」）。`settings` は `private(set)` で、書き込み口は利用者の操作（`apply`）と CLI のこの起動限りの上書き（`applyCLIOverride`）の 2 メソッドだけ。かつては `FileListModel` の 4 プロパティで、「入口は 1 本」を doc コメントで宣言していたが守られていなかった（`ViewerDisplayOptionsApplier` が直接代入）。区別を型に持たせた |
+| `SidebarSelectionState` | サイドバーの選択（強調している行）と、その行を表で見せる追従。書き込み時に URL を native 裏打ちへ揃え、正規化キーも同時に採る。行番号は絞り込み後の一覧で決まるので、`FileListModel` に `SidebarSelectionHost` として問う。本文の提示はこの値から導かない（ADR 0013） |
+| `SidebarPathBase` | 相対パスコピー・Quick Open の基準ディレクトリ（`rootDirectory` と、解決した `baseDirectory`）と、そこから決まる「変更のあるファイルのみ」の可否（`canFilterChangedFiles`）。相対パスの規則（`relativePathForCopy`）はここ 1 箇所に置く |
 | `SidebarDisplayOverrides` | 窓の生成時に既定値へ重ねる「指定のあった値」。ADR 0002 の窓ごと **4 値すべて**（並び順・不可視・変更のみ・レイアウト）を運び、出どころは CLI の `--sort` / `--hidden-files` と、起点の窓からの引き継ぎの 2 つ。混ぜるのは `applied(to:)` の 1 箇所だけ |
 | `HistoryButtonView` | 戻る/進むツールバーボタン（クリックで移動、長押し/右クリックで履歴メニュー） |
 | `MarkdownImageEmbedder` | Markdown 記法 `![]()` と inline HTML の `<img src>` が指すローカル画像を base64 data URI に埋め込む前処理（CSP 対応） |

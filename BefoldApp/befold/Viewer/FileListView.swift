@@ -144,7 +144,7 @@ struct FileListView: View {
             let event = NSApp.currentEvent
             let modifiers = event?.modifierFlags ?? []
             guard FileListRowActions.acceptsTableSelectionWrite(eventType: event?.type, modifiers: modifiers)
-            else { return model.restoreTableSelection() }
+            else { return model.selectionState.restoreTableSelection() }
             rowActions.commitSelection(newValue)
         })
     }

@@ -63,7 +63,7 @@ struct SidebarHeaderView: View {
     /// 基準ディレクトリの解決前(初回表示直後の一瞬)は行を出さない。
     @ViewBuilder
     private var baseDirectoryIndicator: some View {
-        if let base = model.baseDirectory {
+        if let base = model.pathBase.baseDirectory {
             BaseDirectoryIndicator(base: base)
         }
     }
@@ -73,7 +73,7 @@ struct SidebarHeaderView: View {
             settings: model.display.settings,
             comparisonTarget: delegate?.comparisonTarget ?? .windowDefault,
             comparisonResolution: model.gitStatus?.comparison,
-            canFilterChangedFiles: model.canFilterChangedFiles,
+            canFilterChangedFiles: model.pathBase.canFilterChangedFiles,
             isFilterActive: model.transient.isFilterActive,
             isFilterTextEmpty: model.transient.filterText.isEmpty
         )

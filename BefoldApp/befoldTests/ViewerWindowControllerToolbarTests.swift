@@ -197,7 +197,7 @@ struct ViewerWindowControllerToolbarTests {
         // フィクスチャは git 管理外に解決されるため、差分を選べる未解決の状態へ戻す
         // (`diffButtonFollowsGitFacts` と同じ手順)。
         await controller.sidebar.awaitSettled()
-        controller.fileListModel.baseDirectory = nil
+        controller.fileListModel.pathBase.baseDirectory = nil
         controller.gitContextDidChange()
 
         controller.toggleDiff(nil)
@@ -235,26 +235,26 @@ struct ViewerWindowControllerToolbarTests {
         // 未解決の間は選べるまま(初期表示で無効→有効の入れ替わりを作らない)。
         // フィクスチャの git 読み取りは無効なので、解決済み(= git 管理外)になっている
         // 初期値をいったん未解決へ戻す。
-        model.baseDirectory = nil
+        model.pathBase.baseDirectory = nil
         controller.gitContextDidChange()
         #expect(diffButton.isEnabled)
 
         // git 管理外・扱えないリポジトリと確定したら不可。
-        model.baseDirectory = BaseDirectoryDescriptor(
+        model.pathBase.baseDirectory = BaseDirectoryDescriptor(
             rootLookup: .notARepository, workspaceRoot: directory
         )
         controller.gitContextDidChange()
         #expect(!diffButton.isEnabled)
         #expect(!controller.capabilities.canSelect(.diff))
 
-        model.baseDirectory = BaseDirectoryDescriptor(
+        model.pathBase.baseDirectory = BaseDirectoryDescriptor(
             rootLookup: .undetermined, workspaceRoot: directory
         )
         controller.gitContextDidChange()
         #expect(!diffButton.isEnabled)
 
         // git リポジトリ + 変更ありなら選べる。
-        model.baseDirectory = BaseDirectoryDescriptor(
+        model.pathBase.baseDirectory = BaseDirectoryDescriptor(
             rootLookup: .root(directory), workspaceRoot: directory
         )
         model.applyGitStatus(

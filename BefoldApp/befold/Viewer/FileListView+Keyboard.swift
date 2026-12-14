@@ -91,7 +91,7 @@ extension FileListView {
     /// ツリー内で 1 つ上の階層の行へ選択を移す。**ルートは変えない。**
     ///
     /// 行き先は必ずフォルダ行で、本文にはその一覧が出る(`FileListRowActions.presentSelected`)。
-    /// 画面のスクロール追従は `FileListModel.selection` の didSet が行うため、
+    /// 画面のスクロール追従は `SidebarSelectionState` の選択の書き込みが行うため、
     /// ここで足す必要はない。最上位の行では親が無く `.ignored` になる。
     ///
     /// 親行の探索も**引数のスナップショット**へ行う。以前は `FileListModel.parentRow(of:)`

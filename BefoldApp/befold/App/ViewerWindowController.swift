@@ -218,7 +218,7 @@ final class ViewerWindowController: NSWindowController {
     )
     /// 参照の右クリックメニュー(項目定義・表示・実行)。`@objc` アクションを含めて向こう側に閉じる。
     lazy var referenceMenu = ReferenceMenuPresenter(
-        relativePathForCopy: { [weak self] url in self?.fileListModel.relativePathForCopy(url) },
+        relativePathForCopy: { [weak self] url in self?.fileListModel.pathBase.relativePathForCopy(url) },
         openReference: { [weak self] url, disposition in self?.openReference(url, disposition: disposition) },
         externalOpener: externalOpener
     )
