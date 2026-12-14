@@ -67,9 +67,7 @@ final class ViewerWindowBuilder {
             shared: shared,
             diffLoader: diffLoader,
             gitFileIndex: gitFileIndex,
-            // host が居ないのはマネージャが解放された後だけ(生成を呼ぶのはマネージャ自身なので起きない)。
-            // そのときは git 状態を持たない縮退状態で作る。
-            gitStatusStore: host?.gitStatusStore ?? GitStatusStore(),
+            gitStatusStore: host?.gitStatusStore ?? Self.gitStatusStoreWithoutHost(),
             initialSidebarCollapsed: initialSidebarCollapsed,
             kind: kind,
             initialFrameDescriptor: initialFrameDescriptor,
@@ -81,6 +79,13 @@ final class ViewerWindowBuilder {
                 host?.openElsewhere($0, disposition: $1, placement: $2, relativeTo: $3)
             }
         )
+    }
+
+    /// host が居ないのはマネージャが解放された後だけで、生成を呼ぶのはマネージャ自身なので
+    /// 起きない。起きたら開発中は止め、リリースでは git 状態を持たない縮退状態で作る。
+    private static func gitStatusStoreWithoutHost() -> GitStatusStore {
+        assertionFailure("ViewerWindowBuilder: host(ViewerWindowManager)が解放された後に窓を作ろうとした")
+        return GitStatusStore()
     }
 }
 

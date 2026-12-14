@@ -28,13 +28,14 @@ final class ViewerReferenceRouter {
     /// パス参照の解決(索引の先読み・クリック時のオープン・表示時の一括解決)を担う。
     /// fileReader は窓の source と共有する(既存の fileExists 共有と同じ理由で
     /// InMemoryFileReader 注入テストと整合させる)。
-    private(set) lazy var coordinator = ReferenceResolutionCoordinator(
+    /// 外からは触らせず、窓が要る操作だけをこの型のメソッドとして出す。
+    private lazy var coordinator = ReferenceResolutionCoordinator(
         baseURL: { [weak self] in self?.host?.fileURL }, actions: actions,
         fileReader: fileReader, gitIndex: gitIndex
     )
     /// 参照の右クリックメニュー(項目定義・表示・実行)。`@objc` アクションを含めて向こう側に閉じる。
     private(set) lazy var menu = ReferenceMenuPresenter(
-        relativePathForCopy: { [weak self] url in self?.host?.fileListModel.pathBase.relativePathForCopy(url) },
+        relativePathForCopy: { [weak self] url in self?.host?.relativePathForCopy(url) },
         openReference: { [weak self] url, disposition in self?.open(url, disposition: disposition) },
         externalOpener: externalOpener
     )
@@ -62,6 +63,27 @@ final class ViewerReferenceRouter {
     /// テスト(@testable import)から回帰テストとして直接呼べるよう internal にする(外部公開はしない)。
     func handleOpenReference(href: String, disposition: OpenDisposition) {
         coordinator.handleOpenReference(href: href, disposition: disposition)
+    }
+
+    /// 参照の ctrl+クリック(右クリック)。解決してからメニューを出す。
+    func handleContextMenu(href: String) {
+        coordinator.handleContextMenu(href: href)
+    }
+
+    /// クリック時解決の git 追跡ファイル索引を、`url` を開く前に先読みしておく。
+    func warm(forFileAt url: URL) {
+        coordinator.warm(forFileAt: url)
+    }
+
+    /// 走行中の参照オープン。**テスト専用の読み取り口**で、完了を待つために使う。
+    var pendingOpenReferenceTask: Task<Void, Never>? {
+        coordinator.pendingOpenReferenceTask
+    }
+
+    /// 解決器の差し替え口。**テスト専用**(実ファイルや git を使わずに解決結果を決めるため)。
+    var resolver: TrackedPathResolver {
+        get { coordinator.resolver }
+        set { coordinator.resolver = newValue }
     }
 
     /// パス参照群を解決し、実在するものだけ「書かれたパス→解決済み絶対パス」で返す(表示時解決用)。
@@ -102,12 +124,16 @@ protocol ViewerReferenceRouterHost: AnyObject {
     var window: NSWindow? { get }
     /// 参照解決の基準になる、いま表示中のファイル。
     var fileURL: URL? { get }
-    /// 「相対パスをコピー」の算出規則(サイドバーの同名項目と同じものを使う / TASK-422)。
-    var fileListModel: FileListModel { get }
+    /// 「相対パスをコピー」の算出(サイドバーの同名項目と同じ規則を使う / TASK-422)。
+    func relativePathForCopy(_ url: URL) -> String?
     /// 別のタブ/ウィンドウで開く口。
     var openFileElsewhere: (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void { get }
     /// この窓の中で表示対象を切り替える。
     func switchFile(to newURL: URL)
 }
 
-extension ViewerWindowController: ViewerReferenceRouterHost {}
+extension ViewerWindowController: ViewerReferenceRouterHost {
+    func relativePathForCopy(_ url: URL) -> String? {
+        fileListModel.pathBase.relativePathForCopy(url)
+    }
+}

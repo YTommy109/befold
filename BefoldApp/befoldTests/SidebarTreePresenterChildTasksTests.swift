@@ -59,7 +59,7 @@ struct SidebarTreePresenterChildTasksTests {
     /// どちらもメインアクターの別ジョブで、間にテストが入れる保証は無い(TASK-661)。
     private func holdScheduledRebuild(_ presenter: SidebarTreePresenter) -> AsyncGate {
         let hold = AsyncGate()
-        presenter.rebuilds.hold = { await hold.wait() }
+        presenter.scheduledRebuildHold = { await hold.wait() }
         return hold
     }
 
@@ -71,15 +71,15 @@ struct SidebarTreePresenterChildTasksTests {
         let key = base.appendingPathComponent("a").normalizedPathKey
         expand(presenter, "a")
         // 予約は止めてあるので、立てば立ったまま残る。
-        for _ in 0 ..< 10000 where !presenter.rebuilds.isPending {
+        for _ in 0 ..< 10000 where !presenter.hasPendingRebuild {
             await Task.yield()
         }
-        try #require(presenter.rebuilds.isPending)
+        try #require(presenter.hasPendingRebuild)
 
         presenter.collapseFolder(key)
 
         // 畳みが同期で組み直した。予約が残っていれば、同じ材料でもう 1 回組む。
-        #expect(!presenter.rebuilds.isPending)
+        #expect(!presenter.hasPendingRebuild)
     }
 
     /// レビュー表示(ツリー × 変更のみ)で `a` の変更を持つ presenter。`a` の子リスト取得は
@@ -118,14 +118,14 @@ struct SidebarTreePresenterChildTasksTests {
         try #require(presenter.expandedKeys == [base.appendingPathComponent("a").normalizedPathKey])
         gate.open()
         // 予約は止めてあるので、立てば立ったまま残る。
-        for _ in 0 ..< 10000 where !presenter.rebuilds.isPending {
+        for _ in 0 ..< 10000 where !presenter.hasPendingRebuild {
             await Task.yield()
         }
-        try #require(presenter.rebuilds.isPending)
+        try #require(presenter.hasPendingRebuild)
 
         presenter.invalidateExpansion()
 
-        #expect(!presenter.rebuilds.isPending)
+        #expect(!presenter.hasPendingRebuild)
         // 予約が残っていれば、下の awaitSettled がそれを待って走らせ、展開を開き直す。
         hold.open()
         await presenter.awaitSettled()
@@ -149,7 +149,7 @@ struct SidebarTreePresenterChildTasksTests {
         gate.open()
         // 捨てた取得は awaitSettled の待ち対象に無い。返った後、組み直しが予約されるなら
         // 観測できるまで譲る。
-        for _ in 0 ..< 10000 where returned.get() == 0 || !presenter.rebuilds.isPending {
+        for _ in 0 ..< 10000 where returned.get() == 0 || !presenter.hasPendingRebuild {
             await Task.yield()
         }
         try #require(returned.get() == 1)
@@ -159,7 +159,7 @@ struct SidebarTreePresenterChildTasksTests {
         }
         #expect(presenter.retainedChildTaskCount == 0)
 
-        #expect(!presenter.rebuilds.isPending)
+        #expect(!presenter.hasPendingRebuild)
         await presenter.awaitSettled()
         #expect(issued.get() == 1)
         #expect(presenter.expandedKeys.isEmpty)

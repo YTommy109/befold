@@ -57,10 +57,9 @@ extension FileListView {
     ) -> KeyPress.Result {
         guard let entry = snapshot.entry(for: model.selection) else { return .ignored }
         switch action {
-        case .navigateInto: delegate?.fileListDidRequestNavigation(to: entry.url)
+        // 行の動作の対応表はクリックと同じ `FileListRowActions.perform` の 1 箇所にある。
+        case .navigateInto, .expand, .collapse: rowActions.perform(action, on: entry)
         case let .openFile(disposition): rowActions.open(entry, with: disposition)
-        case .expand: delegate?.fileListDidRequestExpand(entry)
-        case .collapse: delegate?.fileListDidRequestCollapse(entry)
         default: return .ignored
         }
         return .handled

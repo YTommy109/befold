@@ -31,7 +31,7 @@ extension ViewerWindowController: ViewerRendererDelegate {
     }
 
     func renderer(_: ViewerRenderer, didRequestContextMenuFor href: String) {
-        references.coordinator.handleContextMenu(href: href)
+        references.handleContextMenu(href: href)
     }
 
     func renderer(_: ViewerRenderer, resolveReferences paths: [String]) async -> [String: String] {

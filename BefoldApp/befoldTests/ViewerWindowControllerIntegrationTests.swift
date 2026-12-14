@@ -140,7 +140,7 @@ extension ViewerWindowControllerIntegrationTests {
         let originalDirectory = controller.fileListModel.currentDirectory
 
         controller.references.handleOpenReference(href: "sub/target.md", disposition: .currentTab)
-        await controller.references.coordinator.pendingOpenReferenceTask?.value
+        await controller.references.pendingOpenReferenceTask?.value
 
         #expect(controller.fileURL?.lastPathComponent == "target.md")
         #expect(controller.fileListModel.currentDirectory.standardizedFileURL == subDir.standardizedFileURL)

@@ -325,9 +325,9 @@ final class ViewerWindowController: NSWindowController {
         ViewerWindowAssembler.wireEventMonitors(for: self, on: window)
         ViewerWindowAssembler.wirePresentationTargetChange(for: self)
         ViewerWindowAssembler.openInitialDocument(
-            for: self, at: opening.documentURL, adopting: seed.listing, expanding: seed.expansion,
-            overrides: cliOverrides
+            for: self, at: opening.documentURL, adopting: seed.listing, expanding: seed.expansion
         )
+        beginInitialPresentation(at: opening.documentURL, overrides: cliOverrides)
     }
 
     @available(*, unavailable)

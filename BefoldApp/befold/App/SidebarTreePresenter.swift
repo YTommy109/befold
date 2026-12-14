@@ -109,8 +109,19 @@ final class SidebarTreePresenter {
     }
 
     /// 子リストの着地ごとの組み直しの予約(TASK-637)。寿命は `expansion` と同じで、
-    /// `invalidateExpansion` と `applyRows` が取り消す。テストは予約の寿命をここで測る。
-    let rebuilds = SidebarRebuildCoalescer()
+    /// `invalidateExpansion` と `applyRows` が取り消す。外からは下の 2 つの読み取り口だけを通す。
+    private let rebuilds = SidebarRebuildCoalescer()
+
+    /// 組み直しが予約中か。予約の寿命をテストが測るための読み取り口。
+    var hasPendingRebuild: Bool {
+        rebuilds.isPending
+    }
+
+    /// 予約した組み直しが走り始める前に待つもの。**テスト専用**(`SidebarRebuildCoalescer.hold`)。
+    var scheduledRebuildHold: (@MainActor () async -> Void)? {
+        get { rebuilds.hold }
+        set { rebuilds.hold = newValue }
+    }
 
     /// 走行中の子リスト取得(フォルダーの pathKey ごとに最新の 1 本)と、その券。待ち合わせ専用。
     ///

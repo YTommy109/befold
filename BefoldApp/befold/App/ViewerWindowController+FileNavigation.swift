@@ -59,13 +59,34 @@ extension ViewerWindowController {
             presentationIntent.present(.file)
             return sidebar.syncAfterSwitch(to: newURL)
         }
-        references.coordinator.warm(forFileAt: newURL)
+        references.warm(forFileAt: newURL)
         switch performFileSwitch(to: newURL) {
         case .switched:
             sidebar.syncAfterSwitch(to: newURL)
         case .failed:
             SidebarPostSwitchSync.restoreSelection(on: sidebar)
         }
+    }
+
+    /// 窓の最初の文書の提示を始める(オープン契機)。init が生成手順の最後に 1 回だけ呼ぶ。
+    /// もう 1 つの提示開始の契機であるファイル切替(`performFileSwitch`)と並べてここに置く。
+    /// 文書無しの窓は最初の切替で提示を始めるので、比較基準(git 状態にも効く)だけを当てる。
+    func beginInitialPresentation(at fileURL: URL?, overrides cliOverrides: CLIDisplayOverrides) {
+        guard let fileURL else { return applyCLIDisplay(cliOverrides) }
+        // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
+        references.warm(forFileAt: fileURL)
+        // 直接開いた場合も、切替と同じく保存済みのソース表示モードを復元する。CLI から
+        // --source/--preview/--diff が指定された場合はそちらを優先し、保存値は書き換えない
+        // (この起動限りの上書き)。上書きの適用は applyCLIDisplay に寄せる。既に開いている
+        // ウィンドウを指定して開き直した経路(ViewerWindowManager.openViewer)と同じ降格規則を通すため。
+        applyCLIDisplay(cliOverrides)
+        if cliOverrides.mode == nil {
+            documentPresenter.applyRestoredDisplayMode(for: fileURL)
+        }
+        // 倍率とスクロール位置の保存値を読むのはここと performFileSwitch だけ。
+        // 表示モードのキーから引くため、applyDisplayMode の後に呼ぶこと。
+        beginPresentingDocument(at: fileURL)
+        sidebar.recordHistory()
     }
 
     /// switchFile と履歴適用が共有するファイル切替の実処理。

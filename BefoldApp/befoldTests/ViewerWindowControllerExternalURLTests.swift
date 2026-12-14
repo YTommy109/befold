@@ -32,7 +32,7 @@ struct ViewerWindowControllerExternalURLTests {
         defer { controller.close() }
 
         controller.references.handleOpenReference(href: "https://example.com", disposition: .currentTab)
-        await controller.references.coordinator.pendingOpenReferenceTask?.value
+        await controller.references.pendingOpenReferenceTask?.value
 
         #expect(opened.get().map(\.absoluteString) == ["https://example.com"])
     }

@@ -52,8 +52,8 @@ struct ViewerWindowPresentationEntryPointTests {
             // ViewerDocumentPresenter への委譲 1 行。委譲は契機ではないが、契機と同じ名前で
             // 呼ぶことで「入口はこの名前だけ」を保つ。
             "ViewerWindowController.swift": 1,
-            "ViewerWindowAssembler.swift": 1, // openInitialDocument(オープン契機。TASK-953 で init から移した)
-            "ViewerWindowController+FileNavigation.swift": 1, // performFileSwitch(ファイル切替)
+            // beginInitialPresentation(オープン)と performFileSwitch(ファイル切替)。
+            "ViewerWindowController+FileNavigation.swift": 2,
         ]
         #expect(try Self.callSites(of: "beginPresentingDocument") == expected)
     }

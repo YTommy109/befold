@@ -30,7 +30,7 @@ struct ViewerWindowControllerRefResolutionTests {
         // utils.swift は書かれた相対位置(/mock/docs/utils.swift)には存在せず、
         // 追跡ファイルの実体(/mock/src/utils.swift)だけが存在する状態にする。
         // git サフィックス一致でのみ解決でき、かつ一致先は実在するという経路。
-        controller.references.coordinator.resolver = TrackedPathResolver(
+        controller.references.resolver = TrackedPathResolver(
             fileReader: InMemoryFileReader(files: [base.path: "# doc", tracked.path: "// utils"]),
             gitIndex: FakeGitIndex(tracked: tracked)
         )
@@ -61,7 +61,7 @@ struct ViewerWindowControllerRefResolutionTests {
         )
         defer { controller.close() }
         // 相対解決では見つからないパスを渡し、必ず git 索引フォールバックへ入らせる。
-        controller.references.coordinator.resolver = TrackedPathResolver(
+        controller.references.resolver = TrackedPathResolver(
             fileReader: InMemoryFileReader(files: [base.path: "# doc"]),
             gitIndex: ThreadRecordingGitIndex(wasMainThread: wasMainThread)
         )
@@ -91,13 +91,13 @@ struct ViewerWindowControllerRefResolutionTests {
         )
         defer { controller.close() }
         // 相対解決では見つからないパスを渡し、必ず git 索引フォールバックへ入らせる。
-        controller.references.coordinator.resolver = TrackedPathResolver(
+        controller.references.resolver = TrackedPathResolver(
             fileReader: InMemoryFileReader(files: [base.path: "# doc"]),
             gitIndex: ThreadRecordingGitIndex(wasMainThread: wasMainThread)
         )
 
         controller.references.handleOpenReference(href: "utils.swift", disposition: .currentTab)
-        await controller.references.coordinator.pendingOpenReferenceTask?.value
+        await controller.references.pendingOpenReferenceTask?.value
 
         #expect(wasMainThread.get() == false, "git 索引を MainActor 上で触っている")
     }
@@ -124,7 +124,7 @@ struct ViewerWindowControllerRefResolutionTests {
         )
         defer { controller.close() }
         // 相対解決では見つからず、git 追跡ファイルのサフィックス一致でのみ解決できる状態。
-        controller.references.coordinator.resolver = TrackedPathResolver(
+        controller.references.resolver = TrackedPathResolver(
             fileReader: InMemoryFileReader(files: [base.path: "# doc", tracked.path: "// utils"]),
             gitIndex: FakeGitIndex(tracked: tracked)
         )
@@ -132,7 +132,7 @@ struct ViewerWindowControllerRefResolutionTests {
         let resolved = await controller.references.resolveReferences(["utils.swift"])["utils.swift"]
         // disposition: .newWindow でクリックすると、開く先の URL がそのまま観測できる。
         controller.references.handleOpenReference(href: "utils.swift", disposition: .newWindow)
-        await controller.references.coordinator.pendingOpenReferenceTask?.value
+        await controller.references.pendingOpenReferenceTask?.value
 
         #expect(resolved == tracked.path)
         #expect(openedInNewWindow.map(\.path) == [tracked.path])
@@ -140,7 +140,7 @@ struct ViewerWindowControllerRefResolutionTests {
         let unresolved = await controller.references.resolveReferences(["nope.swift"])
         #expect(unresolved.isEmpty)
         controller.references.handleOpenReference(href: "nope.swift", disposition: .newWindow)
-        await controller.references.coordinator.pendingOpenReferenceTask?.value
+        await controller.references.pendingOpenReferenceTask?.value
         #expect(openedInNewWindow.map(\.path) == [tracked.path])
     }
 }
