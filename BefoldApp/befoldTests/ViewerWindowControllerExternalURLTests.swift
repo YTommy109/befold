@@ -31,8 +31,8 @@ struct ViewerWindowControllerExternalURLTests {
         let controller = makeController(opened: opened, prefix: "OpenExternal")
         defer { controller.close() }
 
-        controller.handleOpenReference(href: "https://example.com", disposition: .currentTab)
-        await controller.referenceCoordinator.pendingOpenReferenceTask?.value
+        controller.references.handleOpenReference(href: "https://example.com", disposition: .currentTab)
+        await controller.references.coordinator.pendingOpenReferenceTask?.value
 
         #expect(opened.get().map(\.absoluteString) == ["https://example.com"])
     }
@@ -50,7 +50,7 @@ struct ViewerWindowControllerExternalURLTests {
         // まだ解放されず、前提(解放済み)が成り立たない。
         autoreleasepool {
             let controller = makeController(opened: opened, prefix: "OpenExternalReleased")
-            actions = controller.referenceActions
+            actions = controller.references.actions
             releasedController = controller
             controller.close()
         }

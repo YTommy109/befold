@@ -27,15 +27,15 @@ extension ViewerWindowController: ViewerRendererDelegate {
     }
 
     func renderer(_: ViewerRenderer, didActivateReference href: String, disposition: OpenDisposition) {
-        handleOpenReference(href: href, disposition: disposition)
+        references.handleOpenReference(href: href, disposition: disposition)
     }
 
     func renderer(_: ViewerRenderer, didRequestContextMenuFor href: String) {
-        referenceCoordinator.handleContextMenu(href: href)
+        references.coordinator.handleContextMenu(href: href)
     }
 
     func renderer(_: ViewerRenderer, resolveReferences paths: [String]) async -> [String: String] {
-        await resolveReferences(paths)
+        await references.resolveReferences(paths)
     }
 
     func rendererDidRequestMoreLines(_: ViewerRenderer) async -> LoadMoreLinesResult? {

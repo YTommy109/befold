@@ -5,7 +5,8 @@ import SwiftUI
 /// ビューアウィンドウの部品を作り、配線を張る組み立て役。
 ///
 /// `ViewerWindowController` の init が踏む各工程の**中身**だけをここへ集める。
-/// **工程どうしの順序制約は init 側に残す**（順序をここへ束ねると、init を読んでも
+/// **工程どうしの順序制約は init 側に残す**（例外は 1 つの関数の中で順序が完結する
+/// `openInitialDocument` で、文書を開いて提示を始めるまでをまとめて持つ）（順序をここへ束ねると、init を読んでも
 /// ウィンドウ生成手順が追えなくなる）。したがってここに置く関数はどれも
 /// 「呼ばれた時点の状態だけを見て 1 つの部品を作る / 1 本の配線を張る」形にしてある。
 ///
@@ -32,17 +33,42 @@ enum ViewerWindowAssembler {
     ///    いれば同じ結果が返り、applyRows のガードが反映ごと畳む
     /// 3. 読み込みのコールバックを配線してから開く(開いた直後の通知を取り落とさない)。
     ///    文書を持たずに開いた窓は、配線だけ済ませて開かない(最初の切替が `openDocument` を呼ぶ)
+    /// 4. 提示を始める(オープン契機)。CLI の上書きを当て、指定が無ければ記憶済みの表示モードを
+    ///    復元してから、倍率とスクロール位置の保存値を読む(表示モードのキーから引くため、この順)
+    ///
+    /// 提示開始の順序はこの関数の中で完結するので、init の工程順とは独立している
+    /// (init はこの 1 呼び出しを生成手順の最後に置くだけ)。
     static func openInitialDocument(
         for controller: ViewerWindowController, at fileURL: URL?,
         adopting initialListing: SidebarListingSeed?,
-        expanding initialExpansion: [String: URL]
+        expanding initialExpansion: [String: URL],
+        overrides cliOverrides: CLIDisplayOverrides
     ) {
         controller.sidebar.attach(
             to: controller, adopting: initialListing, expanding: initialExpansion
         )
         controller.sidebar.refreshFileList()
         wireStoreCallbacks(for: controller)
-        if let fileURL { controller.documentPresenter.openDocument(fileURL) }
+        // 文書無しの窓は最初の切替で提示を始める。比較基準(git 状態にも効く)だけはここで当てる。
+        guard let fileURL else {
+            controller.applyCLIDisplay(cliOverrides)
+            return
+        }
+        controller.documentPresenter.openDocument(fileURL)
+        // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
+        controller.references.coordinator.warm(forFileAt: fileURL)
+        // 直接開いた場合も、切替(performFileSwitch)と同じく保存済みのソース表示モードを復元する。
+        // CLI から --source/--preview/--diff が指定された場合はそちらを優先し、保存値は書き換えない(この起動限りの上書き)。
+        // 上書きの適用は applyCLIDisplay に寄せる。既に開いているウィンドウを指定して
+        // 開き直した経路(ViewerWindowManager.openViewer)と同じ降格規則を通すため。
+        controller.applyCLIDisplay(cliOverrides)
+        if cliOverrides.mode == nil {
+            controller.documentPresenter.applyRestoredDisplayMode(for: fileURL)
+        }
+        // 提示開始(オープン)。倍率とスクロール位置の保存値を読むのはここと performFileSwitch だけ。
+        // 表示モードのキーから引くため、applyDisplayMode の後に呼ぶこと。
+        controller.beginPresentingDocument(at: fileURL)
+        controller.sidebar.recordHistory()
     }
 
     /// ツールバーを作って取り付ける。**種別が持たないなら作らない**(TASK-593.2)。

@@ -101,7 +101,7 @@ final class ViewerDocumentPresenter {
     }
 
     /// **窓がその文書を提示し始めるとき**に、ファイル単位の保存値・記憶をこの窓のライブ値へ読み込む。
-    /// 呼んでよいのはオープン（init）とファイル切替（performFileSwitch）だけ
+    /// 呼んでよいのはオープン（`ViewerWindowAssembler.openInitialDocument`）とファイル切替（performFileSwitch）だけ
     /// （ADR 0002「文書の状態の規則」1）。生きている窓が再ロードのついでにここを通ると、
     /// 他窓が保存した倍率・位置を拾って勝手に動く（TASK-388）。リネームでも呼ばない
     /// （引き継ぐのは保存値ではなくライブ値。表示モードが同じ理由で読まない = TASK-369）。

@@ -59,7 +59,7 @@ extension ViewerWindowController {
             presentationIntent.present(.file)
             return sidebar.syncAfterSwitch(to: newURL)
         }
-        referenceCoordinator.warm(forFileAt: newURL)
+        references.coordinator.warm(forFileAt: newURL)
         switch performFileSwitch(to: newURL) {
         case .switched:
             sidebar.syncAfterSwitch(to: newURL)
@@ -77,7 +77,7 @@ extension ViewerWindowController {
     @discardableResult
     func performFileSwitch(to newURL: URL) -> FileSwitchOutcome {
         guard source.fileExists(at: newURL) else {
-            presentReferenceNotFound(url: newURL)
+            references.presentNotFound(url: newURL)
             return .failed
         }
         let oldURL = fileURL

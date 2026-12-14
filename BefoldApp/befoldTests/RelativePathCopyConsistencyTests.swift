@@ -28,7 +28,7 @@ struct RelativePathCopyConsistencyTests {
         )
         let target = URL(fileURLWithPath: "/tmp/repo/src/a.swift")
 
-        let fromReferenceMenu = fixture.controller.referenceMenu.relativePathForCopy(target)
+        let fromReferenceMenu = fixture.controller.references.menu.relativePathForCopy(target)
 
         #expect(fromReferenceMenu == "src/a.swift")
         #expect(fromReferenceMenu == model.pathBase.relativePathForCopy(target))
@@ -43,7 +43,7 @@ struct RelativePathCopyConsistencyTests {
         model.pathBase.baseDirectory = nil
         let target = URL(fileURLWithPath: "/tmp/RelativePathCopyConsistencyTests/sub/a.swift")
 
-        let fromReferenceMenu = fixture.controller.referenceMenu.relativePathForCopy(target)
+        let fromReferenceMenu = fixture.controller.references.menu.relativePathForCopy(target)
 
         #expect(fromReferenceMenu == "sub/a.swift")
         #expect(fromReferenceMenu == model.pathBase.relativePathForCopy(target))
