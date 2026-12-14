@@ -79,7 +79,7 @@ struct GitStatusStoreTests {
             lock.unlock()
             onCall?(calls)
             // この足止めの解除は「git 実行の模した遅さ」ではなく、2 本目の要求が
-            // MainActor の順番待ちを経て secondRootResolved を開くまでの時間に支配される。
+            // MainActor の順番待ちを経て合流する(または git を呼ぶ)までの時間に支配される。
             // 壁時計の上限を付けると、その上限が輻輳を測って誤検知する(TASK-619 は 60 秒で
             // 落ち、300 秒へ延ばしても TSan の run は 363 秒かかった)。上限は持たない(ADR 0012)。
             block?.waitUntilOpen()
@@ -228,35 +228,37 @@ struct GitStatusStoreTests {
     ///
     /// 競合は固定 sleep ではなくゲートで決定的に組み立てる:
     /// 1. 1 本目を発行し、reader の中で足止めする(この時点で in-flight 登録は済んでいる)。
-    /// 2. 2 本目のルート解決完了をゲートで待つ。2 本目のメインアクターへの復帰は
-    ///    この時点で既に enqueue されており、足止め解除後に走る 1 本目の完了より先に処理される。
+    /// 2. 2 本目が実行中の取得へ合流したことを、ストアの合流通知で待つ。
+    ///    ルート解決の完了では代用できない。2 本目がメインアクターへ戻って inFlight を確かめる前に
+    ///    1 本目が完了すると、合流先が消えて git が 2 回走る(TSan で実際に落ちた / TASK-956)。
     /// 3. 足止めを解除し、両方の完了を待つ。畳み込みが効いていれば reader は 1 回しか呼ばれない。
+    ///    畳み込みが壊れると合流通知の代わりに 2 回目の reader 呼び出しが来るので、そこでも 2 を
+    ///    抜けて callCount の検査で落ちる(通知だけを待つと、回帰したときに落ちずに止まる)。
     @Test("同一ルートへの同時要求は git 実行 1 回に畳み込まれる", testTimeLimit())
     func foldsConcurrentRequestsForSameRoot() async {
         let readerEntered = AsyncGate()
-        let secondRootResolved = AsyncGate()
+        let secondJoined = AsyncGate()
         let release = BlockingGate()
         // 途中で抜けても reader を走らせている専用スレッドを残さない。
         defer { release.open() }
         let reader = FakeReader(
             results: [snapshot(modifiedStatus)],
-            onCall: { _ in readerEntered.open() },
+            onCall: { calls in
+                if calls == 1 { readerEntered.open() }
+                if calls == 2 { secondJoined.open() }
+            },
             block: release
         )
-        let rootResolutions = LockedBox(0)
         let store = GitStatusStore(
             reader: reader,
-            resolveRepositoryRoot: { _ in
-                rootResolutions.update { $0 += 1 }
-                if rootResolutions.get() == 2 { secondRootResolved.open() }
-                return testRepositoryRoot
-            }
+            resolveRepositoryRoot: { _ in testRepositoryRoot },
+            didJoinInFlight: { secondJoined.open() }
         )
 
         let first = Task { await store.statuses(forDirectoryAt: directory, target: .defaultBranch).statuses }
         await readerEntered.wait()
         let second = Task { await store.statuses(forDirectoryAt: directory, target: .defaultBranch).statuses }
-        await secondRootResolved.wait()
+        await secondJoined.wait()
         release.open()
 
         #expect(await first.value == modifiedStatus)
@@ -271,28 +273,32 @@ struct GitStatusStoreTests {
     @Test("基準が違えば同時要求でも git 実行は畳み込まれない", testTimeLimit())
     func doesNotFoldRequestsWithDifferentTargets() async {
         let readerEntered = AsyncGate()
-        let secondRootResolved = AsyncGate()
+        // 2 本目が(合流せずに)git を呼んだことを待つ。1 本目の足止め中に 2 本目が reader へ
+        // 入れば、両者が重なっていたことの証明になる(TASK-956)。
+        let secondReaderEntered = AsyncGate()
         let release = BlockingGate()
         defer { release.open() }
         let reader = FakeReader(
             results: [snapshot(modifiedStatus)],
-            onCall: { _ in readerEntered.open() },
+            onCall: { calls in
+                if calls == 1 { readerEntered.open() }
+                if calls == 2 { secondReaderEntered.open() }
+            },
             block: release
         )
-        let rootResolutions = LockedBox(0)
         let store = GitStatusStore(
             reader: reader,
-            resolveRepositoryRoot: { _ in
-                rootResolutions.update { $0 += 1 }
-                if rootResolutions.get() == 2 { secondRootResolved.open() }
-                return testRepositoryRoot
+            resolveRepositoryRoot: { _ in testRepositoryRoot },
+            didJoinInFlight: {
+                Issue.record("基準の違う要求が実行中の取得へ合流した")
+                secondReaderEntered.open() // 待ちを解いて止まらずに落とす
             }
         )
 
         let first = Task { await store.statuses(forDirectoryAt: directory, target: .parentBranch).statuses }
         await readerEntered.wait()
         let second = Task { await store.statuses(forDirectoryAt: directory, target: .head).statuses }
-        await secondRootResolved.wait()
+        await secondReaderEntered.wait()
         release.open()
 
         _ = await first.value

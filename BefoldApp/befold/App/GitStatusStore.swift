@@ -81,13 +81,22 @@ final class GitStatusStore {
     /// 無効化実装で、注入し忘れたテストが実リポジトリを開かないことを保証する。
     @ObservationIgnored
     private let resolveRepositoryRoot: @Sendable (URL) -> URL?
+    /// 要求が実行中の取得(`inFlight`)へ合流した直後に呼ぶ。本番では何もしない。
+    ///
+    /// テストが「2 本目が合流した」ことを待ってから 1 本目を完了させるためにある。外から見える
+    /// 状態(ルート解決が終わった等)で代用すると、2 本目が inFlight を確かめる前に 1 本目が
+    /// 完了して inFlight を消す順序を排除できず、TSan の遅さで畳み込みのテストが落ちた(TASK-956)。
+    @ObservationIgnored
+    private let didJoinInFlight: @MainActor () -> Void
 
     init(
         reader: any GitStatusReading = GitStatusReader(),
-        resolveRepositoryRoot: @escaping @Sendable (URL) -> URL? = { _ in nil }
+        resolveRepositoryRoot: @escaping @Sendable (URL) -> URL? = { _ in nil },
+        didJoinInFlight: @escaping @MainActor () -> Void = {}
     ) {
         self.reader = reader
         self.resolveRepositoryRoot = resolveRepositoryRoot
+        self.didJoinInFlight = didJoinInFlight
     }
 
     /// directory が属するリポジトリの状態を取得する。git 管理外・取得失敗なら空を返す。
@@ -133,7 +142,10 @@ final class GitStatusStore {
     /// ルート単位のスナップショットを取り直す。取得できなければ(git を動かせなければ)nil。
     private func snapshot(forRepositoryAt root: URL, target: GitComparisonTarget) async -> GitStatusSnapshot? {
         let key = Key(root: root.normalizedPathKey, target: target)
-        if let running = inFlight[key] { return await running.value }
+        if let running = inFlight[key] {
+            didJoinInFlight()
+            return await running.value
+        }
         let reader = reader
         let task = Task<GitStatusSnapshot?, Never> {
             await withBlockingWork { reader.status(forRepositoryAt: root, target: target) }
