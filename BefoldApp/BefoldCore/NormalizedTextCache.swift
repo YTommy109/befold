@@ -1,9 +1,8 @@
-import CryptoKit
 import Foundation
 
 /// NormalizedTextCache の初期化時に発生しうるエラー。
 public enum NormalizedTextCacheError: Error, Sendable {
-    /// ファイルサイズが maxFileSizeBytes を超えている。
+    /// ファイルサイズが行指向テキストの上限(`LoadHost.sizeLimit(for: .chunkedText)`)を超えている。
     case fileTooLarge
 }
 
@@ -12,14 +11,13 @@ public enum NormalizedTextCacheError: Error, Sendable {
 /// 改行正規化・行頭インデックス化は ensureNormalized で必要な範囲だけ増分的に行える。
 /// normalizeFully: true(既定)の場合は従来どおり初期化時点で全量を正規化する。
 public struct NormalizedTextCache: Sendable {
-    public static let maxFileSizeBytes = 100 * 1024 * 1024
-
     /// 増分正規化1回あたりの処理バイト数(小さすぎる呼び出しの繰り返しを避けつつ、
     /// 先頭チャンク描画に必要な範囲だけを正規化できる程度の粒度にする)。
     static let normalizationWindowBytes = 2 * 1024 * 1024
 
     /// ファイル全体の SHA256 に基づくハッシュ。ライブリロード時の同一内容スキップ
-    /// (ViewerStore)専用で、静的1回読込(oneShotLoad: true)では計算自体を省略し nil になる。
+    /// (ViewerStore)専用で、hash を読まないホストでは計算自体を省略し nil になる
+    /// (`LoadHost.contentHash(of:)`)。
     public let dataHash: Int?
 
     /// 正規化済みバイト列(改行コードは LF に統一済み)。normalizeFully: false の場合、
@@ -57,23 +55,14 @@ public struct NormalizedTextCache: Sendable {
     /// 生データをデコードし、正規化・行分割を行う。normalizeFully: false の場合、
     /// 呼び出し元が ensureNormalized で必要な範囲だけ追加正規化するまで、
     /// 正規化・行分割は行わない(先頭チャンクしか使わない読込でのピークメモリ・CPU を抑えるため)。
-    /// oneShotLoad: true の場合、ライブリロードの同一内容スキップにしか使わない dataHash の
-    /// SHA256 計算を省略し(dataHash は nil になる)、エンコーディング判定のフォールバックも
-    /// 全データではなく TextEncoding.oneShotFallbackScanBytes に制限する(QuickLook 等の
-    /// 1回描画のみのホストで 100MB 級ファイルの全量スキャンを避けるため)。
-    public init(data: Data, normalizeFully: Bool = true, oneShotLoad: Bool = false) throws {
-        if data.count > Self.maxFileSizeBytes {
+    /// hash の計算と文字コード判定の走査量は `host` から決める(`LoadHost` を参照)。
+    /// host に既定値を置かないのは、渡し忘れたホストが黙ってアプリ扱いになるのを防ぐため。
+    public init(data: Data, normalizeFully: Bool = true, host: LoadHost) throws {
+        if data.count > host.sizeLimit(for: .chunkedText) {
             throw NormalizedTextCacheError.fileTooLarge
         }
 
-        if oneShotLoad {
-            dataHash = nil
-        } else {
-            let hash = SHA256.hash(data: data)
-            dataHash = hash.withUnsafeBytes { buffer in
-                buffer.load(as: Int.self)
-            }
-        }
+        dataHash = host.contentHash(of: data)
 
         if data.isEmpty {
             normalizedBytes = []
@@ -86,8 +75,7 @@ public struct NormalizedTextCache: Sendable {
             return
         }
 
-        let fallbackScanLimit = oneShotLoad ? TextEncoding.oneShotFallbackScanBytes : nil
-        guard let detected = TextEncoding.detectAndDecodeText(data, fallbackScanLimit: fallbackScanLimit),
+        guard let detected = TextEncoding.detectAndDecodeText(data, fallbackScanLimit: host.encodingFallbackScanLimit),
               !detected.text.isEmpty || data.count == detected.bomLength
         else {
             throw TextEncodingError.decodeFailed

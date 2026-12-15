@@ -99,7 +99,7 @@ struct ViewerStoreBinaryContentTests {
         let reader = InMemoryFileReader()
         reader.setDataFile(Data([0x89]), at: file)
         reader.setBinary(true, at: file)
-        reader.setSize(ContentLoader.maxFileSizeBytes + 1, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .binary) + 1, at: file)
 
         let store = makeSource(reader: reader)
         await openAndLoad(store, file)
@@ -129,7 +129,7 @@ struct ViewerStoreBinaryContentTests {
     }
 
     /// PDF/画像は NormalizedTextCache を作らないため、同一内容スキップの hash は
-    /// LoadedContent が運ぶ。これが nil に戻ると、内容が 1 バイトも変わらない
+    /// `Outcome` の `.image` / `.pdf` が運ぶ。これが nil に戻ると、内容が 1 バイトも変わらない
     /// ウォッチャイベント(mtime/xattr の更新、同ディレクトリの変化)のたびに
     /// contentRevision が増えてフル再描画が走り、描画面が作り直されて画面がちらつく
     /// (Issue #608)。
@@ -160,15 +160,15 @@ struct ViewerStoreBinaryContentTests {
     }
 
     /// 拒否された読み込みに hash を与えると、content がどちらも空なので hash が一致し、
-    /// 拒否理由の変化が同一内容スキップに握り潰される。LoadedContent.contentHash を
-    /// 「読み込みに成功したときだけ non-nil」に保つ約束が破れたら、このテストが落ちる。
+    /// 拒否理由の変化が同一内容スキップに握り潰される。今は拒否の case(`.rejected`)が
+    /// hash を持てない形で守っているが、その形が崩れたらこのテストが落ちる。
     @Test
     func rejectReasonTransitionIsNotSkipped() async {
         let file = URL(fileURLWithPath: "/files/transition.png")
         let reader = InMemoryFileReader()
         reader.setDataFile(Data([0x89]), at: file)
         reader.setBinary(true, at: file)
-        reader.setSize(ContentLoader.maxFileSizeBytes + 1, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .binary) + 1, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         let store = makeSource(reader: reader, onChangeBox: onChangeBox)

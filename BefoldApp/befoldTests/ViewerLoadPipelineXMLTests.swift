@@ -21,7 +21,6 @@ struct ViewerLoadPipelineXMLTests {
             resolved: url,
             fileType: fileType,
             fileReader: fileReader,
-            contentLoader: ContentLoader(fileReader: fileReader),
             chunkedReaderFactory: chunkedReaderFactory,
             isPDFReadable: PDFDataProbe.isReadable
         )
@@ -51,15 +50,14 @@ struct ViewerLoadPipelineXMLTests {
             "/tmp/law.xsl": stylesheet,
         ])
 
-        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
 
-        guard case let .full(loaded, _) = outcome else {
-            Issue.record("full outcome を期待したが \(outcome) だった")
+        guard case let .text(text, _, _) = outcome else {
+            Issue.record("text outcome を期待したが \(outcome) だった")
             return
         }
-        #expect(loaded.rejectReason == nil)
         // 打ち切られていれば末尾の閉じタグが欠ける = XSLT 変換が必ず失敗する。
-        #expect(loaded.content.hasSuffix("</root>\n"))
+        #expect(text.hasSuffix("</root>\n"))
     }
 
     @Test("XSL を解決できない XML は従来どおりチャンク読み込みで段階描画する")
@@ -67,7 +65,7 @@ struct ViewerLoadPipelineXMLTests {
         let url = URL(fileURLWithPath: "/tmp/plain.xml")
         let fileReader = InMemoryFileReader(files: [url.path: longXML()])
 
-        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
 
         guard case let .chunked(_, _, _, isAtEnd) = outcome else {
             Issue.record("chunked outcome を期待したが \(outcome) だった")
@@ -87,13 +85,13 @@ struct ViewerLoadPipelineXMLTests {
             + "</Law>\n"
         let fileReader = InMemoryFileReader(files: [url.path: xml])
 
-        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
 
-        guard case let .full(loaded, _) = outcome else {
-            Issue.record("full outcome を期待したが \(outcome) だった")
+        guard case let .text(text, _, _) = outcome else {
+            Issue.record("text outcome を期待したが \(outcome) だった")
             return
         }
-        #expect(loaded.content.hasSuffix("</Law>\n"))
+        #expect(text.hasSuffix("</Law>\n"))
     }
 
     @Test("10MB を超える XML も XSL があれば全量読み込みになる")
@@ -101,36 +99,42 @@ struct ViewerLoadPipelineXMLTests {
         let url = URL(fileURLWithPath: "/tmp/large-law.xml")
         // 非行指向テキストの上限(10MB)は超えるが XSLT 変換の上限(20MB)には収まる規模。
         let body = String(
-            repeating: "  <item>x</item>\n", count: ContentLoader.maxTextFileSizeBytes / 12
+            repeating: "  <item>x</item>\n", count: LoadHost.app.sizeLimit(for: .wholeText) / 12
         )
         let fileReader = InMemoryFileReader(files: [
             url.path: "<?xml version=\"1.0\"?>\n<root>\n" + body + "</root>\n",
             "/tmp/large-law.xsl": stylesheet,
         ])
 
-        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
 
-        guard case let .full(loaded, _) = outcome else {
-            Issue.record("full outcome を期待したが \(outcome) だった")
+        guard case .text = outcome else {
+            Issue.record("text outcome を期待したが \(outcome) だった")
             return
         }
-        #expect(loaded.rejectReason == nil)
     }
 
-    @Test("XSLT 変換の上限は本体だけに効き、QuickLook は従来の上限のまま")
-    func xmlTransformLimitAppliesToMainAppOnly() {
-        #expect(
-            ViewerLoadPipeline.fullLoadSizeLimit(fileType: .xml, oneShotLoad: false)
-                == ContentLoader.maxXMLTransformSizeBytes
+    /// QuickLook は appex のメモリに収めるため、変換表示の上限が全量テキストと同じ 2MB のまま。
+    /// 同じ XML でも、本体は全量読み込み(変換表示)、QuickLook はチャンク読み込み(ソース表示)になる。
+    @Test("XSLT 変換の上限は本体だけに効き、QuickLook は 2MB を超える XML をチャンクで読む")
+    func xmlTransformLimitAppliesToMainAppOnly() async {
+        let url = URL(fileURLWithPath: "/tmp/mid-law.xml")
+        // 1 行 17 バイト × 上限バイト数 / 16 で、QuickLook の上限をわずかに超える規模にする。
+        let body = String(
+            repeating: "  <item>x</item>\n", count: LoadHost.quickLook.sizeLimit(for: .xmlTransform) / 16
         )
-        #expect(
-            ViewerLoadPipeline.fullLoadSizeLimit(fileType: .xml, oneShotLoad: true)
-                == ContentLoader.maxOneShotTextFileSizeBytes
-        )
-        #expect(
-            ViewerLoadPipeline.fullLoadSizeLimit(fileType: .html, oneShotLoad: false)
-                == ContentLoader.maxTextFileSizeBytes
-        )
+        let fileReader = InMemoryFileReader(files: [
+            url.path: "<?xml version=\"1.0\"?>\n<root>\n" + body + "</root>\n",
+            "/tmp/mid-law.xsl": stylesheet,
+        ])
+
+        let app = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
+        let quickLook = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .quickLook)
+
+        guard case .text = app, case .chunked = quickLook else {
+            Issue.record("本体は text、QuickLook は chunked を期待したが \(app) / \(quickLook) だった")
+            return
+        }
     }
 
     @Test("全量読み込みの上限を超える XML は XSL があってもチャンク読み込みのまま")
@@ -138,14 +142,14 @@ struct ViewerLoadPipelineXMLTests {
         let url = URL(fileURLWithPath: "/tmp/huge.xml")
         // 1 行 17 バイト × 上限バイト数 / 16 で、上限をわずかに超える規模にする。
         let body = String(
-            repeating: "  <item>x</item>\n", count: ContentLoader.maxXMLTransformSizeBytes / 16
+            repeating: "  <item>x</item>\n", count: LoadHost.app.sizeLimit(for: .xmlTransform) / 16
         )
         let fileReader = InMemoryFileReader(files: [
             url.path: "<?xml version=\"1.0\"?>\n<root>\n" + body + "</root>\n",
             "/tmp/huge.xsl": stylesheet,
         ])
 
-        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader))
+        let outcome = await ViewerLoadPipeline.load(inputs(url, .xml, fileReader), host: .app)
 
         guard case .chunked = outcome else {
             Issue.record("chunked outcome を期待したが \(outcome) だった")

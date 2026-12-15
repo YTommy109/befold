@@ -7,8 +7,8 @@ declare global {
       TEST_MIGRATIONS: D1Migration[]
       /** 対応ファイルタイプ表のずれ検知に使う BefoldCore のソース。 */
       TEST_FILE_TYPE_SWIFT: string
-      TEST_CONTENT_LOADER_SWIFT: string
-      TEST_NORMALIZED_TEXT_CACHE_SWIFT: string
+      /** サイズ上限の表（LoadHost.sizeLimit(for:)）。 */
+      TEST_LOAD_HOST_SWIFT: string
       /** ショートカット表のずれ検知に使う、メインメニュー定義とその参照先の定数。 */
       TEST_MAIN_MENU_BUILDER_SWIFT: string
       TEST_BOOKMARK_SHORTCUT_SWIFT: string

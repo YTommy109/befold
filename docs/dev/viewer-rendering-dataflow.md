@@ -51,9 +51,9 @@ code(language:) / xml`）。plaintext は独立ケースではなく `.code(lang
 
 | 分類 | 対象 | 読込方法 | サイズ上限 |
 |---|---|---|---|
-| バイナリ | image / pdf | image は `ContentLoader.load` で base64 → `.full`、pdf は `ContentLoader.loadData` で `Data` → `.binary` | 50MB |
-| 非行指向テキスト | mmd / svg / html | 全量読込 → `.full` | 10MB（QuickLook 1 回描画時は 2MB） |
-| 行指向テキスト | csv / code / markdown / xml | `StringChunkReader` で先頭チャンク → `.chunked` | 100MB（`NormalizedTextCache.maxFileSizeBytes`。超過時は `fileTooLarge` で reject） |
+| バイナリ | image / pdf | image は base64 → `.image`、pdf は `Data` のまま → `.pdf` | 50MB |
+| 非行指向テキスト | mmd / svg / html | 全量読込 → `.text` | 10MB（QuickLook 1 回描画時は 2MB） |
+| 行指向テキスト | csv / code / markdown / xml | `StringChunkReader` で先頭チャンク → `.chunked` | 100MB（超過時は `.rejected(fileTooLarge)`） |
 
 ## viewer.html の JS 分岐
 

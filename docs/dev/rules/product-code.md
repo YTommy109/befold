@@ -103,7 +103,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 - **純粋関数抽出**: メソッドが「状態の計算」と「状態の適用（副作用）」を混在させている場合、
   計算部分を戻り値を返す純粋関数に切り出し、呼び出し元で結果を適用する。
   テスタビリティが向上し、同じ計算ロジックを複数の経路で再利用できる
-  （例: `ContentLoader.load(from:fileType:)` → `LoadedContent` を返す純粋関数、
+  （例: `OneShotRenderer.render(from:url:fileType:)` → `OneShotRender` を返す純粋関数、
   `performZoom(directHTML:script:)` → 変換関数を引数で受け取り 3 アクションの重複を解消）
 - **既存経路が守っていた不変条件を跨ぐ最適化・ショートカット・強制分割を足すときは、
   その経路が保証していた不変条件を全部列挙し、新経路が全部を保存することを確認する**。
@@ -226,12 +226,12 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 - **同一 diff 内の自己整合性**: 単一情報源テーブルへのエントリ追加・共通関数の新設を含む diff では、
   **その同じ diff 内の全コードが新設した情報源を使っているか** をセルフレビューで照合する。
   「テーブルに登録したが、同じ PR の別ファイルでは自前実装している」は、既存コードとの重複と
-  同じ違反である。同様に、ある制約を表す既存の定数（`maxTextFileSizeBytes` 等）が存在するとき、
-  同じ制約を意図する新規コードで別の定数（`maxFileSizeBytes` 等）を参照するのは
+  同じ違反である。同様に、ある制約を表す既存の情報源（サイズ上限なら `LoadHost.sizeLimit(for:)` の表）
+  が存在するとき、同じ制約を意図する新規コードで別の定数を参照するのは
   「同じ知識の二重表現」であり違反とする
   （`decodeText` をテーブル登録した同じ diff で別の関数が自前デコードしていた実例、
-  テキストファイルサイズ上限に汎用の `maxFileSizeBytes` を使い `maxTextFileSizeBytes` と
-  不整合を起こした実例）
+  テキストファイルサイズ上限にバイナリ用の汎用上限を使い、テキスト用の上限と
+  不整合を起こした実例。上限はその後 TASK-949 で 1 つの表にまとめた）
 - **言語・レイヤをまたぐ定数**（Swift ↔ viewer の JS、Swift ↔ ビルド設定 `project.yml`／
   Info.plist、Swift ↔ シェル等、コンパイラが同一性を保証できない境界をまたぐ定数）は
   避けられない場合のみ二重定義し、(1) **両方の定義箇所**に対応相手を示すコメント

@@ -76,7 +76,7 @@ public final class OneShotRenderer {
     }
 
     /// ViewerLoadPipeline.Outcome を OneShotRender へ変換する純粋ロジック。
-    /// ViewerStore.apply の Outcome 分岐(chunked=先頭チャンク+切り詰め、full=全量+rejectReason)を、
+    /// ViewerStore.apply の Outcome 分岐(chunked=先頭チャンク+切り詰め、それ以外=全量か拒否)を、
     /// 状態遷移を伴わない値変換だけに落とし込んだもの。missing は QuickLook では対象ファイルが
     /// 常に存在するため通常発生しないが、安全側に unsupportedFormat として非対応表示へ倒す。
     public nonisolated static func render(
@@ -99,25 +99,32 @@ public final class OneShotRenderer {
                     failed: false
                 )
             )
-        case let .binary(loaded):
-            // PDF の生データ経路。1 回描画ホスト(QuickLook)は PDF を扱わない
-            // (`FileType.quickLookSupportedExtensions` が `isBinaryContent` を除く)ため
-            // ここへは来ないが、拒否理由だけは落とさずに運ぶ。
-            OneShotRender(
-                content: "", fileType: fileType, filePath: url,
-                rejectReason: loaded.rejectReason ?? .unsupportedFormat,
-                truncation: TruncationState(isTruncated: false, lineCount: 0, failed: false)
-            )
-        case let .full(loaded, _):
-            OneShotRender(
-                content: loaded.content, fileType: fileType, filePath: url,
-                rejectReason: loaded.rejectReason,
-                truncation: TruncationState(isTruncated: false, lineCount: 0, failed: false)
-            )
+        case let .rejected(reason):
+            whole("", reason, url, fileType)
+        case let .text(text, _, _):
+            whole(text, nil, url, fileType)
+        case let .image(base64, _):
+            // 1 回描画ホスト(QuickLook)は画像を扱わない(`FileType.quickLookSupportedExtensions` が
+            // `isBinaryContent` を除く)ためここへは来ないが、来たら本体と同じく base64 を描く。
+            whole(base64, nil, url, fileType)
+        case .pdf:
+            // PDF は PDFView で描くもので、1 回描画の WebView では描けない。上と同じくここへは来ない。
+            whole("", .unsupportedFormat, url, fileType)
         }
     }
 
-    /// ViewerLoadPipeline.load(oneShotLoad: true) で静的に読み込み、viewer.html を構成し、
+    /// 全量か拒否の表示(切り詰め無し)。
+    private nonisolated static func whole(
+        _ content: String, _ rejectReason: RejectReason?, _ url: URL, _ fileType: FileType
+    ) -> OneShotRender {
+        OneShotRender(
+            content: content, fileType: fileType, filePath: url,
+            rejectReason: rejectReason,
+            truncation: TruncationState(isTruncated: false, lineCount: 0, failed: false)
+        )
+    }
+
+    /// ViewerLoadPipeline.load(host: .quickLook) で静的に読み込み、viewer.html を構成し、
     /// 初回描画の完了まで待つ。
     /// - Parameters:
     ///   - url: 表示するファイルの URL。
@@ -143,7 +150,7 @@ public final class OneShotRenderer {
                 chunkedReaderFactory: chunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
             ),
-            oneShotLoad: true,
+            host: .quickLook,
             embedLocalImages: renderer.rendererFeatures.embedImages
         )
         let render = Self.render(from: outcome, url: url, fileType: resolvedFileType)

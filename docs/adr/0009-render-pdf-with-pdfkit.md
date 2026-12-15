@@ -94,9 +94,9 @@ PDFKit を採ると、描画面が 2 枚になる。WKWebView と `PDFView` が�
 ### 読み込み経路と、PDF として開けないデータの扱い
 
 読み込み経路も分けた。**PDF だけ `Data` のまま運ぶ**（`ViewerLoadPipeline.Outcome`
-の `.binary`）。`PDFView` は `Data` を直接受けられ、base64 は約 1.33 倍に膨らむ。
+の `.pdf`）。`PDFView` は `Data` を直接受けられ、base64 は約 1.33 倍に膨らむ。
 画像は `data:` URI として JS へ渡すため base64 のままにする。サイズ上限（50MB）・
-拒否理由・hash の作り方は `ContentLoader.loadData` を共有し、経路が分かれても
+拒否理由・hash の作り方は 1 つの読み込み処理（`ViewerLoadPipeline` の `loadBinary`）を共有し、経路が分かれても
 同じファイルが種別によって違う扱いを受けないようにした。
 
 **PDF として開けないデータは `RejectReason.damagedDocument` で拒否する。**

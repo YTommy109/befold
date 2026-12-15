@@ -16,7 +16,7 @@ struct CLICheckCommandTests {
     @Test("サイズを取得できない超過ファイルを openable と報告しない")
     func fileSizeUnknownOversizedFileIsRejected() async {
         let url = URL(fileURLWithPath: "/tmp/huge.html")
-        let oversized = String(repeating: "a", count: ContentLoader.maxTextFileSizeBytes + 1)
+        let oversized = String(repeating: "a", count: LoadHost.app.sizeLimit(for: .wholeText) + 1)
         let reader = InMemoryFileReader(files: [url.path: oversized])
         reader.setSizeUnknown(true, at: url)
 
@@ -37,8 +37,8 @@ struct CLICheckCommandTests {
         // 4.5M 文字: Shift_JIS で 9MB(上限内)、UTF-8 デコード後は 13.5MB(上限超過)。
         let japanese = String(repeating: "あ", count: 4_500_000)
         let sjis = try #require(japanese.data(using: .shiftJIS))
-        #expect(sjis.count < ContentLoader.maxTextFileSizeBytes)
-        #expect(japanese.utf8.count > ContentLoader.maxTextFileSizeBytes)
+        #expect(sjis.count < LoadHost.app.sizeLimit(for: .wholeText))
+        #expect(japanese.utf8.count > LoadHost.app.sizeLimit(for: .wholeText))
         let reader = InMemoryFileReader()
         reader.setDataFile(sjis, at: url)
 
@@ -68,8 +68,8 @@ struct CLICheckCommandTests {
     @Test("QuickLook の上限を超えても GUI の上限内のテキストは開けると判定される")
     func textBetweenQuickLookAndGUILimitsIsOpenable() async {
         let url = URL(fileURLWithPath: "/tmp/large.mmd")
-        let size = ContentLoader.maxOneShotTextFileSizeBytes + 1
-        #expect(size < ContentLoader.maxTextFileSizeBytes)
+        let size = LoadHost.quickLook.sizeLimit(for: .wholeText) + 1
+        #expect(size < LoadHost.app.sizeLimit(for: .wholeText))
         let reader = InMemoryFileReader(files: [url.path: String(repeating: "a", count: size)])
 
         let result = await CLICheckCommand.run(
@@ -95,7 +95,7 @@ struct CLICheckCommandTests {
     func oversizedTextFileIsRejected() async {
         let url = URL(fileURLWithPath: "/tmp/big.html")
         let reader = InMemoryFileReader(files: [url.path: "<h1>big</h1>"])
-        reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: url)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: url)
 
         let result = await CLICheckCommand.run(
             url.path, fileReader: reader, resolveFileToOpen: resolve
@@ -124,7 +124,7 @@ struct CLICheckCommandTests {
         let url = URL(fileURLWithPath: "/tmp/big-binary.md")
         let reader = InMemoryFileReader(files: [url.path: "not really markdown"])
         reader.setBinary(true, at: url)
-        reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: url)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: url)
 
         let result = await CLICheckCommand.run(
             url.path, fileReader: reader, resolveFileToOpen: resolve

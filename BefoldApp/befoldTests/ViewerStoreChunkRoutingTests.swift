@@ -31,7 +31,7 @@ struct ViewerStoreChunkRoutingTests {
         let reader = InMemoryFileReader()
         reader.setDataFile(data, at: file)
         reader.setBinary(true, at: file)
-        reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: file)
 
         let store = makeSource(reader: reader)
         await openAndLoad(store, file)
@@ -50,7 +50,7 @@ struct ViewerStoreChunkRoutingTests {
         let file = URL(fileURLWithPath: "/files/huge.html")
         let reader = InMemoryFileReader()
         reader.setFile("<h1>Big</h1>", at: file)
-        reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: file)
         let store = makeSource(reader: reader)
         await openAndLoad(store, file)
 
@@ -63,7 +63,7 @@ struct ViewerStoreChunkRoutingTests {
     func sizeCheckBypassStillReportsFileTooLarge() async {
         let file = URL(fileURLWithPath: "/files/huge.md")
         let reader = InMemoryFileReader()
-        reader.setDataFile(Data(count: NormalizedTextCache.maxFileSizeBytes + 1), at: file)
+        reader.setDataFile(Data(count: LoadHost.app.sizeLimit(for: .chunkedText) + 1), at: file)
         reader.setSizeUnknown(true, at: file)
 
         let store = makeSource(reader: reader)

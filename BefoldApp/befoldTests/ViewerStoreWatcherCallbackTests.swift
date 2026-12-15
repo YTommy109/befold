@@ -149,7 +149,7 @@ struct ViewerStoreWatcherCallbackTests {
         let file = URL(fileURLWithPath: "/files/huge.html")
         let reader = InMemoryFileReader()
         reader.setFile("<h1>Hello</h1>", at: file)
-        reader.setSize(ContentLoader.maxTextFileSizeBytes + 1, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText) + 1, at: file)
 
         let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
         let store = makeSource(reader: reader, onChangeBox: onChangeBox)
@@ -160,7 +160,7 @@ struct ViewerStoreWatcherCallbackTests {
         #expect(firedCount == 1)
 
         // サイズが上限内に戻る → isRejected が false に変わる再読込でも発火する。
-        reader.setSize(ContentLoader.maxTextFileSizeBytes, at: file)
+        reader.setSize(LoadHost.app.sizeLimit(for: .wholeText), at: file)
         onChangeBox.get()?()
         await awaitLoad(store)
 

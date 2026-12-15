@@ -54,7 +54,7 @@ extension DocumentSource {
         loadTask = ViewerLoadStarter.start(
             ViewerLoadPipeline.Inputs(
                 resolved: resolved, fileType: fileType,
-                fileReader: fileReader, contentLoader: contentLoader,
+                fileReader: fileReader,
                 chunkedReaderFactory: makeChunkedReader,
                 isPDFReadable: PDFDataProbe.isReadable
             )

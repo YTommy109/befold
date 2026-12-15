@@ -15,8 +15,7 @@ import { defineConfig } from 'vitest/config'
  */
 const KIT = path.join(import.meta.dirname, '..', 'BefoldApp', 'BefoldCore')
 const FILE_TYPE_SWIFT = path.join(KIT, 'FileType.swift')
-const CONTENT_LOADER_SWIFT = path.join(KIT, 'ContentLoader.swift')
-const NORMALIZED_TEXT_CACHE_SWIFT = path.join(KIT, 'NormalizedTextCache.swift')
+const LOAD_HOST_SWIFT = path.join(KIT, 'LoadHost.swift')
 
 /**
  * 集計クエリ本体（src/analytics/ の全モジュール）。ボット除外の条件が 1 箇所に
@@ -72,8 +71,7 @@ export default defineConfig({
       // バインディング経由でテスト側へ渡す（適用は test/setup.ts で行う）。
       const migrations = await readD1Migrations(path.join(import.meta.dirname, 'migrations'))
       const fileTypeSwift = await readFile(FILE_TYPE_SWIFT, 'utf8')
-      const contentLoaderSwift = await readFile(CONTENT_LOADER_SWIFT, 'utf8')
-      const normalizedTextCacheSwift = await readFile(NORMALIZED_TEXT_CACHE_SWIFT, 'utf8')
+      const loadHostSwift = await readFile(LOAD_HOST_SWIFT, 'utf8')
       const mainMenuBuilderSwift = await readMainMenuBuilderSwift()
       const bookmarkShortcutSwift = await readFile(BOOKMARK_SHORTCUT_SWIFT, 'utf8')
       const modeSegmentsSwift = await readFile(MODE_SEGMENTS_SWIFT, 'utf8')
@@ -88,8 +86,7 @@ export default defineConfig({
           bindings: {
             TEST_MIGRATIONS: migrations,
             TEST_FILE_TYPE_SWIFT: fileTypeSwift,
-            TEST_CONTENT_LOADER_SWIFT: contentLoaderSwift,
-            TEST_NORMALIZED_TEXT_CACHE_SWIFT: normalizedTextCacheSwift,
+            TEST_LOAD_HOST_SWIFT: loadHostSwift,
             TEST_MAIN_MENU_BUILDER_SWIFT: mainMenuBuilderSwift,
             TEST_BOOKMARK_SHORTCUT_SWIFT: bookmarkShortcutSwift,
             TEST_MODE_SEGMENTS_SWIFT: modeSegmentsSwift,

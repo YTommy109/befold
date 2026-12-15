@@ -93,7 +93,6 @@ struct ViewerStoreLoadStartTests {
                 resolved: URL(fileURLWithPath: "/mock/does-not-matter.md"),
                 fileType: .markdown,
                 fileReader: SignallingFileReader(signal: signal),
-                contentLoader: ContentLoader(),
                 chunkedReaderFactory: ViewerLoadPipeline.defaultChunkedReaderFactory,
                 isPDFReadable: PDFDataProbe.isReadable
             ),

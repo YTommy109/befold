@@ -9,7 +9,7 @@ struct NormalizedTextCacheTests {
     @Test("UTF-8 LF テキストをそのまま保持する")
     func utf8LFPreserved() throws {
         let text = "line1\nline2\nline3\n"
-        let cache = try NormalizedTextCache(data: Data(text.utf8))
+        let cache = try NormalizedTextCache(data: Data(text.utf8), host: .app)
         #expect(cache.text == text)
         #expect(cache.lineCount == 3)
     }
@@ -28,7 +28,7 @@ struct NormalizedTextCacheTests {
     ) throws {
         var data = Data(bom)
         try data.append(#require(text.data(using: encoding)))
-        let cache = try NormalizedTextCache(data: data)
+        let cache = try NormalizedTextCache(data: data, host: .app)
         #expect(cache.text == expected)
     }
 
@@ -36,19 +36,19 @@ struct NormalizedTextCacheTests {
 
     @Test("CRLF を LF に正規化する")
     func crlfNormalized() throws {
-        let cache = try NormalizedTextCache(data: Data("a\r\nb\r\nc\r\n".utf8))
+        let cache = try NormalizedTextCache(data: Data("a\r\nb\r\nc\r\n".utf8), host: .app)
         #expect(cache.text == "a\nb\nc\n")
     }
 
     @Test("CR を LF に正規化する")
     func crNormalized() throws {
-        let cache = try NormalizedTextCache(data: Data("a\rb\rc\r".utf8))
+        let cache = try NormalizedTextCache(data: Data("a\rb\rc\r".utf8), host: .app)
         #expect(cache.text == "a\nb\nc\n")
     }
 
     @Test("混在した改行コードを LF に統一する")
     func mixedLineEndings() throws {
-        let cache = try NormalizedTextCache(data: Data("a\r\nb\rc\n".utf8))
+        let cache = try NormalizedTextCache(data: Data("a\r\nb\rc\n".utf8), host: .app)
         #expect(cache.text == "a\nb\nc\n")
     }
 
@@ -56,7 +56,7 @@ struct NormalizedTextCacheTests {
 
     @Test("行インデックスが各行の先頭を正しく指す")
     func lineStartIndicesAreAccurate() throws {
-        let cache = try NormalizedTextCache(data: Data("ab\ncd\nef".utf8))
+        let cache = try NormalizedTextCache(data: Data("ab\ncd\nef".utf8), host: .app)
         #expect(cache.lineCount == 3)
         #expect(String(cache.text[cache.lineStartIndices[0]...]).hasPrefix("ab"))
         #expect(String(cache.text[cache.lineStartIndices[1]...]).hasPrefix("cd"))
@@ -65,13 +65,13 @@ struct NormalizedTextCacheTests {
 
     @Test("末尾改行なしのテキストの行数")
     func noTrailingNewline() throws {
-        let cache = try NormalizedTextCache(data: Data("a\nb".utf8))
+        let cache = try NormalizedTextCache(data: Data("a\nb".utf8), host: .app)
         #expect(cache.lineCount == 2)
     }
 
     @Test("日本語マルチバイト文字の行インデックスが正しい")
     func multibyteLinesIndices() throws {
-        let cache = try NormalizedTextCache(data: Data("あ\nい\nう".utf8))
+        let cache = try NormalizedTextCache(data: Data("あ\nい\nう".utf8), host: .app)
         #expect(cache.lineCount == 3)
         let line2Start = cache.lineStartIndices[1]
         let line3Start = cache.lineStartIndices[2]
@@ -80,7 +80,7 @@ struct NormalizedTextCacheTests {
 
     @Test("1行テキストは lineCount == 1 で先頭インデックスが startIndex")
     func singleLine() throws {
-        let cache = try NormalizedTextCache(data: Data("hello".utf8))
+        let cache = try NormalizedTextCache(data: Data("hello".utf8), host: .app)
         #expect(cache.lineCount == 1)
         #expect(cache.lineStartIndices[0] == cache.text.startIndex)
     }
@@ -89,7 +89,7 @@ struct NormalizedTextCacheTests {
 
     @Test("空データは空キャッシュを返す")
     func emptyData() throws {
-        let cache = try NormalizedTextCache(data: Data())
+        let cache = try NormalizedTextCache(data: Data(), host: .app)
         #expect(cache.text == "")
         #expect(cache.lineCount == 0)
     }
@@ -100,15 +100,15 @@ struct NormalizedTextCacheTests {
     func undecodableThrows() {
         let data = Data([0xFF, 0xFE, 0x41])
         #expect(throws: TextEncodingError.decodeFailed) {
-            try NormalizedTextCache(data: data)
+            try NormalizedTextCache(data: data, host: .app)
         }
     }
 
     @Test("100MB 超のデータは fileTooLarge を投げる")
     func oversizedDataThrows() {
-        let data = Data(count: NormalizedTextCache.maxFileSizeBytes + 1)
+        let data = Data(count: LoadHost.app.sizeLimit(for: .chunkedText) + 1)
         #expect(throws: NormalizedTextCacheError.fileTooLarge) {
-            try NormalizedTextCache(data: data)
+            try NormalizedTextCache(data: data, host: .app)
         }
     }
 
@@ -117,35 +117,35 @@ struct NormalizedTextCacheTests {
     @Test("同一データは同一ハッシュを返す")
     func sameDataSameHash() throws {
         let data = Data("test\n".utf8)
-        let cache1 = try NormalizedTextCache(data: data)
-        let cache2 = try NormalizedTextCache(data: data)
+        let cache1 = try NormalizedTextCache(data: data, host: .app)
+        let cache2 = try NormalizedTextCache(data: data, host: .app)
         #expect(cache1.dataHash == cache2.dataHash)
     }
 
     @Test("異なるデータは異なるハッシュを返す")
     func differentDataDifferentHash() throws {
-        let cacheAAA = try NormalizedTextCache(data: Data("aaa\n".utf8))
-        let cacheBBB = try NormalizedTextCache(data: Data("bbb\n".utf8))
+        let cacheAAA = try NormalizedTextCache(data: Data("aaa\n".utf8), host: .app)
+        let cacheBBB = try NormalizedTextCache(data: Data("bbb\n".utf8), host: .app)
         #expect(cacheAAA.dataHash != cacheBBB.dataHash)
     }
 
-    // MARK: - oneShotLoad
+    // MARK: - host: .quickLook
 
-    @Test("oneShotLoad: true では dataHash が nil になる(SHA256計算を省略する)")
-    func oneShotLoadSkipsHash() throws {
-        let cache = try NormalizedTextCache(data: Data("test\n".utf8), oneShotLoad: true)
+    @Test("host: .quickLook では dataHash が nil になる(SHA256計算を省略する)")
+    func quickLookHostSkipsHash() throws {
+        let cache = try NormalizedTextCache(data: Data("test\n".utf8), host: .quickLook)
         #expect(cache.dataHash == nil)
     }
 
-    @Test("oneShotLoad: false(既定)では従来どおり dataHash が計算される")
+    @Test("host: .app では dataHash が計算される")
     func defaultLoadStillComputesHash() throws {
-        let cache = try NormalizedTextCache(data: Data("test\n".utf8))
+        let cache = try NormalizedTextCache(data: Data("test\n".utf8), host: .app)
         #expect(cache.dataHash != nil)
     }
 
-    @Test("oneShotLoad: true でも通常どおりデコード・正規化・行分割される(回帰なし)")
-    func oneShotLoadStillDecodesCorrectly() throws {
-        let cache = try NormalizedTextCache(data: Data("a\r\nb\rc\n".utf8), oneShotLoad: true)
+    @Test("host: .quickLook でも通常どおりデコード・正規化・行分割される(回帰なし)")
+    func quickLookHostStillDecodesCorrectly() throws {
+        let cache = try NormalizedTextCache(data: Data("a\r\nb\rc\n".utf8), host: .quickLook)
         #expect(cache.text == "a\nb\nc\n")
         #expect(cache.lineCount == 3)
     }

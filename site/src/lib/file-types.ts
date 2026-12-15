@@ -25,12 +25,13 @@ export type FileTypeGroup = {
 }
 
 /**
- * 表示できるファイルサイズの上限（MB）。3 つの経路で上限が違う。
+ * 表示できるファイルサイズの上限（MB）。アプリ本体の値で、Swift 側の単一情報源は
+ * LoadHost.sizeLimit(for:) の表（読み込みの形 LoadShape ごと）。
  *
- * - chunkable: 行/ブロック単位で分割読み込みできる形式（NormalizedTextCache.maxFileSizeBytes）
- * - nonChunkableText: 全量を一括で DOM 化する形式（ContentLoader.maxTextFileSizeBytes）
- * - binary: 画像・PDF（ContentLoader.maxFileSizeBytes）
- * - xmlTransform: XSLT で変換して表示する XML（ContentLoader.maxXMLTransformSizeBytes）。
+ * - chunkable: 行/ブロック単位で分割読み込みできる形式（LoadShape.chunkedText）
+ * - nonChunkableText: 全量を一括で DOM 化する形式（LoadShape.wholeText）
+ * - binary: 画像・PDF（LoadShape.binary）
+ * - xmlTransform: XSLT で変換して表示する XML（LoadShape.xmlTransform）。
  *   変換は全量を要するため、これを超える XML は変換せず分割読み込みのソース表示になる
  *
  * 値がずれたら test/file-types.test.ts が落ちる。
@@ -289,19 +290,24 @@ function readBracketLiteral(source: string, start: number): Set<string> | null {
 }
 
 /**
- * `static let <name> = <n> * 1024 * 1024` 形式のサイズ上限を MB で拾う。
+ * LoadHost.sizeLimit(for:) の `case (.<形>, <ホスト>)...: return <n> * megabyte` から、
+ * アプリ本体（`.app` か `_`）に当たる上限を形ごとに MB で拾う。
  *
  * 拡張子と同じく、上限も Swift 側が単一情報源。ページに書いた数値がずれたら
- * test/file-types.test.ts が落ちるようにするために使う。
+ * test/file-types.test.ts が落ちるようにするために使う。case と return の間の
+ * 行コメントは読み飛ばす。
  */
-export function parseSwiftSizeLimitsMB(source: string): Map<string, number> {
+export function parseAppSizeLimitsMB(source: string): Map<string, number> {
   const limits = new Map<string, number>()
-  const pattern = /static let ([A-Za-z0-9_]+)\s*=\s*(\d+)\s*\*\s*1024\s*\*\s*1024\b/gu
+  const casePattern = /case ([^\n:]+):\s*(?:\/\/[^\n]*\s*)*return (\d+) \* megabyte\b/gu
+  const tuplePattern = /\(\.([A-Za-z]+), (_|\.[A-Za-z]+)\)/gu
 
-  for (const match of source.matchAll(pattern)) {
-    const [, name, megabytes] = match
-    if (name === undefined || megabytes === undefined) continue
-    limits.set(name, Number(megabytes))
+  for (const [, patterns, megabytes] of source.matchAll(casePattern)) {
+    if (patterns === undefined || megabytes === undefined) continue
+    for (const [, shape, host] of patterns.matchAll(tuplePattern)) {
+      if (shape === undefined || (host !== '_' && host !== '.app')) continue
+      limits.set(shape, Number(megabytes))
+    }
   }
 
   return limits
