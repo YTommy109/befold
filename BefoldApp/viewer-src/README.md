@@ -21,13 +21,15 @@ viewer 用 JS のモジュールソース（ESM）。`npm run build:viewer` が 
 | `init.ts` | 読み込み時の初期化（リスナ登録・注入値の反映）を 1 箇所に集約する |
 | `bridge.ts` | Swift ホストとの境界。`postMessage` の送信口とホスト機能フラグ |
 | `render.ts` | 描画の入口とチャンク追記のディスパッチ。「いま何の形を描いたか」の記録を持つ |
+| `chunk-append.ts` | チャンク追記の形ごとの DOM 挿入（Markdown / CSV テーブル / 行番号付きコード表） |
 | `renderers.ts` | 表示種別ごとの `#diagram-wrap` 組み立て |
 | `document-state.ts` | 直近に描画した内容とチャンク境界を保持する |
 | `view-options.ts` | 表示モード・行番号・差分の設定を保持する |
 | `doc-id.ts` | いま DOM に出ている文書の ID を追跡する |
 | `scroll.ts` | スクロール対象の決定・位置の復元・位置変化の通知 |
 | `keyboard.ts` | キーボード操作の配線と、キーからスクロール量を決める規則 |
-| `zoom.ts` | 全体ズームとダイアグラム個別ズームの倍率保持と DOM への適用 |
+| `zoom-store.ts` | 全体ズームとダイアグラム個別ズームの倍率保持（範囲・刻み・クランプ計算） |
+| `zoom.ts` | 全体ズームとダイアグラム個別ズームの DOM への適用 |
 | `find.ts` | 検索バーの状態・ハイライト・件数表示 |
 | `path-refs.ts` | 本文中のパス参照の注釈付けと Swift への解決要求 |
 | `reference-clicks.ts` | リンク/パス参照のクリック・コンテキストメニューを Swift へ伝える |

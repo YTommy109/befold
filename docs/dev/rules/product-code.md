@@ -18,7 +18,7 @@ SPM Build Tool Plugin として組み込み済み。`swift build` 時に自動�
 |--------|---------|-------|------|
 | `cyclomatic_complexity` | 10 | 20 | 循環的複雑度 |
 | `function_body_length` | 50行 | 100行 | 関数の行数制限 |
-| `file_length` | 400行 | 1000行 | ファイルの行数制限 |
+| `file_length` | 350行（テストは 400 行） | 1000行 | ファイルの行数制限 |
 | `type_body_length` | 250行 | 350行 | クラス/構造体の行数制限 |
 | `line_length` | 120文字 | 200文字 | 行長制限 |
 
@@ -128,8 +128,8 @@ swift package plugin --allow-writing-to-package-directory swiftformat
   分割先は `SidebarNavigator`（ホストへの weak 参照 + プロトコル `〜Host` で逆方向依存を切る）の
   パターンに揃える
 - **行数閾値は型グループ単位で機械的に強制される**: `scripts/check-type-group-size.sh` が
-  「`Foo.swift` + 同ディレクトリの `Foo+*.swift`」を合算し、400 行（SwiftLint の
-  `file_length` warning と同値）を超えたら CI で落とす。ファイルを `Type+Feature.swift` へ
+  「`Foo.swift` + 同ディレクトリの `Foo+*.swift`」を合算し、本番は 350 行・テストは 400 行
+  （SwiftLint の `file_length` warning と同値）を超えたら CI で落とす。ファイルを `Type+Feature.swift` へ
   割っても合算値は減らないので、上限回避を目的とした extension 分割は通らない。
   超えたら責務を別の型へ切り出すこと
   - **恒久例外**: どうしても閾値へ収まらないグループだけを
@@ -168,7 +168,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
   - 別の型名へ出すと、配布サイトのショートカット検証が読む `MainMenuBuilder*.swift` の glob
     （`site/vitest.config.ts` と `.github/workflows/site.yml` の paths）から外れる。同時に
     site 側も作り直さない限り、実装とページの突き合わせが片側だけ欠ける
-  - したがって 400 行を超えたら、分割ではなく恒久例外へ上限と理由を登録する
+  - したがって閾値を超えたら、分割ではなく恒久例外へ上限と理由を登録する
 - **クロージャバンドルが 3 つを超えたら delegate プロトコルを検討する**:
   親→子へのコールバック注入がクロージャで 3 つを超えた場合、delegate プロトコルへの
   置換を検討する。特に、クロージャが値をキャプチャしており **rename / switch のたびに

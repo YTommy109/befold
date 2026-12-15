@@ -12,3 +12,8 @@ function_body_length:
 type_body_length:
   warning: 250
   error: 350
+
+# ファイル行数は本番だけ 350 へ下げ、テストは 400 のまま（TASK-953）。
+file_length:
+  warning: 400
+  error: 1000

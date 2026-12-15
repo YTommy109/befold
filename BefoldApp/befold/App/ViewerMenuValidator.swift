@@ -219,7 +219,7 @@ extension ViewerWindowController: ViewerMenuValidationSource {
                 current: comparisonTarget,
                 resolution: fileListModel.gitStatus?.comparison
             ),
-            isAvailable: kind.allowsSidebar && fileListModel.canFilterChangedFiles
+            isAvailable: kind.allowsSidebar && fileListModel.pathBase.canFilterChangedFiles
         )
     }
 }

@@ -17,7 +17,13 @@ extension UTType {
 /// `NSItemProvider` からの取り出しは非同期なので、ドロップの受理(true)だけを同期で返し、
 /// 反映はモデルに任せる。受け入れ規則(存在・形式・重複・並びの規則)はモデル側にあり、
 /// ここは「どこへ落とされたか」だけを渡す。
-extension BookmarkManagerView {
+///
+/// `BookmarkManagerView` の `@State` には触れない(取り出しと振り分けだけを持つ)ため、
+/// ビューから独立した型にしてある。ビューは描画のたびに `model` から作って使う。
+@MainActor
+struct BookmarkDragTransfer {
+    let model: BookmarkManagerModel
+
     /// `.onDrop` で受け付ける型。Finder からのファイル URL と、Bookmark Editor 内の行。
     static let droppableTypes: [UTType] = [.fileURL, .bookmarkEntry]
 

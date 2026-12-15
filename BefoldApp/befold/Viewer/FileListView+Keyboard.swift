@@ -57,10 +57,9 @@ extension FileListView {
     ) -> KeyPress.Result {
         guard let entry = snapshot.entry(for: model.selection) else { return .ignored }
         switch action {
-        case .navigateInto: delegate?.fileListDidRequestNavigation(to: entry.url)
-        case let .openFile(disposition): open(entry, with: disposition)
-        case .expand: delegate?.fileListDidRequestExpand(entry)
-        case .collapse: delegate?.fileListDidRequestCollapse(entry)
+        // 行の動作の対応表はクリックと同じ `FileListRowActions.perform` の 1 箇所にある。
+        case .navigateInto, .expand, .collapse: rowActions.perform(action, on: entry)
+        case let .openFile(disposition): rowActions.open(entry, with: disposition)
         default: return .ignored
         }
         return .handled
@@ -84,14 +83,14 @@ extension FileListView {
     private func move(to entry: FileListEntry?) -> KeyPress.Result {
         guard let entry else { return .ignored }
         model.selection = entry.id
-        presentSelected(entry)
+        rowActions.presentSelected(entry)
         return .handled
     }
 
     /// ツリー内で 1 つ上の階層の行へ選択を移す。**ルートは変えない。**
     ///
-    /// 行き先は必ずフォルダ行で、本文にはその一覧が出る(`presentSelected`)。
-    /// 画面のスクロール追従は `FileListModel.selection` の didSet が行うため、
+    /// 行き先は必ずフォルダ行で、本文にはその一覧が出る(`FileListRowActions.presentSelected`)。
+    /// 画面のスクロール追従は `SidebarSelectionState` の選択の書き込みが行うため、
     /// ここで足す必要はない。最上位の行では親が無く `.ignored` になる。
     ///
     /// 親行の探索も**引数のスナップショット**へ行う。以前は `FileListModel.parentRow(of:)`
@@ -102,7 +101,7 @@ extension FileListView {
             return .ignored
         }
         model.selection = parent.id
-        presentSelected(parent)
+        rowActions.presentSelected(parent)
         return .handled
     }
 

@@ -23,8 +23,6 @@ enum ViewerWindowAssembler {
         SidebarGitReader(fileIndex: fileIndex, statusStore: statusStore)
     }
 
-    /// サイドバー（一覧・選択同期・フォルダ移動）のナビゲータを作る。
-    /// コントローラの `super.init` より前に呼ぶため、self を要らない形にしてある。
     /// 窓の最初の文書を開くまでの一連の配線。順序に意味があるのでここへ寄せる。
     ///
     /// 1. 起点の窓が同じフォルダを列挙済みなら、その結果を出発点にする(TASK-532)
@@ -32,6 +30,9 @@ enum ViewerWindowAssembler {
     ///    いれば同じ結果が返り、applyRows のガードが反映ごと畳む
     /// 3. 読み込みのコールバックを配線してから開く(開いた直後の通知を取り落とさない)。
     ///    文書を持たずに開いた窓は、配線だけ済ませて開かない(最初の切替が `openDocument` を呼ぶ)
+    ///
+    /// 提示を始める工程(オープン契機)はここに含めない。ファイル切替と並べて
+    /// `ViewerWindowController.beginInitialPresentation(at:overrides:)` が持ち、init がこの後に呼ぶ。
     static func openInitialDocument(
         for controller: ViewerWindowController, at fileURL: URL?,
         adopting initialListing: SidebarListingSeed?,
@@ -59,6 +60,8 @@ enum ViewerWindowAssembler {
         return ViewerToolbarController(window: window, host: controller, hasSidebar: controller.kind.allowsSidebar)
     }
 
+    /// サイドバー（一覧・選択同期・フォルダ移動）のナビゲータを作る。
+    /// コントローラの `super.init` より前に呼ぶため、self を要らない形にしてある。
     /// 起点のフォルダーは開き方(`ViewerWindowOpening.sidebarDirectory`)だけが決める。
     /// - Parameter shared: 上位フォルダー移動の上限(`home`)と表示 4 値の既定値を読む。
     static func makeSidebarNavigator(

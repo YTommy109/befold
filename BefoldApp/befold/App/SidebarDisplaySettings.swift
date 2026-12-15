@@ -135,7 +135,7 @@ struct SidebarDisplayMenuState: Equatable {
     /// - Parameters:
     ///   - settings: アクティブウィンドウの現在値。窓が無ければ nil。
     ///   - canFilterChangedFiles: そのウィンドウで「変更のあるファイルのみ」を出してよいか
-    ///     (`FileListModel.canFilterChangedFiles`)。窓が無ければ `isEnabled` が false に
+    ///     (`SidebarPathBase.canFilterChangedFiles`)。窓が無ければ `isEnabled` が false に
     ///     なるので値は問わない。**既定値を持たせない**——渡し忘れが静かに
     ///     「常に出す / 常に出さない」へ倒れる形を作らないため。
     ///   - allowsSidebar: そのウィンドウがサイドバーを持てるか(`ViewerWindowKind.allowsSidebar`)。
@@ -161,7 +161,7 @@ struct SidebarDisplayMenuState: Equatable {
         let model = controller?.fileListModel
         return SidebarDisplayMenuState(
             activeWindow: model?.display.settings,
-            canFilterChangedFiles: model?.canFilterChangedFiles ?? false,
+            canFilterChangedFiles: model?.pathBase.canFilterChangedFiles ?? false,
             allowsSidebar: controller?.kind.allowsSidebar ?? false
         )
     }

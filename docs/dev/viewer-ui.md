@@ -571,7 +571,7 @@ JS 側は Swift のカタログをパースする jest テストで検出する�
 新規タブ・新規ウィンドウでは、選択 = 表示中ファイルの不変条件を保つため選択は動かさない。
 SwiftUI の `List` は同じクリックで行の選択を変えて書き戻してくるので、修飾キー付きの
 クリックが起こした書き戻しは確定せず、表の選択を元の行へ戻す
-（`FileListView.acceptsTableSelectionWrite` / `FileListModel.restoreTableSelection`。TASK-931）。
+（`FileListRowActions.acceptsTableSelectionWrite` / `SidebarSelectionState.restoreTableSelection`。TASK-931）。
 
 新規タブは、起点ウィンドウと同じタブグループに同じファイルのタブが既にあれば
 重複タブを作らずそのタブを選択する（別ウィンドウで開いているだけなら新規タブ）。
@@ -614,7 +614,7 @@ SwiftUI の `List` は同じクリックで行の選択を変えて書き戻し�
 サイドバーヘッダーのボタン・CLI はすべてそこへ合流する。
 
 - **「変更ファイルのみ」の出し分け**: git 管理下でしか意味を持たないため、
-  `FileListModel.canFilterChangedFiles`（実体は `BaseDirectoryDescriptor.allowsGitFeatures(_:)`）
+  `SidebarPathBase.canFilterChangedFiles`（実体は `BaseDirectoryDescriptor.allowsGitFeatures(_:)`）
   で出し分ける。メニューは項目ごとの有効判定を `SidebarDisplayMenuState.isEnabled(for:)` が
   持ち（`validateMenuItem` に条件を書かない）、サイドバーヘッダーは押せないボタンを残さず
   項目自体を出さない。差分表示と同じ判定を見るので、両者の条件がずれない（TASK-537）

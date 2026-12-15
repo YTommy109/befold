@@ -206,7 +206,7 @@ struct ViewerWindowFileOpenPresentationTests {
         switch path {
         case .quickOpen: controller.switchFile(to: fixture.deep)
         case .sidebarFileRow: controller.fileListDidSelectFile(fixture.deep)
-        case .link: controller.openReference(fixture.deep, disposition: .currentTab)
+        case .link: controller.references.open(fixture.deep, disposition: .currentTab)
         case .historyBack: controller.navigateHistory(by: -1)
         }
         await controller.sidebar.awaitSettled()

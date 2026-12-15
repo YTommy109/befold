@@ -15280,6 +15280,16 @@
   function _mmdOpenJump(kind) {
     _mmdJump.open(kind);
   }
+  function _mmdJumpNextIfOpen() {
+    if (!_mmdJump.isOpen()) return;
+    _mmdJump.next();
+  }
+  function _mmdJumpPrevIfOpen() {
+    if (!_mmdJump.isOpen()) return;
+    _mmdJump.prev();
+  }
+
+  // viewer-src/jump-availability.ts
   var lastAvailableKinds = [];
   var onAvailabilityChange;
   function setOnAvailabilityChange(callback) {
@@ -15297,14 +15307,6 @@
     if (onAvailabilityChange) {
       onAvailabilityChange();
     }
-  }
-  function _mmdJumpNextIfOpen() {
-    if (!_mmdJump.isOpen()) return;
-    _mmdJump.next();
-  }
-  function _mmdJumpPrevIfOpen() {
-    if (!_mmdJump.isOpen()) return;
-    _mmdJump.prev();
   }
 
   // viewer-src/bar-mode.ts
@@ -23996,16 +23998,12 @@
     return sanitizeRenderedHtml(purify, html2);
   }
 
-  // viewer-src/zoom.ts
+  // viewer-src/zoom-store.ts
   var ZOOM_MIN = window._mmdZoomLimits.min;
   var ZOOM_MAX = window._mmdZoomLimits.max;
   var ZOOM_STEP = window._mmdZoomLimits.step;
   var ZOOM_DEFAULT = window._mmdZoomLimits.default;
-  var BASE_SCALE = 0.75;
   var DIAGRAM_ZOOM_MAX = 3;
-  function setZoomStyle(el, value) {
-    el.style.zoom = String(value);
-  }
   function clampZoom(z, max) {
     if (max === void 0) {
       max = ZOOM_MAX;
@@ -24018,23 +24016,9 @@
   function wheelZoom(current, deltaY, max) {
     return clampZoom(Math.round((current - deltaY * 0.01) * 1e3) / 1e3, max);
   }
-  function zoomLabel(zoom) {
-    return Math.round(zoom * 100) + "%";
-  }
   function parseStoredZoom(raw) {
     var z = parseFloat(String(raw));
     return isNaN(z) ? ZOOM_DEFAULT : z;
-  }
-  function diagramScrollHeight(naturalHeight, diagramZoom, viewportHeight, globalZoom) {
-    var viewportCap = (viewportHeight - 64) / globalZoom;
-    return Math.min(naturalHeight * diagramZoom * BASE_SCALE, viewportCap);
-  }
-  function imageFitSize(naturalWidth, naturalHeight, availWidth, availHeight) {
-    if (naturalWidth <= 0 || naturalHeight <= 0 || availWidth <= 0 || availHeight <= 0) {
-      return { width: naturalWidth, height: naturalHeight };
-    }
-    var scale = Math.min(1, availWidth / naturalWidth, availHeight / naturalHeight);
-    return { width: naturalWidth * scale, height: naturalHeight * scale };
   }
   function _createZoomStore() {
     var zoom = ZOOM_DEFAULT;
@@ -24086,6 +24070,26 @@
     };
   }
   var _mmdZoom = _createZoomStore();
+
+  // viewer-src/zoom.ts
+  var BASE_SCALE = 0.75;
+  function setZoomStyle(el, value) {
+    el.style.zoom = String(value);
+  }
+  function zoomLabel(zoom) {
+    return Math.round(zoom * 100) + "%";
+  }
+  function diagramScrollHeight(naturalHeight, diagramZoom, viewportHeight, globalZoom) {
+    var viewportCap = (viewportHeight - 64) / globalZoom;
+    return Math.min(naturalHeight * diagramZoom * BASE_SCALE, viewportCap);
+  }
+  function imageFitSize(naturalWidth, naturalHeight, availWidth, availHeight) {
+    if (naturalWidth <= 0 || naturalHeight <= 0 || availWidth <= 0 || availHeight <= 0) {
+      return { width: naturalWidth, height: naturalHeight };
+    }
+    var scale = Math.min(1, availWidth / naturalWidth, availHeight / naturalHeight);
+    return { width: naturalWidth * scale, height: naturalHeight * scale };
+  }
   function _mmdInitZoom() {
     _mmdZoom.adoptStored(window._mmdInitialZoom);
     _mmdApplyZoom();
@@ -25270,6 +25274,56 @@
     return type;
   }
 
+  // viewer-src/csv-measure.ts
+  var FIT_SAMPLE = 200;
+  function displayLength(text3) {
+    var longest = 0;
+    for (var line of text3.split("\n")) {
+      var length = 0;
+      for (var ch of line) length += ch.codePointAt(0) >= 11904 ? 2 : 1;
+      longest = Math.max(longest, length);
+    }
+    return longest;
+  }
+  function fitCandidates(table2, index) {
+    var cells = [];
+    for (var row of table2.rows) {
+      var cell = row.cells[index];
+      if (cell) cells.push(cell);
+    }
+    if (cells.length <= FIT_SAMPLE + 1) return cells;
+    var [header, ...body] = cells;
+    var ranked = body.map((candidate) => ({
+      cell: candidate,
+      length: displayLength(candidate.textContent ?? "")
+    }));
+    ranked.sort((a, b) => b.length - a.length);
+    return [header, ...ranked.slice(0, FIT_SAMPLE).map((entry) => entry.cell)];
+  }
+  function createProbe(table2) {
+    const probe = table2.cloneNode(false);
+    if (!(probe instanceof HTMLTableElement)) return null;
+    probe.classList.remove("csv-sized");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:absolute;visibility:hidden;display:table;table-layout:auto;width:max-content;padding-right:0;pointer-events:none";
+    return probe;
+  }
+  function copyForMeasurement(cell) {
+    const copy = cell.cloneNode(true);
+    if (!(copy instanceof HTMLTableCellElement)) return null;
+    copy.querySelector(".csv-resize-handle")?.remove();
+    copy.style.whiteSpace = "pre";
+    return copy;
+  }
+  function tableContentWidth(table2) {
+    var scroller = table2.parentElement;
+    var style = getComputedStyle(scroller);
+    return scroller.clientWidth - pixels(style.paddingLeft) - pixels(style.paddingRight);
+  }
+  function pixels(value) {
+    return Number(value.replace("px", ""));
+  }
+
   // viewer-src/csv-scrollbar.ts
   var cleanup;
   var activeTable;
@@ -25395,31 +25449,6 @@
     manualWidths.set(index, widths[index]);
     applyWidths(table2);
   }
-  var FIT_SAMPLE = 200;
-  function displayLength(text3) {
-    var longest = 0;
-    for (var line of text3.split("\n")) {
-      var length = 0;
-      for (var ch of line) length += ch.codePointAt(0) >= 11904 ? 2 : 1;
-      longest = Math.max(longest, length);
-    }
-    return longest;
-  }
-  function fitCandidates(table2, index) {
-    var cells = [];
-    for (var row of table2.rows) {
-      var cell = row.cells[index];
-      if (cell) cells.push(cell);
-    }
-    if (cells.length <= FIT_SAMPLE + 1) return cells;
-    var [header, ...body] = cells;
-    var ranked = body.map((candidate) => ({
-      cell: candidate,
-      length: displayLength(candidate.textContent ?? "")
-    }));
-    ranked.sort((a, b) => b.length - a.length);
-    return [header, ...ranked.slice(0, FIT_SAMPLE).map((entry) => entry.cell)];
-  }
   function fitColumn(table2, index) {
     const probe = createProbe(table2);
     if (!probe) return;
@@ -25431,21 +25460,6 @@
     var width = probe.offsetWidth || MIN_WIDTH;
     probe.remove();
     setWidth(table2, index, width);
-  }
-  function createProbe(table2) {
-    const probe = table2.cloneNode(false);
-    if (!(probe instanceof HTMLTableElement)) return null;
-    probe.classList.remove("csv-sized");
-    probe.setAttribute("aria-hidden", "true");
-    probe.style.cssText = "position:absolute;visibility:hidden;display:table;table-layout:auto;width:max-content;padding-right:0;pointer-events:none";
-    return probe;
-  }
-  function copyForMeasurement(cell) {
-    const copy = cell.cloneNode(true);
-    if (!(copy instanceof HTMLTableCellElement)) return null;
-    copy.querySelector(".csv-resize-handle")?.remove();
-    copy.style.whiteSpace = "pre";
-    return copy;
   }
   function initialWidths(table2) {
     var headers = table2.tHead.rows[0].cells;
@@ -25497,14 +25511,6 @@
       if (width.initial > 0)
         widths[index] = fits ? Math.max(MIN_WIDTH, width.natural) : Math.max(MIN_WIDTH, Math.min(INITIAL_MAX_WIDTH, width.initial), width.numeric);
     });
-  }
-  function tableContentWidth(table2) {
-    var scroller = table2.parentElement;
-    var style = getComputedStyle(scroller);
-    return scroller.clientWidth - pixels(style.paddingLeft) - pixels(style.paddingRight);
-  }
-  function pixels(value) {
-    return Number(value.replace("px", ""));
   }
   function startColumnDrag(table2, header, handle, index, event) {
     if (event.button !== 0) return;
@@ -25602,6 +25608,96 @@
     });
     applyWidths(table2);
     installCsvScrollbar(table2);
+  }
+
+  // viewer-src/chunk-append.ts
+  function appendMarkdownChunk(diagramWrap, text3) {
+    var previousLastChild = diagramWrap.lastChild;
+    var html2 = markdownRenderer().render(text3, { continuation: true });
+    diagramWrap.insertAdjacentHTML("beforeend", html2);
+    var next = previousLastChild ? previousLastChild.nextSibling : diagramWrap.firstChild;
+    while (next) {
+      var node = next;
+      next = node.nextSibling;
+      _walkTextNodes(node, false);
+    }
+    void _mmdRunMermaid(diagramWrap);
+    return true;
+  }
+  function appendCsvChunk(diagramWrap, text3, lang) {
+    var csvRows = parseCsv(text3, lang || ",");
+    var tbody = diagramWrap.querySelector("tbody");
+    if (!tbody) {
+      return false;
+    }
+    var table2 = tbody.parentElement;
+    if (!(table2 instanceof HTMLTableElement)) {
+      return false;
+    }
+    var headRow = table2.tHead && table2.tHead.rows[0];
+    var minCols = headRow ? headRow.cells.length : 0;
+    var maxNewCols = 0;
+    for (var r = 0; r < csvRows.length; r++) {
+      var csvRow = csvRows[r];
+      if (csvRow.length > maxNewCols) {
+        maxNewCols = csvRow.length;
+      }
+    }
+    if (maxNewCols > minCols && headRow) {
+      for (var c = minCols; c < maxNewCols; c++) {
+        headRow.insertAdjacentHTML("beforeend", "<th></th>");
+      }
+      minCols = maxNewCols;
+    }
+    var firstNew = tbody.rows.length;
+    tbody.insertAdjacentHTML("beforeend", csvRowsHtml(csvRows, minCols, _mmdCsvColumns.formats()));
+    for (var r2 = firstNew; r2 < tbody.rows.length; r2++) {
+      _walkTextNodes(tbody.rows[r2], false);
+    }
+    installCsvResize(table2);
+    return true;
+  }
+  function joinContinuationRow(codeTable, rowsHtml) {
+    var pendingRows = document.createElement("tbody");
+    pendingRows.innerHTML = rowsHtml;
+    var continuationRow = pendingRows.rows[0];
+    if (!continuationRow) {
+      return rowsHtml;
+    }
+    var lastRow = codeTable.rows[codeTable.rows.length - 1];
+    var lastContentCell = lastRow.querySelector(".line-content");
+    var continuationContentCell = continuationRow.querySelector(".line-content");
+    if (lastContentCell && continuationContentCell) {
+      lastContentCell.insertAdjacentHTML("beforeend", continuationContentCell.innerHTML);
+    }
+    continuationRow.remove();
+    _walkTextNodes(lastRow, false);
+    return pendingRows.innerHTML;
+  }
+  function appendCodeChunk(diagramWrap, text3, lang, highlightContext, isCsvSource) {
+    var codeEl = diagramWrap.querySelector("pre code");
+    if (!codeEl) {
+      return false;
+    }
+    var inner = isCsvSource ? csvSourceInnerHtml(text3, lang || ",") : codeChunkInnerHtml(common_default, text3, lang, highlightContext);
+    var codeTable = codeEl.querySelector("table.code-table");
+    if (!codeTable) {
+      codeEl.insertAdjacentHTML("beforeend", inner);
+      _annotatePathRefs();
+      return true;
+    }
+    var endedWithNewline = _mmdChunkTail.endedWithNewline();
+    var startLine = codeTable.rows.length + (endedWithNewline ? 1 : 0);
+    var rowsHtml = buildLineNumberRows(inner, startLine, _mmdViewOptions.lineNumbers());
+    if (!endedWithNewline && codeTable.rows.length > 0) {
+      rowsHtml = joinContinuationRow(codeTable, rowsHtml);
+    }
+    var firstNewRow = codeTable.rows.length;
+    codeTable.insertAdjacentHTML("beforeend", rowsHtml);
+    for (var i = firstNewRow; i < codeTable.rows.length; i++) {
+      _walkTextNodes(codeTable.rows[i], false);
+    }
+    return true;
   }
 
   // viewer-src/truncation.ts
@@ -25761,94 +25857,6 @@
   function _mmdInitCsvNumberFormat() {
     _mmdCsvNumberFormat.adopt(window._mmdCsvGrouping, window._mmdCsvNegativeStyle);
     _mmdRerenderCurrent();
-  }
-  function appendMarkdownChunk(diagramWrap, text3) {
-    var previousLastChild = diagramWrap.lastChild;
-    var html2 = markdownRenderer().render(text3, { continuation: true });
-    diagramWrap.insertAdjacentHTML("beforeend", html2);
-    var next = previousLastChild ? previousLastChild.nextSibling : diagramWrap.firstChild;
-    while (next) {
-      var node = next;
-      next = node.nextSibling;
-      _walkTextNodes(node, false);
-    }
-    void _mmdRunMermaid(diagramWrap);
-    return true;
-  }
-  function appendCsvChunk(diagramWrap, text3, lang) {
-    var csvRows = parseCsv(text3, lang || ",");
-    var tbody = diagramWrap.querySelector("tbody");
-    if (!tbody) {
-      return false;
-    }
-    var table2 = tbody.parentElement;
-    if (!(table2 instanceof HTMLTableElement)) {
-      return false;
-    }
-    var headRow = table2.tHead && table2.tHead.rows[0];
-    var minCols = headRow ? headRow.cells.length : 0;
-    var maxNewCols = 0;
-    for (var r = 0; r < csvRows.length; r++) {
-      var csvRow = csvRows[r];
-      if (csvRow.length > maxNewCols) {
-        maxNewCols = csvRow.length;
-      }
-    }
-    if (maxNewCols > minCols && headRow) {
-      for (var c = minCols; c < maxNewCols; c++) {
-        headRow.insertAdjacentHTML("beforeend", "<th></th>");
-      }
-      minCols = maxNewCols;
-    }
-    var firstNew = tbody.rows.length;
-    tbody.insertAdjacentHTML("beforeend", csvRowsHtml(csvRows, minCols, _mmdCsvColumns.formats()));
-    for (var r2 = firstNew; r2 < tbody.rows.length; r2++) {
-      _walkTextNodes(tbody.rows[r2], false);
-    }
-    installCsvResize(table2);
-    return true;
-  }
-  function joinContinuationRow(codeTable, rowsHtml) {
-    var pendingRows = document.createElement("tbody");
-    pendingRows.innerHTML = rowsHtml;
-    var continuationRow = pendingRows.rows[0];
-    if (!continuationRow) {
-      return rowsHtml;
-    }
-    var lastRow = codeTable.rows[codeTable.rows.length - 1];
-    var lastContentCell = lastRow.querySelector(".line-content");
-    var continuationContentCell = continuationRow.querySelector(".line-content");
-    if (lastContentCell && continuationContentCell) {
-      lastContentCell.insertAdjacentHTML("beforeend", continuationContentCell.innerHTML);
-    }
-    continuationRow.remove();
-    _walkTextNodes(lastRow, false);
-    return pendingRows.innerHTML;
-  }
-  function appendCodeChunk(diagramWrap, text3, lang, highlightContext, isCsvSource) {
-    var codeEl = diagramWrap.querySelector("pre code");
-    if (!codeEl) {
-      return false;
-    }
-    var inner = isCsvSource ? csvSourceInnerHtml(text3, lang || ",") : codeChunkInnerHtml(common_default, text3, lang, highlightContext);
-    var codeTable = codeEl.querySelector("table.code-table");
-    if (!codeTable) {
-      codeEl.insertAdjacentHTML("beforeend", inner);
-      _annotatePathRefs();
-      return true;
-    }
-    var endedWithNewline = _mmdChunkTail.endedWithNewline();
-    var startLine = codeTable.rows.length + (endedWithNewline ? 1 : 0);
-    var rowsHtml = buildLineNumberRows(inner, startLine, _mmdViewOptions.lineNumbers());
-    if (!endedWithNewline && codeTable.rows.length > 0) {
-      rowsHtml = joinContinuationRow(codeTable, rowsHtml);
-    }
-    var firstNewRow = codeTable.rows.length;
-    codeTable.insertAdjacentHTML("beforeend", rowsHtml);
-    for (var i = firstNewRow; i < codeTable.rows.length; i++) {
-      _walkTextNodes(codeTable.rows[i], false);
-    }
-    return true;
   }
   function appendChunk(text3, type, lang, truncation) {
     lang = adoptChunkTruncation(truncation, lang);

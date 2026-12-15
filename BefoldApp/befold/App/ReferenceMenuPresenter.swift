@@ -15,7 +15,7 @@ final class ReferenceMenuPresenter: NSObject {
     /// 「相対パスをコピー」で書き込む文字列（ウィンドウ解放後は nil）。
     ///
     /// 基準ディレクトリではなく**算出済みの文字列**を受け取る。ここで基準を選ぶ形にすると、
-    /// サイドバーの同名項目（`FileListModel.relativePathForCopy`）と規則が分かれて
+    /// サイドバーの同名項目（`SidebarPathBase.relativePathForCopy`）と規則が分かれて
     /// 2 つのメニューが黙って食い違うため（TASK-422。実際、以前は表示中ファイルの URL を
     /// 基準に渡していて、相対化が常に失敗し絶対パスがコピーされていた）。
     /// テストから配線を突き合わせられるよう internal にする。

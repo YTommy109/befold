@@ -4,7 +4,7 @@ import Foundation
 /// 相対パスコピー・Quick Open のヘッダーが使う「基準ディレクトリ」を解決する型
 /// (TASK-442.4)。
 ///
-/// **この型は `fileListModel.baseDirectory` だけを書く。** 行は
+/// **この型は `fileListModel.pathBase.baseDirectory` だけを書く。** 行は
 /// `SidebarTreePresenter` が、選択・カレントディレクトリは `SidebarNavigator` が、
 /// git 状態は `SidebarGitStatusCoordinator` が書く。同じ `FileListModel` を 4 つの型が
 /// 書くが、属性が重ならないことが唯一の正当化根拠なので、この分割表を崩さないこと。
@@ -53,13 +53,13 @@ final class SidebarBaseDirectoryResolver {
     /// ディレクトリが変わる契機(初期化・一覧更新・フォルダ移動)ごとに呼ぶ。
     func refresh() {
         let directory = fileListModel.currentDirectory
-        let workspaceRoot = fileListModel.rootDirectory
+        let workspaceRoot = fileListModel.pathBase.rootDirectory
         generation += 1
         let generation = generation
         pendingTask = Task {
             let lookup = await self.git.repositoryRootLookup(forDirectoryAt: directory)
             guard generation == self.generation else { return }
-            self.fileListModel.baseDirectory = BaseDirectoryDescriptor(
+            self.fileListModel.pathBase.baseDirectory = BaseDirectoryDescriptor(
                 rootLookup: lookup,
                 workspaceRoot: workspaceRoot
             )

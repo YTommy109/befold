@@ -17,6 +17,12 @@ struct FileListView: View {
         self.delegate = delegate
     }
 
+    /// 行操作の規則(選択の書き込み・開き方・delegate への配送)。View はジェスチャの認識と
+    /// 行の組み立てだけを持ち、認識した操作はここへ渡す。
+    var rowActions: FileListRowActions {
+        FileListRowActions(model: model, delegate: delegate)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             SidebarHeaderView(model: model, delegate: delegate)
@@ -88,18 +94,6 @@ struct FileListView: View {
         return SidebarKeyAction.disclosureToggleAction(target: SidebarKeyAction.Target(entry: entry))
     }
 
-    /// 行の動作(展開・畳み・フォルダーへの移動)を delegate へ配る。
-    /// シングルクリックとダブルクリックが同じ表を通るようにするための 1 箇所。
-    private func performRowAction(_ action: SidebarKeyAction, on entry: FileListEntry) {
-        switch action {
-        case .navigateInto: delegate?.fileListDidRequestNavigation(to: entry.url)
-        case .expand: delegate?.fileListDidRequestExpand(entry)
-        // 展開済みのフォルダをもう一度指したら畳む(開閉のトグル)。
-        case .collapse: delegate?.fileListDidRequestCollapse(entry)
-        default: break
-        }
-    }
-
     /// シングルクリックで行を選択し、ファイルなら開く。
     /// List の選択バインディング任せにせず自前で選択を書くことで、
     /// プログラム的な選択更新とクリックが競合しても確実に反応させる。
@@ -116,36 +110,13 @@ struct FileListView: View {
                 // 開閉は entries を差し替えるので、List がクリックの処理を終える前に
                 // 触らないよう次のランループへ回す(固定待ちは不要)。
                 DispatchQueue.main.async {
-                    performRowAction(action, on: entry)
+                    rowActions.perform(action, on: entry)
                 }
                 return
             }
             // SpatialTapGesture は修飾キーを運ばないため、ハンドラ実行時(同期)の
             // 押下状態を読む(HistoryButtonView.mouseDown と同じイベント時読み)。
-            handleRowTap(entry, modifiers: NSEvent.modifierFlags)
-        }
-    }
-
-    /// 行本体のタップ。修飾キーで開き方を振り分ける(TASK-482)。対応表はビューア内
-    /// リンクと同じ `OpenDisposition` にあり、ここに独自の表を作らない。
-    /// ⌃ はコンテキストメニューの担当なので何もしない(`DirectHTMLLinkPolicy` と
-    /// 同じく `OpenDisposition` へ渡す前に弾く)。⌘ / ⌘⇧ は選択を動かさず別の場所で開く
-    /// (フォルダー行はその一覧 / TASK-930.8)。選択はこのウィンドウの提示に合わせたまま保つ。
-    /// テストから修飾キーを渡して呼べるよう internal。
-    func handleRowTap(_ entry: FileListEntry, modifiers: NSEvent.ModifierFlags) {
-        if modifiers.contains(.control) { return }
-        let disposition = OpenDisposition(modifiers: modifiers)
-        if disposition != .currentTab {
-            open(entry, with: disposition)
-            return
-        }
-        model.selection = entry.id
-        presentSelected(entry)
-        // List が選択を NSTableView へ反映し終える前に first responder を
-        // 奪うと選択行とハイライトがズレるため、次のランループへ遅延する
-        // (固定待ちは不要)。
-        DispatchQueue.main.async {
-            model.tableFocuser.focus()
+            rowActions.handleRowTap(entry, modifiers: NSEvent.modifierFlags)
         }
     }
 
@@ -155,7 +126,7 @@ struct FileListView: View {
     /// この binding へ書き戻す。素のバインドだと、その書き戻しが「選択だけ動かして開かない」
     /// 経路になり、クリックのジェスチャ(`singleTapGesture`)が発火しなかった回に
     /// 「ハイライトは新しいファイル・本文とヘッダーは前のファイル」で固定される(issue #570)。
-    /// setter を `commitSelection` へ通し、**テーブル発の選択変更を必ず開く経路と対にする。**
+    /// setter を `FileListRowActions.commitSelection` へ通し、**テーブル発の選択変更を必ず開く経路と対にする。**
     ///
     /// こちらからテーブルへ書いた分(プログラム的な `model.selection` への代入)は getter を
     /// 通るだけなので、ここには入らない。`.onChange(of: model.selection)` で代用できないのは
@@ -163,7 +134,7 @@ struct FileListView: View {
     /// 「切替後に選択を確定させる冪等処理」からも open が返って経路が循環する。
     ///
     /// **修飾キー付きのクリックが起こした書き戻しは確定しない(TASK-931)。** そのクリックは
-    /// `handleRowTap` が「選択を動かさず別の場所で開く / 何もしない」として既に処理している。
+    /// `FileListRowActions.handleRowTap` が「選択を動かさず別の場所で開く / 何もしない」として既に処理している。
     /// `List` は同じクリックで行の選択も変えて書き戻すので、ここで開くと起点のタブまで
     /// 同じファイルへ切り替わる。判定は書き戻しを起こしたイベントで行い、タップとの
     /// 前後関係やフラグには頼らない。確定しなかった回は表のハイライトだけがクリックした行に
@@ -171,61 +142,11 @@ struct FileListView: View {
     private var tableSelection: Binding<FileListEntry.ID?> {
         Binding(get: { model.selection }, set: { newValue in
             let event = NSApp.currentEvent
-            guard Self.acceptsTableSelectionWrite(eventType: event?.type, modifiers: event?.modifierFlags ?? [])
-            else { return model.restoreTableSelection() }
-            commitSelection(newValue)
+            let modifiers = event?.modifierFlags ?? []
+            guard FileListRowActions.acceptsTableSelectionWrite(eventType: event?.type, modifiers: modifiers)
+            else { return model.selectionState.restoreTableSelection() }
+            rowActions.commitSelection(newValue)
         })
-    }
-
-    /// テーブル発の選択の書き戻しを確定してよいか。マウスクリック由来で、修飾キーが
-    /// `handleRowTap` で選択を動かさない組み合わせ(⌃ / ⌘ / ⌘⇧)のときだけ false。
-    /// キーボード由来の選択変更(矢印キー)は従来どおり確定する(issue #570)。
-    static func acceptsTableSelectionWrite(eventType: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags) -> Bool {
-        guard eventType == .leftMouseDown || eventType == .leftMouseUp else { return true }
-        return !modifiers.contains(.control) && OpenDisposition(modifiers: modifiers) == .currentTab
-    }
-
-    /// テーブル発の選択変更を確定する。選択を書き、対象がファイルなら開く。
-    ///
-    /// 値が変わらない書き戻しでは何もしない。`List` は選択が変わらなくても書き戻すこと
-    /// があり、そのたびに開くと切替のたびに二重で走る。テストから呼べるよう internal。
-    ///
-    /// 行の引き当てに `model.listSnapshot` を読まないこと。あれは絞り込みの評価点で、
-    /// 「1 打鍵につき絞り込みは 1 回」(TASK-418)が破れる。索引を引く
-    /// `entry(forPathKey:)` は O(1) で、観測依存の登録点としても公式の入口。
-    func commitSelection(_ newSelection: FileListEntry.ID?) {
-        guard newSelection?.normalizedPathKey != model.selection?.normalizedPathKey else { return }
-        model.selection = newSelection
-        guard let key = newSelection?.normalizedPathKey, let entry = model.entry(forPathKey: key)
-        else { return }
-        presentSelected(entry)
-    }
-
-    /// 利用者が選んだ行を本文へ届ける。ファイルなら開き、フォルダーならその一覧を出す。
-    /// クリック・矢印キー・j/k など、利用者が選択を変えるすべての経路から呼ぶことで
-    /// 「選択は動くが表示が追従しない」状態を防ぐ。
-    ///
-    /// 本文はサイドバーの選択からは導かれない(ADR 0013)。フォルダー行を選んで一覧を
-    /// 出すのも、ここから窓へ明示的に伝える。プログラムからの選択(切替後の同期・一覧の
-    /// 着地)はここを通らないので、本文を動かさない。
-    func presentSelected(_ entry: FileListEntry) {
-        switch entry.kind {
-        case .file: open(entry, with: .currentTab)
-        case .folder: delegate?.fileListDidSelectFolder(entry.url)
-        }
-    }
-
-    /// `disposition` に従って開く。`.currentTab` はファイル行だけを選択追従の経路
-    /// (`fileListDidSelectFile`)へ配る(フォルダー行の提示は `presentSelected` の担当)。
-    /// それ以外は選択を動かさない経路(`fileListDidRequestOpenElsewhere`)へ、ファイル行も
-    /// フォルダー行も配る。フォルダーかどうかは受け手がファイルシステムで決める。
-    func open(_ entry: FileListEntry, with disposition: OpenDisposition) {
-        if disposition == .currentTab {
-            guard entry.kind == .file else { return }
-            delegate?.fileListDidSelectFile(entry.url)
-        } else {
-            delegate?.fileListDidRequestOpenElsewhere(entry.url, disposition: disposition)
-        }
     }
 
     private func doubleTapGesture(
@@ -243,7 +164,7 @@ struct FileListView: View {
             // List が 2 クリック目のイベント処理を終える前に entries を
             // 差し替えないよう、次のランループまで遅延する(固定待ちは不要)。
             DispatchQueue.main.async {
-                performRowAction(action, on: entry)
+                rowActions.perform(action, on: entry)
             }
         }
     }

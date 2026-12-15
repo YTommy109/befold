@@ -59,13 +59,13 @@ struct FileListViewTests {
     @Test("relativePathForCopy は baseDirectory(git ルート)を基準に相対パスを返す")
     func relativePathForCopyUsesGitRootBaseDirectory() {
         let view = makeView(entries: [], selection: nil, onSelect: { _ in })
-        view.model.rootDirectory = URL(fileURLWithPath: "/tmp/FileListViewTests")
-        view.model.baseDirectory = BaseDirectoryDescriptor(
+        view.model.pathBase.rootDirectory = URL(fileURLWithPath: "/tmp/FileListViewTests")
+        view.model.pathBase.baseDirectory = BaseDirectoryDescriptor(
             gitRoot: URL(fileURLWithPath: "/tmp/repo"),
-            workspaceRoot: view.model.rootDirectory
+            workspaceRoot: view.model.pathBase.rootDirectory
         )
 
-        let path = view.model.relativePathForCopy(URL(fileURLWithPath: "/tmp/repo/src/a.swift"))
+        let path = view.model.pathBase.relativePathForCopy(URL(fileURLWithPath: "/tmp/repo/src/a.swift"))
 
         #expect(path == "src/a.swift")
     }
@@ -73,10 +73,10 @@ struct FileListViewTests {
     @Test("relativePathForCopy は baseDirectory 未解決なら rootDirectory を基準にする")
     func relativePathForCopyFallsBackToRootDirectoryWhenBaseDirectoryUnresolved() {
         let view = makeView(entries: [], selection: nil, onSelect: { _ in })
-        view.model.rootDirectory = URL(fileURLWithPath: "/tmp/FileListViewTests")
-        view.model.baseDirectory = nil
+        view.model.pathBase.rootDirectory = URL(fileURLWithPath: "/tmp/FileListViewTests")
+        view.model.pathBase.baseDirectory = nil
 
-        let path = view.model.relativePathForCopy(URL(fileURLWithPath: "/tmp/FileListViewTests/sub/a.swift"))
+        let path = view.model.pathBase.relativePathForCopy(URL(fileURLWithPath: "/tmp/FileListViewTests/sub/a.swift"))
 
         #expect(path == "sub/a.swift")
     }
@@ -94,7 +94,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.file2.id)
+        view.rowActions.commitSelection(fixture.file2.id)
 
         #expect(view.model.selection == fixture.file2.id)
         #expect(selected.get() == fixture.file2.url)
@@ -110,7 +110,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.folder.id)
+        view.rowActions.commitSelection(fixture.folder.id)
 
         #expect(view.model.selection == fixture.folder.id)
         #expect(selected.get() == nil)
@@ -125,7 +125,7 @@ struct FileListViewTests {
             selected.set(url)
         }
 
-        view.commitSelection(fixture.file1.id)
+        view.rowActions.commitSelection(fixture.file1.id)
 
         #expect(selected.get() == nil)
     }

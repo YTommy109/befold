@@ -27,22 +27,22 @@ struct FileListModelGitCapabilityTests {
     @Test("git ルートを開いていれば絞り込める")
     func allowsInsideGitRoot() {
         let model = makeModel()
-        model.baseDirectory = descriptor(
+        model.pathBase.baseDirectory = descriptor(
             .root(URL(fileURLWithPath: "/tmp/FileListModelGitCapabilityTests"))
         )
 
-        #expect(model.canFilterChangedFiles)
+        #expect(model.pathBase.canFilterChangedFiles)
     }
 
     @Test("git 管理外・扱えないリポジトリでは絞り込めない")
     func rejectsOutsideGit() {
         let plain = makeModel()
-        plain.baseDirectory = descriptor(.notARepository)
-        #expect(!plain.canFilterChangedFiles)
+        plain.pathBase.baseDirectory = descriptor(.notARepository)
+        #expect(!plain.pathBase.canFilterChangedFiles)
 
         let unusable = makeModel()
-        unusable.baseDirectory = descriptor(.undetermined)
-        #expect(!unusable.canFilterChangedFiles)
+        unusable.pathBase.baseDirectory = descriptor(.undetermined)
+        #expect(!unusable.pathBase.canFilterChangedFiles)
     }
 
     /// 基準ディレクトリの解決は非同期。未解決のうちから落とすと、初回表示で
@@ -50,7 +50,7 @@ struct FileListModelGitCapabilityTests {
     /// 入れ替わりが起きる。
     @Test("基準ディレクトリが未解決なら落とさない")
     func doesNotDegradeWhileUndetermined() {
-        #expect(makeModel().baseDirectory == nil)
-        #expect(makeModel().canFilterChangedFiles)
+        #expect(makeModel().pathBase.baseDirectory == nil)
+        #expect(makeModel().pathBase.canFilterChangedFiles)
     }
 }

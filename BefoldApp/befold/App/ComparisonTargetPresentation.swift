@@ -45,7 +45,7 @@ enum ComparisonTargetPresentation {
 struct ComparisonMenuState: Equatable {
     let current: GitComparisonTarget
     let selectable: [GitComparisonTarget]
-    /// 選べるか。git 管理外(`FileListModel.canFilterChangedFiles` が false)では比較する先が無い。
+    /// 選べるか。git 管理外(`SidebarPathBase.canFilterChangedFiles` が false)では比較する先が無い。
     /// さらにサイドバーを持たない窓(スライド)では、基準を操作するコントロールの置き場自体が
     /// 無いので `kind.allowsSidebar` でも塞ぐ。サイドバーの▾はサイドバーの中にあるため
     /// `canFilterChangedFiles` だけを見ればよく、この条件はメニュー側だけが持つ。
