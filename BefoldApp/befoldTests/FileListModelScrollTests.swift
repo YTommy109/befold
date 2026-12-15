@@ -67,10 +67,10 @@ struct FileListModelScrollTests {
         let tableView = SelectionSpyTableView()
         model.tableFocuser.tableView = tableView
 
-        model.restoreTableSelection()
+        model.selectionState.restoreTableSelection()
         await drainMainQueue()
         model.selection = nil
-        model.restoreTableSelection()
+        model.selectionState.restoreTableSelection()
         await drainMainQueue()
 
         #expect(tableView.selectedRows == [1, nil])

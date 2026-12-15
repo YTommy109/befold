@@ -62,9 +62,9 @@
     // テストの describe コールバックも関数として数えられるため、そのまま採ると
     // 指摘の大半が分割しようのない箇所になる。次のとおり決めた。
     //
-    // max-lines: 400（SwiftLint file_length に揃える）。テストは 1000
-    // （各面の override。describe 単位で読むため、本体の 2.5 倍まで許す）。
-    "eslint/max-lines": ["error", 400],
+    // max-lines: 350（SwiftLint file_length に揃える。TASK-953 で 400 から下げた）。
+    // テストは 1000（各面の override。describe 単位で読むため、本体の 2.5 倍強まで許す）。
+    "eslint/max-lines": ["error", 350],
     // max-lines-per-function / complexity / max-depth は本番コードの実測 p99 付近に置く
     // （TASK-952）。実測（2026-12-12、本番コード）: 関数行数 p99 は viewer 93・site 116、
     // 最大 148。complexity p99 は viewer 16・site 19、最大 20。max-depth の最大 4。

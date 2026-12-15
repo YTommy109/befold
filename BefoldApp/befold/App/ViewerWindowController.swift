@@ -17,7 +17,7 @@ import SwiftUI
 /// | `+Capabilities` | 提示状態からの能力導出(ADR 0002 段 2) |
 /// | `ViewerDiffPresenter` | git 差分の非同期取得・世代管理・レイアウト設定 |
 /// | `+MenuActions` | メニュー/ツールバー由来の @objc アクションの受け口(有効判定の対応表は `ViewerMenuValidator`) |
-/// | `+References` | 本文中のリンク・パス参照を開く(右クリックメニューは `ReferenceMenuPresenter`) |
+/// | `ViewerReferenceRouter` | 本文中のリンク・パス参照を開く(右クリックメニューは `ReferenceMenuPresenter`) |
 /// | `+SidebarHost` / `+Renderer` / `+WindowDelegate` | 各プロトコル準拠(外から来る契機の受け口) |
 /// | `ViewerWindowChrome` | NSWindow そのものの生成・外観・フレーム決定(窓を 1 枚しか知らない) |
 final class ViewerWindowController: NSWindowController {
@@ -84,12 +84,6 @@ final class ViewerWindowController: NSWindowController {
     let openFileElsewhere: (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void
     /// この窓の文書から最後に派生したタブ(TASK-611)。次の派生タブをこの直後へ入れてクリック順に並べる。
     weak var lastSpawnedTab: NSWindow?
-    /// 外部 URL(http/https)をブラウザで開く処理。本番では NSWorkspace 経由。
-    /// テストが実ブラウザを起動せずに済むよう注入可能にしている。
-    /// 渡す先は referenceMenu と referenceActions.openExternal の 2 箇所だけ。
-    /// 後者は `+References` にあるため file-private では届かず internal にしている
-    /// (外から直接呼ぶためのものではない)。
-    let externalOpener: (URL) -> Void
     /// 生成した SplitViewController への型消去参照。contentViewController が保持するため weak。
     /// 代入は組み立て時(`ViewerWindowAssembler`)、参照は CLI の `--sidebar`/`--no-sidebar` 適用(`+FileNavigation`)。
     weak var sidebarCollapsible: (any SidebarCollapsible)?
@@ -209,19 +203,8 @@ final class ViewerWindowController: NSWindowController {
     /// git 追跡ファイルの索引。本番では ViewerWindowManager が持つ単一インスタンスが
     /// 注入され、全ウィンドウで共有する。
     let gitFileIndex: any GitFileIndexing
-    /// パス参照の解決(索引の先読み・クリック時のオープン・表示時の一括解決)を担う。
-    /// fileReader は source と共有する(既存の fileExists 共有と同じ理由で
-    /// InMemoryFileReader 注入テストと整合させる)。
-    lazy var referenceCoordinator = ReferenceResolutionCoordinator(
-        baseURL: { [weak self] in self?.fileURL }, actions: referenceActions,
-        fileReader: source.fileReader, gitIndex: gitFileIndex
-    )
-    /// 参照の右クリックメニュー(項目定義・表示・実行)。`@objc` アクションを含めて向こう側に閉じる。
-    lazy var referenceMenu = ReferenceMenuPresenter(
-        relativePathForCopy: { [weak self] url in self?.fileListModel.relativePathForCopy(url) },
-        openReference: { [weak self] url, disposition in self?.openReference(url, disposition: disposition) },
-        externalOpener: externalOpener
-    )
+    /// 本文中のリンク・パス参照を開く層(解決・右クリックメニューを含む)。host は super.init 後に繋ぐ。
+    let references: ViewerReferenceRouter
 
     // MARK: - Initialization
 
@@ -300,10 +283,12 @@ final class ViewerWindowController: NSWindowController {
         self.initialSidebarCollapsed = initialSidebarCollapsed
         self.kind = kind
         self.openFileElsewhere = openFileElsewhere
-        self.externalOpener = externalOpener
         // 後段の makeWebViewCommands と makeSplitViewController が両方これを読む。
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
         self.source = source ?? DocumentSource()
+        references = ViewerReferenceRouter(
+            externalOpener: externalOpener, fileReader: self.source.fileReader, gitIndex: gitFileIndex
+        )
         store = ViewerStore(lineNumbers: shared.lineNumberDefaults.binding(), contentState: self.source.contentState)
         if let showLineNumbers = cliOverrides
             .showLineNumbers { store.lineNumbersSetting.applyOverride(showLineNumbers) }
@@ -320,6 +305,7 @@ final class ViewerWindowController: NSWindowController {
         // ここから先は self を使う。toolbarController は self(ViewerToolbarHost)を要るため
         // super.init より前には作れない。
         toolbarController = ViewerWindowAssembler.makeToolbarController(for: self, on: window)
+        references.host = self
         documentCommands = ViewerWindowAssembler.makeWebViewCommands(for: self)
         // contentViewController の設定でウィンドウがビューのフィッティングサイズに
         // リサイズされるため、フレームの確定はその後に行う。
@@ -341,25 +327,7 @@ final class ViewerWindowController: NSWindowController {
         ViewerWindowAssembler.openInitialDocument(
             for: self, at: opening.documentURL, adopting: seed.listing, expanding: seed.expansion
         )
-        // 文書無しの窓は最初の切替で提示を始める。比較基準(git 状態にも効く)だけはここで当てる。
-        guard let fileURL = opening.documentURL else {
-            applyCLIDisplay(cliOverrides)
-            return
-        }
-        // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
-        referenceCoordinator.warm(forFileAt: fileURL)
-        // 直接開いた場合も、切替(performFileSwitch)と同じく保存済みのソース表示モードを復元する。
-        // CLI から --source/--preview/--diff が指定された場合はそちらを優先し、保存値は書き換えない(この起動限りの上書き)。
-        // 上書きの適用は applyCLIDisplay に寄せる。既に開いているウィンドウを指定して
-        // 開き直した経路(ViewerWindowManager.openViewer)と同じ降格規則を通すため。
-        applyCLIDisplay(cliOverrides)
-        if cliOverrides.mode == nil {
-            documentPresenter.applyRestoredDisplayMode(for: fileURL)
-        }
-        // 提示開始(オープン)。倍率とスクロール位置の保存値を読むのはここと performFileSwitch だけ。
-        // 表示モードのキーから引くため、applyDisplayMode の後に呼ぶこと。
-        beginPresentingDocument(at: fileURL)
-        sidebar.recordHistory()
+        beginInitialPresentation(at: opening.documentURL, overrides: cliOverrides)
     }
 
     @available(*, unavailable)

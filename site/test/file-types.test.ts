@@ -10,7 +10,7 @@ import {
   parseSwiftSizeLimitsMB,
 } from '../src/lib/file-types'
 import { FEATURE_SECTIONS } from '../src/views/feature-sections'
-import { FEATURES, MORE_FEATURES } from '../src/views/shared'
+import { FEATURES, MORE_FEATURES } from '../src/views/feature-summaries'
 
 /**
  * 詳細ページの対応ファイルタイプ表が、実装（BefoldCore/FileType.swift）から

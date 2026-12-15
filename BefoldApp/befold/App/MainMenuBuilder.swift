@@ -19,7 +19,7 @@ struct MainMenuDynamicMenuDelegates {
 }
 
 /// メインメニュー全体の組み立て。**この型は「メニュー項目の定義」以上には分割しない。**
-/// 理由と、400 行を超えたときの扱いは `docs/dev/rules/product-code.md` の責務分離節にある。
+/// 理由と、行数の閾値を超えたときの扱いは `docs/dev/rules/product-code.md` の責務分離節にある。
 @MainActor
 enum MainMenuBuilder {
     static func build(

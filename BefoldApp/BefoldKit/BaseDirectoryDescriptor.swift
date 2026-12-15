@@ -25,7 +25,7 @@ public struct BaseDirectoryDescriptor: Equatable, Sendable {
     /// git 由来の機能(差分表示・「変更のあるファイルのみ」)を出してよいか。
     ///
     /// **この判定を各 UI が個別に書かない。** 差分表示は `GitDiffAvailability` 経由で、
-    /// サイドバーの絞り込みは `FileListModel.canFilterChangedFiles` 経由で、どちらも
+    /// サイドバーの絞り込みは `SidebarPathBase.canFilterChangedFiles` 経由で、どちらも
     /// ここへ集まる。個別に書くと片方だけが git 管理外で操作できてしまう(TASK-537)。
     ///
     /// **nil(未解決)は「使えない」ではなく「まだ分からない」。** 基準ディレクトリの解決は

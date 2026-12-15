@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # 型グループ（`Foo.swift` + 同ディレクトリの `Foo+*.swift`）単位で行数を集計し、
-# 閾値（400 行）以下であることを強制する。
+# 閾値（本番 350 行・テスト 400 行）以下であることを強制する。
 #
 # 背景(TASK-428): SwiftLint の `file_length` はファイル単位の判定なので、責務を分けずに
 # ファイルだけ `Type+Feature.swift` へ割れば必ず通る。TASK-411 の Description が実例を
@@ -24,9 +24,19 @@ set -euo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 SOURCE_DIR="${TYPE_GROUP_SOURCE_DIR:-$ROOT/BefoldApp}"
 
-# 閾値は SwiftLint の `file_length` warning と同じ 400。合算単位なので緩めたくなるが、
-# 「400 行の型は分割を検討する」という基準自体はグループでも変わらないため揃える。
-THRESHOLD="${TYPE_GROUP_THRESHOLD:-400}"
+# 閾値は SwiftLint の `file_length` warning と揃える。本番は BefoldApp/.swiftlint.yml の 350、
+# テストは各テストターゲットの .swiftlint.yml の 400（TASK-953）。合算単位なので緩めたくなるが、
+# 「この行数の型は分割を検討する」という基準自体はグループでも変わらないため揃える。
+THRESHOLD="${TYPE_GROUP_THRESHOLD:-350}"
+TEST_THRESHOLD="${TYPE_GROUP_TEST_THRESHOLD:-400}"
+
+# テストとして扱うのは、名前が `Tests` で終わるディレクトリ配下（befoldTests / befoldWebKitTests /
+# befoldPDFTests / befoldCLITests）。SwiftLint で 400 を当てているのも同じ 4 つの .swiftlint.yml で、
+# 判定をディレクトリ名に寄せて両者をずらさない。BefoldTestSupport は名前が `Tests` で終わらず、
+# SwiftLint でも本番の値を受けるので、ここでも本番として数える。
+#
+# awk に渡す判定式。グループキーのどこかに `〜Tests/` の成分があればテスト。
+TEST_KEY_REGEX='(^|/)[^/]*Tests/'
 
 EXCEPTIONS="${TYPE_GROUP_EXCEPTIONS:-$ROOT/scripts/type-group-exceptions.txt}"
 
@@ -89,7 +99,7 @@ format_sorted() {
 # その 1 グループだけなので、警告に留めて掃除を促す。
 enforce_threshold() {
   [ -f "$EXCEPTIONS" ] || { echo "エラー: 恒久例外ファイルがありません: $EXCEPTIONS" >&2; return 1; }
-  collect | sort -k2,2 | awk -F'\t' -v t="$THRESHOLD" '
+  collect | sort -k2,2 | awk -F'\t' -v pt="$THRESHOLD" -v tt="$TEST_THRESHOLD" -v test_re="$TEST_KEY_REGEX" '
     # 1 ファイル目: 恒久例外。形式は <キー><TAB><上限><TAB><理由> の 3 列で、理由が空なら弾く。
     NR == FNR {
       if ($0 ~ /^#/ || $0 == "") next
@@ -103,6 +113,7 @@ enforce_threshold() {
     }
     {
       key = $2; lines = $1
+      t = (key ~ test_re) ? tt : pt
       if (key in limit) {
         seen[key] = 1
         if (lines > limit[key]) {
@@ -184,18 +195,23 @@ case "${1:-}" in
     fi
     # 判定。閾値を 4 に落とし、App/Foo(6 行) / Other/Foo(4 行) / App/URL(5 行) を相手に
     # 「閾値超過」「例外で許容」「例外の上限超過」「不要な例外」「理由なしの例外」を確認する。
+    # テストのディレクトリ（名前が `Tests` で終わる）にだけ置く 5 行のグループ。本番の App/URL と
+    # 同じ 5 行で、本番の閾値 4 とテストの閾値 5 のあいだに入れる（TASK-953）。
+    mkdir -p "$tmp/SuiteTests"
+    printf 'a\nb\nc\nd\ne\n' > "$tmp/SuiteTests/QuxTests.swift"
     THRESHOLD=4
+    TEST_THRESHOLD=5
     EXCEPTIONS="$tmp/exceptions.txt"
 
     check_case() {
       local label="$1" want_status="$2" want_message="$3" out status=0
       out="$(enforce_threshold 2>&1 1>/dev/null)" || status=$?
       if [ "$status" != "$want_status" ]; then
-        echo "self-test 失敗: $label の終了コードが $status（期待 $want_status）" >&2
+        echo "self-test 失敗: ${label} の終了コードが ${status}（期待 ${want_status}）" >&2
         echo "$out" >&2
         fail=1
       elif ! echo "$out" | grep -q -F "$want_message"; then
-        echo "self-test 失敗: $label のメッセージに「$want_message」がありません" >&2
+        echo "self-test 失敗: ${label} のメッセージに「${want_message}」がありません" >&2
         echo "$out" >&2
         fail=1
       fi
@@ -204,6 +220,12 @@ case "${1:-}" in
     # 閾値超過: 例外が空なら App/Foo(6 行) と App/URL(5 行) が閾値 4 を超えて落ちる。
     printf '# comment\n' > "$EXCEPTIONS"
     check_case "閾値超過" 1 "閾値超過: App/Foo が 6 行（閾値 4）"
+    # 同じ 5 行でも、本番は閾値 4 で落ち、テストは閾値 5 で通る。
+    check_case "本番の閾値" 1 "閾値超過: App/URL が 5 行（閾値 4）"
+    if enforce_threshold 2>&1 | grep -q -F 'SuiteTests/QuxTests'; then
+      echo "self-test 失敗: テストのグループに本番の閾値が当たっています" >&2
+      fail=1
+    fi
 
     # 例外で許容: 両方を上限付きで登録すると通る（終了コード 0）。
     printf 'App/Foo\t6\t理由\nApp/URL\t5\t理由\n' > "$EXCEPTIONS"
@@ -231,8 +253,13 @@ case "${1:-}" in
     printf 'App/Foo\t6\t理由\nApp/URL\t5\t理由\nApp/Gone\t9\t理由\n' > "$EXCEPTIONS"
     check_case "消滅した例外" 2 "不要な例外: App/Gone は集計結果にありません"
 
+    # テストの閾値も効く: 4 へ下げると 5 行のテストのグループが落ちる。
+    printf 'App/Foo\t6\t理由\nApp/URL\t5\t理由\n' > "$EXCEPTIONS"
+    TEST_THRESHOLD=4
+    check_case "テストの閾値" 1 "閾値超過: SuiteTests/QuxTests が 5 行（閾値 4）"
+
     [ "$fail" = 0 ] || exit 1
-    echo "self-test OK: 合算・ディレクトリ分離・孤児 extension・excluded 除外と、閾値超過/例外で許容/上限超過/理由なし/不要な例外の判定を確認しました"
+    echo "self-test OK: 合算・ディレクトリ分離・孤児 extension・excluded 除外と、閾値超過/例外で許容/上限超過/理由なし/不要な例外の判定と、本番・テストの閾値の使い分けを確認しました"
     ;;
   --check)
     status=0
@@ -242,8 +269,8 @@ case "${1:-}" in
       1)
         cat >&2 <<EOF
 
-型グループ（Foo.swift + 同ディレクトリの Foo+*.swift の合算）の行数が閾値 ${THRESHOLD} を
-超えています。ファイルを extension へ割っても合算値は減りません。責務を分けて別の型へ
+型グループ（Foo.swift + 同ディレクトリの Foo+*.swift の合算）の行数が閾値（本番 ${THRESHOLD}・
+テスト ${TEST_THRESHOLD}）を超えています。ファイルを extension へ割っても合算値は減りません。責務を分けて別の型へ
 切り出すか、不要なコードを削ってください。
 
 どうしても閾値へ収まらない場合のみ、scripts/type-group-exceptions.txt へ
@@ -261,7 +288,8 @@ EOF
     exit "$status"
     ;;
   --over)
-    collect | format_sorted | awk -F'\t' -v t="$THRESHOLD" '$1 > t'
+    collect | format_sorted | awk -F'\t' -v pt="$THRESHOLD" -v tt="$TEST_THRESHOLD" -v test_re="$TEST_KEY_REGEX" \
+      '$1 > (($2 ~ test_re) ? tt : pt)'
     ;;
   '')
     collect | format_sorted

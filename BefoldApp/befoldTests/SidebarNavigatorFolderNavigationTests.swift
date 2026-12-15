@@ -204,17 +204,17 @@ struct SidebarNavigatorFolderNavigationTests {
         defer { withExtendedLifetime(host) {} }
 
         // 初期状態では rootDirectory はファイルの親ディレクトリ(level3)。
-        #expect(navigator.fileListModel.rootDirectory.path == level3.path)
+        #expect(navigator.fileListModel.pathBase.rootDirectory.path == level3.path)
 
         // level2 へ上に移動すると、そこが新たな最上位として rootDirectory に反映される。
         navigator.navigateToFolder(level2, presentingFolder: { _ in })
         await navigator.awaitSettled()
-        #expect(navigator.fileListModel.rootDirectory.path == level2.path)
+        #expect(navigator.fileListModel.pathBase.rootDirectory.path == level2.path)
 
         // level3 へ戻っても、既に到達した最上位(level2)は保持される。
         navigator.navigateToFolder(level3, presentingFolder: { _ in })
         await navigator.awaitSettled()
-        #expect(navigator.fileListModel.rootDirectory.path == level2.path)
+        #expect(navigator.fileListModel.pathBase.rootDirectory.path == level2.path)
     }
 
     @Test("フォルダーを選択した状態で refreshFileList してもフォルダー選択が保持される")

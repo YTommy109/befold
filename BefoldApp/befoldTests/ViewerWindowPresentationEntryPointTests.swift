@@ -49,10 +49,11 @@ struct ViewerWindowPresentationEntryPointTests {
         // モード切替(setDisplayMode)は 3 つ目の契機だが、位置のキーが (パス, モード) 粒度で
         // あるため beginPresentingDocument ではなく restoredScrollPosition を直接引く。
         let expected = [
-            // 2 件の内訳: init(オープン契機)と、ViewerDocumentPresenter への委譲 1 行。
-            // 委譲は契機ではないが、契機と同じ名前で呼ぶことで「入口はこの名前だけ」を保つ。
-            "ViewerWindowController.swift": 2,
-            "ViewerWindowController+FileNavigation.swift": 1, // performFileSwitch(ファイル切替)
+            // ViewerDocumentPresenter への委譲 1 行。委譲は契機ではないが、契機と同じ名前で
+            // 呼ぶことで「入口はこの名前だけ」を保つ。
+            "ViewerWindowController.swift": 1,
+            // beginInitialPresentation(オープン)と performFileSwitch(ファイル切替)。
+            "ViewerWindowController+FileNavigation.swift": 2,
         ]
         #expect(try Self.callSites(of: "beginPresentingDocument") == expected)
     }

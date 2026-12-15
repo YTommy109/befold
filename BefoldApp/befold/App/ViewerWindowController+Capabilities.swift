@@ -33,7 +33,7 @@ extension ViewerWindowController {
     /// 依存しない。
     private var gitDiffAvailability: GitDiffAvailability {
         GitDiffAvailability.make(
-            baseDirectory: fileListModel.baseDirectory,
+            baseDirectory: fileListModel.pathBase.baseDirectory,
             gitStatus: fileListModel.gitStatus,
             fileURL: fileURL
         )

@@ -82,7 +82,7 @@ NULL のためである。`release.yml` は GitHub 直の appcast アセット�
 実測（2026-09-04）でも、直近リリースの `updated_at` 時点で 0 だった。GitHub への
 フォールバックのうち `dmg-invalid` は配布対象でないパスへの要求なので数えない
 （`site/README.md`）。appcast のフォールバックは 300 秒キャッシュのぶん過小に
-出る。GitHub Releases のアセット取得は `site/src/routes/public.tsx` の `/dl/`
+出る。GitHub Releases のアセット取得は `site/src/routes/distribution.ts` の `/dl/`
 が GitHub アセットへ 302 する。そのため Worker のフォールバック分と混ざり、
 直接アクセス分だけを取り出せない（実測 2026-09-04 で合計 81 件）。
 

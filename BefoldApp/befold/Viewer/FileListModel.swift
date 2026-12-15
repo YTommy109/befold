@@ -10,7 +10,8 @@ import Foundation
 /// ため。TASK-585 → TASK-604 → TASK-604.6 で 3 回目)。
 /// - 出した: 表示 4 値 → `SidebarDisplayState`(書き込み口を 2 メソッドへ絞るのが本体で
 ///   行数削減は副次)、名前フィルター・スライドモード → `SidebarTransientState`
-///   (境界は「保存値の対を持つか」)、スクロール追随 → `SidebarTableFocuser`
+///   (境界は「保存値の対を持つか」)、スクロール追随 → `SidebarTableFocuser`、
+///   選択と表への追従 → `SidebarSelectionState`、パスの基準 → `SidebarPathBase`(TASK-953)
 /// - 出せない: git 状態の反映は ADR 0003 が `applyGitStatus` 一本化を決めている
 ///   (判定は `FileListGitStatusGate` へ切れるが、観測対象へ書くのはこの型)。
 ///
@@ -23,9 +24,6 @@ import Foundation
 final class FileListModel {
     var currentDirectory: URL
 
-    /// このウィンドウでこれまでにアクティブになった最上位のディレクトリ。
-    /// パスコピー機能の相対パス基準として使う(SidebarNavigator.navigateToFolder が更新)。
-    var rootDirectory: URL
     /// サイドバーに反映済みの中身。契機ごとに値まるごとを 1 回だけ渡す(型 doc を参照)。
     ///
     /// **観測の単位は一覧(`Listing`)と git 状態の 2 つに分けて保存する。** 1 つの stored に
@@ -177,31 +175,14 @@ final class FileListModel {
         listing.hasLoadedEntries
     }
 
-    /// 選択中の行の ID(= URL)。Finder/CLI から開いたファイルの URL や
-    /// restoreSelection のように、一覧を経由しない生の URL が入ってくる経路があるため、
-    /// 書き込み時に native 裏打ちへ揃える。行との突き合わせで片側が NSString 裏打ちだと
-    /// 比較のたびに Unicode 正規化が走る(344 件の実測で 1.93ms → 0.035ms)。
-    ///
-    /// **本文の提示はこの値から導かない**(ADR 0013)。選択はサイドバーの強調であって、
-    /// 本文に何を出すかは窓の `PresentationIntent` が決める。
+    /// 選択中の行の ID(= URL)。正規化・表への追従は `SidebarSelectionState` の doc を参照。
     var selection: FileListEntry.ID? {
-        get { storedSelection }
-        set {
-            let normalized = newValue?.nativeBackedFileURL
-            // 正規化キーは書き込み時に採る。一覧側(FileListEntry.pathKey)も構築時の
-            // スナップショットであり、導出のたびに片側だけディスクを読み直すと、
-            // 同じ入力から違う答えが出る(TASK-278)。
-            storedSelectionPathKey = normalized?.normalizedPathKey
-            storedSelection = normalized
-        }
+        get { selectionState.selection }
+        set { selectionState.selection = newValue }
     }
 
-    private var storedSelection: FileListEntry.ID? {
-        didSet { scrollSelectionIntoView() }
-    }
-
-    /// `storedSelection` の `normalizedPathKey`。選択の書き込みと同時に更新する。
-    @ObservationIgnored private var storedSelectionPathKey: String?
+    /// 選択と、その行を表で見せる追従。行番号はこの型が `SidebarSelectionHost` として答える。
+    let selectionState: SidebarSelectionState
 
     // MARK: - 窓ごとの見せ方(兄弟型へ出してある)
 
@@ -212,25 +193,8 @@ final class FileListModel {
     /// 分けてある。詳しくは `SidebarTransientState` の doc を参照。
     let transient = SidebarTransientState()
 
-    /// 相対パスコピー・Quick Open の基準ディレクトリ。ヘッダーのインジケータ表示に使う。
-    /// git ルートの解決はリポジトリを開くディスク I/O を伴うため View の body では行わず、
-    /// SidebarNavigator が一覧更新と同じ契機でメイン外から解決して書き込む。
-    /// 解決前(初回表示直後)は nil でインジケータを出さない。
-    var baseDirectory: BaseDirectoryDescriptor?
-    /// 「変更のあるファイルのみ」を出してよいか。**メニューもヘッダーもこの値だけを見る。**
-    ///
-    /// 絞り込む git 状態が無いフォルダーでは、押せても何も起きない(TASK-537)。判定の実体は
-    /// `BaseDirectoryDescriptor.allowsGitFeatures(_:)` にあり、差分表示側
-    /// (`GitDiffAvailability`)も同じものを見るので、両者の条件がずれない。
-    var canFilterChangedFiles: Bool {
-        BaseDirectoryDescriptor.allowsGitFeatures(baseDirectory)
-    }
-
-    /// 「相対パスをコピー」で書き込む文字列。**規則の実装はここ 1 箇所だけ**にする
-    /// (サイドバーと本文のパス参照メニューが同じ項目を持つため。TASK-422)。
-    func relativePathForCopy(_ url: URL) -> String {
-        PathRelativizer.relativePath(of: url, relativeTo: baseDirectory?.url ?? rootDirectory)
-    }
+    /// 相対パスコピー・Quick Open の基準ディレクトリと、そこから決まる git 機能の可否。
+    let pathBase: SidebarPathBase
 
     /// 表示中ディレクトリの git 状態。バッジも「変更のみ表示」の絞り込みもここだけを見る。
     ///
@@ -289,33 +253,7 @@ final class FileListModel {
 
     /// サイドバーの NSTableView への操作(フォーカス要求・スクロール追従)。
     /// 参照の設定は SidebarTableViewLocator が行描画時に行う(SidebarTableFocuser)。
-    @ObservationIgnored let tableFocuser = SidebarTableFocuser()
-
-    /// 選択行を可視領域へ入れる。選択の書き込み点(storedSelection.didSet)だけを通すので、
-    /// 矢印キー・クリック・フィルター・フォルダー再訪時の選択復元が同じ経路で追従する。
-    ///
-    /// 矢印キーは FileListView.handleKey が `.handled` で受け切っており、裏の NSTableView に
-    /// 届かないため AppKit 標準の自動スクロール(選択移動に伴う scrollRowToVisible)は走らない。
-    /// SwiftUI の List も、選択バインディングが外から書き換わっただけではスクロールしない(#414)。
-    ///
-    /// 行番号は `FileListSnapshot.index(of:)` で採る。キー操作側の移動判定と同じ関数を通すので、
-    /// 「選択が隠れている」ときの扱いが 2 箇所に分かれない。
-    private func scrollSelectionIntoView() {
-        tableFocuser.scrollIntoView { [weak self] in
-            guard let self, let selection = storedSelection else { return nil }
-            return listSnapshot.index(of: selection)
-        }
-    }
-
-    /// 表の選択行を `selection` へ戻す。テーブル発の選択の書き戻しを確定しなかったとき
-    /// (`FileListView.tableSelection` / TASK-931)に呼ぶ。行番号は `scrollSelectionIntoView` と
-    /// 同じく `FileListSnapshot.index(of:)` で採る。
-    func restoreTableSelection() {
-        tableFocuser.restoreSelection { [weak self] in
-            guard let self, let selection = storedSelection else { return nil }
-            return listSnapshot.index(of: selection)
-        }
-    }
+    @ObservationIgnored let tableFocuser: SidebarTableFocuser
 
     #if DEBUG
         /// `listSnapshot` の評価回数(テスト計測用の足場)。計数そのものは
@@ -347,7 +285,7 @@ final class FileListModel {
         FileListFilter(
             filterText: transient.filterText,
             gitStatus: display.showChangedFilesOnly ? gitStatus : nil,
-            presentedPathKey: storedSelectionPathKey
+            presentedPathKey: selectionState.pathKey
         )
     }
 
@@ -361,13 +299,14 @@ final class FileListModel {
         display: SidebarDisplaySettings = .initial
     ) {
         self.currentDirectory = currentDirectory
-        rootDirectory = currentDirectory
+        pathBase = SidebarPathBase(rootDirectory: currentDirectory)
         listing = Contents.Listing(entries: entries, directory: currentDirectory)
-        let normalizedSelection = selection?.nativeBackedFileURL
-        storedSelection = normalizedSelection
-        storedSelectionPathKey = normalizedSelection?.normalizedPathKey
+        let focuser = SidebarTableFocuser()
+        tableFocuser = focuser
+        selectionState = SidebarSelectionState(selection: selection, tableFocuser: focuser)
         self.display = SidebarDisplayState(settings: display)
         // init 中は commit を通らないので、派生する索引をここで揃える。
         entryIndex = FileListEntryIndex(entries: entries)
+        selectionState.host = self
     }
 }

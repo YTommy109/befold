@@ -14,8 +14,10 @@ function_body_length:
   warning: 40
   error: 60
 
+# ファイル行数の warning は本番 350（TASK-953）。テストは各テストターゲットの
+# .swiftlint.yml で 400 に戻す。scripts/check-type-group-size.sh の閾値と揃える。
 file_length:
-  warning: 400
+  warning: 350
   error: 1000
 
 type_body_length:

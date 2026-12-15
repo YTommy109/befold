@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 
 import { dashboardRoutes } from './routes/dashboard'
+import { distributionRoutes } from './routes/distribution'
 import { publicRoutes } from './routes/public'
 import { notFoundResponse } from './views/not-found'
 
@@ -15,6 +16,7 @@ const app = new Hono<AppEnv>()
 app.get('/healthz', (c) => c.text('ok'))
 app.route('/dashboard', dashboardRoutes)
 app.route('/', publicRoutes)
+app.route('/', distributionRoutes)
 
 /**
  * Worker がルートを持たないパスは静的アセット（public/）に委譲し、そこにも

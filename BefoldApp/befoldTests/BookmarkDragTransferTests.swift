@@ -10,22 +10,25 @@ import Testing
 /// ドラッグそのものは自動化できないため、受理の判定と非同期の着地をここで固定する。
 @Suite(testTimeLimit())
 @MainActor
-struct BookmarkManagerViewDropTests {
+struct BookmarkDragTransferTests {
     private let note = URL(fileURLWithPath: "/mock/docs/note.md")
 
-    private func makeView(store: BookmarkStore, onChange: @escaping @MainActor () -> Void = {}) -> BookmarkManagerView {
+    private func makeTransfer(
+        store: BookmarkStore,
+        onChange: @escaping @MainActor () -> Void = {}
+    ) -> BookmarkDragTransfer {
         let reader = InMemoryFileReader(files: [note.path: "# note"])
         let model = BookmarkManagerModel(store: store, open: { _ in }, onChange: onChange, fileReader: reader)
-        return BookmarkManagerView(model: model)
+        return BookmarkDragTransfer(model: model)
     }
 
     @Test("ファイル URL の provider を落とすと受理され、非同期にブックマークへ追加される")
     func acceptsFileURLProviderAndAddsBookmark() async {
         let store = BookmarkStore(storage: InMemoryKeyValueStorage())
         var changes = 0
-        let view = makeView(store: store) { changes += 1 }
+        let transfer = makeTransfer(store: store) { changes += 1 }
 
-        let accepted = view.handleDrop([NSItemProvider(object: note as NSURL)], into: [])
+        let accepted = transfer.handleDrop([NSItemProvider(object: note as NSURL)], into: [])
         await waitForDeliveryOnMainActor { store.isBookmarked(note) }
 
         #expect(accepted)
@@ -43,10 +46,10 @@ struct BookmarkManagerViewDropTests {
         store.add(diagram)
         store.createFolder(named: "Work", in: [])
         var changes = 0
-        let view = makeView(store: store) { changes += 1 }
+        let transfer = makeTransfer(store: store) { changes += 1 }
         let diagramEntry = try #require(store.library().entry(for: diagram))
 
-        let accepted = view.handleDrop([BookmarkManagerView.dragProvider(for: diagramEntry)], into: ["Work"])
+        let accepted = transfer.handleDrop([BookmarkDragTransfer.dragProvider(for: diagramEntry)], into: ["Work"])
         await waitForDeliveryOnMainActor { store.library().entry(for: diagram)?.folder == ["Work"] }
 
         #expect(accepted)
@@ -55,8 +58,8 @@ struct BookmarkManagerViewDropTests {
         #expect(changes == 0)
 
         let noteEntry = try #require(store.library().entry(for: note))
-        let reordered = view.handleReorder(
-            [BookmarkManagerView.dragProvider(for: noteEntry)], into: ["Work"], before: diagram
+        let reordered = transfer.handleReorder(
+            [BookmarkDragTransfer.dragProvider(for: noteEntry)], into: ["Work"], before: diagram
         )
         await waitForDeliveryOnMainActor { store.library().children(of: ["Work"]).entries.count == 2 }
 
@@ -69,26 +72,26 @@ struct BookmarkManagerViewDropTests {
     func insertIndexMapsToFollowingSibling() {
         let entries = [BookmarkEntry(path: "/mock/a.md"), BookmarkEntry(path: "/mock/b.md")]
 
-        #expect(BookmarkManagerView.sibling(at: 0, in: entries)?.path == "/mock/a.md")
-        #expect(BookmarkManagerView.sibling(at: 1, in: entries)?.path == "/mock/b.md")
-        #expect(BookmarkManagerView.sibling(at: 2, in: entries) == nil)
+        #expect(BookmarkDragTransfer.sibling(at: 0, in: entries)?.path == "/mock/a.md")
+        #expect(BookmarkDragTransfer.sibling(at: 1, in: entries)?.path == "/mock/b.md")
+        #expect(BookmarkDragTransfer.sibling(at: 2, in: entries) == nil)
     }
 
     /// Finder からのファイル URL を並び替えとして扱うと、追加されずに黙って消える。
     @Test("ファイル URL の provider は並び替えとして受理しない")
     func fileURLProviderIsNotAReorder() {
         let store = BookmarkStore(storage: InMemoryKeyValueStorage())
-        let view = makeView(store: store)
+        let transfer = makeTransfer(store: store)
 
-        #expect(!view.handleReorder([NSItemProvider(object: note as NSURL)], into: [], before: nil))
+        #expect(!transfer.handleReorder([NSItemProvider(object: note as NSURL)], into: [], before: nil))
     }
 
     @Test("ファイル URL を含まないドロップは受理しない")
     func rejectsProvidersWithoutFileURL() {
         let store = BookmarkStore(storage: InMemoryKeyValueStorage())
-        let view = makeView(store: store)
+        let transfer = makeTransfer(store: store)
 
-        let accepted = view.handleDrop([NSItemProvider(object: "plain text" as NSString)], into: [])
+        let accepted = transfer.handleDrop([NSItemProvider(object: "plain text" as NSString)], into: [])
 
         #expect(!accepted)
         #expect(store.bookmarkedURLs().isEmpty)

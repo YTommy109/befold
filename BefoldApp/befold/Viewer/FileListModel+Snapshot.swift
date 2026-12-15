@@ -23,3 +23,10 @@ extension FileListModel {
         return FileListSnapshot.make(entries: entries, in: entriesDirectory, filter: listFilter)
     }
 }
+
+/// 選択行の行番号は、キー操作側の移動判定と同じ `FileListSnapshot.index(of:)` で採る。
+extension FileListModel: SidebarSelectionHost {
+    func tableRow(of selection: FileListEntry.ID) -> Int? {
+        listSnapshot.index(of: selection)
+    }
+}

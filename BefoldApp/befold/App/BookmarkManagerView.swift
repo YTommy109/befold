@@ -48,8 +48,8 @@ struct BookmarkManagerView: View {
         }
         .frame(minWidth: 400, minHeight: 300)
         // 一覧の空き領域(と空状態)へのドロップはトップレベルへ。フォルダー行は自分で受ける。
-        .onDrop(of: Self.droppableTypes, isTargeted: $isDropTargeted) { providers in
-            handleDrop(providers, into: [])
+        .onDrop(of: BookmarkDragTransfer.droppableTypes, isTargeted: $isDropTargeted) { providers in
+            BookmarkDragTransfer(model: model).handleDrop(providers, into: [])
         }
         .overlay {
             if isDropTargeted {
@@ -111,7 +111,8 @@ struct BookmarkManagerView: View {
                 .tag(BookmarkRow.bookmark(entry.path))
         }
         .onInsert(of: [.bookmarkEntry]) { index, providers in
-            handleInsert(at: index, providers, into: parent, entries: children.entries)
+            BookmarkDragTransfer(model: model)
+                .handleInsert(at: index, providers, into: parent, entries: children.entries)
         }
     }
 
@@ -123,8 +124,8 @@ struct BookmarkManagerView: View {
         }
         .contentShape(.rect)
         // フォルダー行へ落とすとそのフォルダーの直下へ(一覧全体の受け口より内側なので優先される)。
-        .onDrop(of: Self.droppableTypes, isTargeted: nil) { providers in
-            handleDrop(providers, into: folder.path)
+        .onDrop(of: BookmarkDragTransfer.droppableTypes, isTargeted: nil) { providers in
+            BookmarkDragTransfer(model: model).handleDrop(providers, into: folder.path)
         }
         .contextMenu { folderActions(folder) }
     }
@@ -150,7 +151,7 @@ struct BookmarkManagerView: View {
             // ダブルクリックで開く範囲とドラッグを始める範囲から ⋯ を外す(⋯ の連打でファイルが
             // 開かない / ⋯ を押したつもりでドラッグが始まらないように)。
             .simultaneousGesture(TapGesture(count: 2).onEnded { model.open(entry.url) })
-            .onDrag { Self.dragProvider(for: entry) }
+            .onDrag { BookmarkDragTransfer.dragProvider(for: entry) }
             actionsMenu(labelKey: "bookmarks.manager.bookmarkActions") { bookmarkActions(entry) }
         }
         .contextMenu { bookmarkActions(entry) }

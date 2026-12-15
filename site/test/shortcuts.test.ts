@@ -11,7 +11,7 @@ import {
   shortcutsInProse,
   splitShortcutKeys,
 } from '../src/lib/shortcuts'
-import { SHORTCUTS } from '../src/views/features'
+import { SHORTCUTS } from '../src/views/shortcuts'
 
 /**
  * 紹介サイトに書いたキーボードショートカットが、実装（BefoldApp のメインメニュー定義）と
@@ -43,7 +43,7 @@ const displayModeKeys = parseSwiftModeSegments(env.TEST_MODE_SEGMENTS_SWIFT).map
  * 「サイトに書いていない」という理由で検証をすり抜ける。項目の一覧そのものを
  * 固定して、割り当ての増減・変更が必ずこのテストに現れるようにする。
  *
- * ここが落ちたら、この表と features.tsx の SHORTCUTS を更新すること。
+ * ここが落ちたら、この表と views/shortcuts.ts の SHORTCUTS を更新すること。
  * `keyEquivalent` がリテラルでない項目（表示の側の ⌘1 / ⌘2）は、参照先の
  * Swift ソースから displayModeKeys として解決する。
  */
@@ -285,7 +285,7 @@ describe('ショートカット表', () => {
       .flatMap((item) => resolveKeys(item).map((key) => formatShortcut(key, item.modifiers)))
       .filter((shortcut) => !listed.has(shortcut))
 
-    // ここが落ちたら、割り当てを features.tsx の SHORTCUTS へ足すか、
+    // ここが落ちたら、割り当てを views/shortcuts.ts の SHORTCUTS へ足すか、
     // NOT_LISTED_ON_SITE へ理由つきで足すこと（黙って載せないのは選べない）。
     expect(unlisted).toEqual([])
   })

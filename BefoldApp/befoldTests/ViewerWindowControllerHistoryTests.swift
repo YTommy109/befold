@@ -85,8 +85,8 @@ struct ViewerWindowControllerHistoryTests {
         )
         defer { controller.close() }
 
-        controller.handleOpenReference(href: "b.md", disposition: .currentTab)
-        await controller.referenceCoordinator.pendingOpenReferenceTask?.value
+        controller.references.handleOpenReference(href: "b.md", disposition: .currentTab)
+        await controller.references.pendingOpenReferenceTask?.value
 
         #expect(controller.fileURL?.lastPathComponent == "b.md")
         #expect(controller.canGoBack == true)
