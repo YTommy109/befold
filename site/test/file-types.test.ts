@@ -7,7 +7,7 @@ import {
   allTableExtensions,
   captureAll,
   parseSwiftFileTypes,
-  parseSwiftSizeLimitsMB,
+  parseAppSizeLimitsMB,
 } from '../src/lib/file-types'
 import { FEATURE_SECTIONS } from '../src/views/feature-sections'
 import { FEATURES, MORE_FEATURES } from '../src/views/feature-summaries'
@@ -96,13 +96,16 @@ describe('対応ファイルタイプ表', () => {
   })
 
   it('表のサイズ上限が Swift 側の定数と一致する', () => {
-    const contentLoader = parseSwiftSizeLimitsMB(env.TEST_CONTENT_LOADER_SWIFT)
-    const normalizedTextCache = parseSwiftSizeLimitsMB(env.TEST_NORMALIZED_TEXT_CACHE_SWIFT)
+    const app = parseAppSizeLimitsMB(env.TEST_LOAD_HOST_SWIFT)
 
-    expect(normalizedTextCache.get('maxFileSizeBytes')).toBe(SIZE_LIMITS_MB.chunkable)
-    expect(contentLoader.get('maxTextFileSizeBytes')).toBe(SIZE_LIMITS_MB.nonChunkableText)
-    expect(contentLoader.get('maxFileSizeBytes')).toBe(SIZE_LIMITS_MB.binary)
-    expect(contentLoader.get('maxXMLTransformSizeBytes')).toBe(SIZE_LIMITS_MB.xmlTransform)
+    expect(app).toEqual(
+      new Map([
+        ['binary', SIZE_LIMITS_MB.binary],
+        ['chunkedText', SIZE_LIMITS_MB.chunkable],
+        ['wholeText', SIZE_LIMITS_MB.nonChunkableText],
+        ['xmlTransform', SIZE_LIMITS_MB.xmlTransform],
+      ]),
+    )
   })
 
   it('表の分割読み込みの可否が FileType.isChunkable と一致する', () => {
