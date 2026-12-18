@@ -1,3 +1,4 @@
+import { _mmdDocument } from './document-state.js';
 import { _mmdScrollTarget } from './scroll.js';
 
 // これを超える件数のときだけ、画面付近の一致に絞って登録する。間引きの二分探索は
@@ -7,9 +8,17 @@ import { _mmdScrollTarget } from './scroll.js';
 // 件数が少なければ全件を登録して前提を持ち込まない。
 // ponytail: 閾値を超え、かつ文書順と縦の並びが一致しない文書では見えている一致が
 // 塗られないことがある。起きたら文書位置（caretRangeFromPoint）で窓を決める形へ。
-var CULL_THRESHOLD = 2000;
+function cullThreshold(): number {
+  // ソースと表は行順が安定している。初回の 2,000 行でも全件の再描画を避ける。
+  const shape = _mmdDocument.shape();
+  return shape === 'code' || shape === 'csv-table' || shape === 'csv-source' ? 512 : 2000;
+}
 
-var nativeMatches: StaticRangeInit[] = [];
+export interface FindMatches {
+  readonly length: number;
+  at(index: number): StaticRangeInit | undefined;
+}
+var nativeMatches: FindMatches = [];
 var paintedStart = -1;
 var paintedEnd = -1;
 var highlightFrame: number | null = null;
@@ -49,11 +58,11 @@ export function clearNativeHighlights(): void {
 
 // 前回の登録と描画済み区間はここで必ず捨てる（件数が同じ別のクエリで、区間が
 // 一致して古い範囲が残ることを呼び出し側の手順に頼らず防ぐ）。
-export function setNativeHighlights(root: Node, matches: StaticRangeInit[]): void {
+export function setNativeHighlights(root: Node, matches: FindMatches): void {
   clearNativeHighlights();
   nativeMatches = matches;
   // 間引かない件数では全件を登録し終えるので、スクロールや style の変化を見張らない。
-  if (matches.length > CULL_THRESHOLD) watchHighlightViewport(root);
+  if (matches.length > cullThreshold()) watchHighlightViewport(root);
   updateNativeHighlights();
 }
 
@@ -103,14 +112,14 @@ function updateNativeHighlights(): void {
   if (nativeMatches.length === 0) return;
   var start = 0;
   var end = nativeMatches.length;
-  if (!printingHighlights && nativeMatches.length > CULL_THRESHOLD) {
+  if (!printingHighlights && nativeMatches.length > cullThreshold()) {
     var viewport = _mmdScrollTarget()!.getBoundingClientRect();
     // One viewport of overscan keeps continuous scrolling painted between animation frames.
     var top = viewport.top - viewport.height;
     var bottom = viewport.bottom + viewport.height;
     var range = document.createRange();
     var bounds = function (index: number): DOMRect {
-      var match = nativeMatches[index]!;
+      var match = nativeMatches.at(index)!;
       // CSV cells can wrap differently; their row bounds remain in document order.
       var row = match.startContainer.parentElement!.closest('tr');
       if (row) return row.getBoundingClientRect();
@@ -139,7 +148,7 @@ function updateNativeHighlights(): void {
   if (start === paintedStart && end === paintedEnd) return;
   // 全ヒットの Range 生成・登録は高コストなので、画面周辺だけを生成する（印刷時は全件）。
   var highlight = new Highlight();
-  for (var i = start; i < end; i++) highlight.add(new StaticRange(nativeMatches[i]!));
+  for (var i = start; i < end; i++) highlight.add(new StaticRange(nativeMatches.at(i)!));
   CSS.highlights.delete('mmd-find-match');
   CSS.highlights.set('mmd-find-match', highlight);
   paintedStart = start;

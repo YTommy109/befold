@@ -310,16 +310,36 @@ describe('ダイアグラム個別ズーム', () => {
   });
 });
 
-describe('カラースキーム変更時の再描画', () => {
-  test('直近に描画した内容・型・区切り文字で描き直す', async () => {
+describe('内部再描画と配色変更', () => {
+  test('図のない文書は配色変更や CSV 設定の変更で作り直さない', async () => {
     const loaded = loadViewerMain({ init: false });
     const colorScheme = installColorSchemeStub(loaded.window);
     loaded.main._mmdInit();
+    await loaded.main.render('# Title', 'md');
+    const heading = loaded.document.querySelector('h1')!;
+    colorScheme.fireChange();
+    loaded.main._mmdInitCsvNumberFormat();
+    expect(heading.isConnected).toBe(true);
+  });
+
+  test('配色変更で Mermaid の図を作り直す', async () => {
+    const loaded = loadViewerMain({ init: false });
+    const colorScheme = installColorSchemeStub(loaded.window);
+    loaded.main._mmdInit();
+    await loaded.main.render('# Title', 'md');
+    const wrap = loaded.document.getElementById('diagram-wrap')!;
+    wrap.innerHTML = '<pre class="mermaid"></pre>';
+    colorScheme.fireChange();
+    expect(wrap.querySelector('h1')?.textContent).toBe('Title');
+  });
+
+  test('直近に描画した内容・型・区切り文字で描き直す', async () => {
+    const loaded = loadViewerMain({});
     await loaded.main.render('a;b\n', 'csv', ';');
     // 描画結果を消し、再描画で戻ってくることを観測できる状態にする
     loaded.document.getElementById('diagram-wrap')!.innerHTML = '';
 
-    colorScheme.fireChange();
+    loaded.main._mmdRerenderCurrent();
 
     const cells = Array.from(loaded.document.querySelectorAll('#diagram-wrap th')).map(
       (th) => th.textContent,
@@ -329,14 +349,12 @@ describe('カラースキーム変更時の再描画', () => {
   });
 
   test('追記済みのチャンクも含めて描き直す', async () => {
-    const loaded = loadViewerMain({ init: false });
-    const colorScheme = installColorSchemeStub(loaded.window);
-    loaded.main._mmdInit();
+    const loaded = loadViewerMain({});
     await loaded.main.render('a\n', 'csv', ',');
     loaded.main.appendChunk('b\n', 'csv', ',');
     loaded.document.getElementById('diagram-wrap')!.innerHTML = '';
 
-    colorScheme.fireChange();
+    loaded.main._mmdRerenderCurrent();
 
     const rows = Array.from(loaded.document.querySelectorAll('#diagram-wrap tr')).map(
       (tr) => tr.textContent,

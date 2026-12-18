@@ -51,7 +51,8 @@ var _PATH_ANNOTATE_TAGS = ['p', 'li', 'td', 'th', 'blockquote', 'dt', 'dd', 'cod
 
 function _annotatePathRefs(): void {
   var wrap = document.getElementById('diagram-wrap');
-  if (wrap) {
+  // 実際の表示テキストで判定し、文字参照から復元された / も拾う。
+  if (wrap?.textContent.includes('/')) {
     _walkTextNodes(wrap, false);
   }
 }
@@ -105,20 +106,21 @@ function _walkTextNodes(node: Node, allowed: boolean): void {
   _walkChildren(el, allowed);
 }
 
-// スナップショットを取り順方向に走査(replaceChild で兄弟が変わるため)。
+// 現在のテキストが置換される前に、次の兄弟だけを控える。
 function _walkChildren(node: Node, allowed: boolean): void {
-  var children: Node[] = Array.from(node.childNodes);
-  for (var i = 0; i < children.length; i++) {
-    _walkTextNodes(children[i]!, allowed);
+  var next = node.firstChild;
+  while (next) {
+    var child = next;
+    next = child.nextSibling;
+    _walkTextNodes(child, allowed);
   }
 }
 
 // 単位となる要素配下のテキストをまとめて注釈する。ハイライトの <span> で
 // 分割されたパスも、単位のテキストとしては連続しているため検出できる。
 function _annotateUnit(el: Element): void {
-  // パスには必ず / があるため、単一の平文セルはノード収集前に除外できる。
-  var child = el.firstChild;
-  if (child instanceof Text && !child.nextSibling && !child.data.includes('/')) return;
+  // ハイライトで多数の span に分かれた行も、パスがなければまとめて飛ばす。
+  if (el.tagName === 'TD' && !el.textContent.includes('/')) return;
   var nodes: Text[] = [];
   _collectUnitTextNodes(el, nodes);
   _annotateTextNodes(nodes);
@@ -127,9 +129,8 @@ function _annotateUnit(el: Element): void {
 // 単位に属するテキストノードを集める。入れ子の対象タグ(表の <td>、段落内の
 // インライン <code> 等)と <pre> はそれぞれ別の単位として扱い、ここでは集めない。
 function _collectUnitTextNodes(node: Node, out: Text[]): void {
-  var children: Node[] = Array.from(node.childNodes);
-  for (var i = 0; i < children.length; i++) {
-    var child = children[i]!;
+  // この階層のテキストは収集完了後に置換する。入れ子の単位は子孫だけを変更する。
+  for (var child = node.firstChild; child; child = child.nextSibling) {
     if (child instanceof Text) {
       out.push(child);
       continue;
@@ -165,6 +166,7 @@ function _annotateTextNodes(nodes: Text[]): void {
     text += nodes[i]!.textContent;
   }
   starts.push(text.length);
+  if (!text.includes('/')) return;
   _PATH_RE.lastIndex = 0;
   var segments: Record<number, PathSegment[]> | null = null;
   var match: RegExpExecArray | null;

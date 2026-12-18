@@ -66,7 +66,7 @@ function applyWidths(table: HTMLTableElement): void {
     );
   }
   table.classList.add('csv-sized');
-  // border-collapse の外枠 1px を列幅から差し引かせない。
+  // 表の左罫線 1px を列幅から差し引かせない。
   table.style.width = widths.reduce((sum, width) => sum + width, 1) + 'px';
 }
 
@@ -144,16 +144,33 @@ function initialWidths(table: HTMLTableElement): void {
   if (missing.length === 0) return;
   const probe = createProbe(table);
   if (!probe) return;
+  // 同じ列で同じ表示のセルは 1 回だけ計測する。分位数には出現回数分を残す。
+  const sampleRow = probe.insertRow();
   var samples = missing.map((index) => {
+    const repeated = new Map<string, HTMLTableCellElement>();
     var cells: HTMLTableCellElement[] = [];
     // ヘッダー + データ FIT_SAMPLE 個。列のセルが無い行（追記で増えた列の古い行）は数えない。
     for (var rowIndex = 0; rowIndex < table.rows.length && cells.length <= FIT_SAMPLE; rowIndex++) {
       var original = table.rows[rowIndex]!.cells[index];
-      var copy = original ? copyForMeasurement(original) : null;
+      if (!original) continue;
+      const key =
+        original.tagName === 'TD' &&
+        !original.childElementCount &&
+        (original.attributes.length === 0 ||
+          (original.attributes.length === 1 && original.className === 'csv-num'))
+          ? original.className + ':' + original.textContent
+          : null;
+      const cached = key === null ? undefined : repeated.get(key);
+      if (cached) {
+        cells.push(cached);
+        continue;
+      }
+      var copy = copyForMeasurement(original);
       if (!copy) continue;
       copy.style.display = 'block';
       copy.style.width = 'max-content';
-      probe.insertRow().append(copy);
+      sampleRow.append(copy);
+      if (key !== null) repeated.set(key, copy);
       cells.push(copy);
     }
     return cells;
@@ -184,7 +201,7 @@ function initialWidths(table: HTMLTableElement): void {
     };
   });
   probe.remove();
-  // border-collapse の外枠 1px は applyWidths の合計と同じ。手動の幅も表の幅に含める。
+  // 表の左罫線 1px は applyWidths の合計と同じ。手動の幅も表の幅に含める。
   var kept = widths.slice(0, headers.length).reduce((sum, width) => sum + width, 1);
   var fits = measured.reduce((sum, width) => sum + width.natural, kept) <= tableContentWidth(table);
   if (hideDuringMeasurement) table.style.display = '';

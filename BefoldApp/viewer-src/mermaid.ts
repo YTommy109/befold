@@ -108,7 +108,8 @@ function _mmdEnsureMermaidLoaded(): Promise<void> {
 // カラースキームが切り替わったときに呼ぶ。未ロードなら何もしない: 次回の
 // _mmdEnsureMermaidLoaded() が現在のカラースキームで初期化するため。
 function _mmdReinitializeMermaidIfLoaded(): void {
-  if (_mermaidLoadPromise) {
+  // 読み込み中なら完了時の initialize が最新のテーマを読む。
+  if (_mermaidLoadPromise && 'mermaid' in globalThis) {
     mermaid.initialize(_mmdMermaidConfig());
   }
 }

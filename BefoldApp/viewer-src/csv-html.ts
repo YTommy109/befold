@@ -154,6 +154,19 @@ function unescapeCellValue(value: string): string {
 // テーブル表示の唯一の入口なので、エスケープシーケンスの展開もここで行う
 // (初回描画 buildTableHtml とチャンク追記 csvRowsHtml の両方に一度に効く)。
 function parseCsv(content: string, delimiter: string): string[][] {
+  // 引用符・エスケープのない表では raw と value は同じ。セルごとの
+  // 中間オブジェクトを作らず、空行・末尾の空欄を残して区切る。
+  if (
+    delimiter.length === 1 &&
+    delimiter !== '\r' &&
+    delimiter !== '\n' &&
+    !content.includes('"') &&
+    !content.includes('\\')
+  ) {
+    var lines = content.split(/\r\n?|\n/u);
+    if (lines.at(-1) === '') lines.pop();
+    return lines.map((line) => line.split(delimiter));
+  }
   var tokenRows = tokenizeCsvRows(content, delimiter);
   var rows: string[][] = [];
   for (var r = 0; r < tokenRows.length; r++) {
