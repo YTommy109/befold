@@ -1,6 +1,3 @@
-import * as fs from 'node:fs';
-import * as path from 'node:path';
-
 import { describe, expect, test } from '@jest/globals';
 import hljs from 'highlight.js';
 import bundledHljs from 'highlight.js/lib/common';
@@ -540,7 +537,7 @@ describe('buildLineNumberRows', () => {
   // 生成されず <tr> の高さが 0 になり、行番号なし表示で空行が消える
   // (実測: 行番号なしで [15, 0, 15, 0, 0, 15]px、行番号ありで全行 15px)。
   // 生成物側にプレースホルダを入れるとコピー結果に不可視文字が混ざるので、
-  // 担保は CSS 側に置く。ここが空行を落とし始めたら気づけるようにしておく。
+  // 高さは WKWebView の blankSourceLineHeight で検証する。
   test('空行も 1 行として <tr> を作る(高さの担保は style.css 側)', () => {
     const rows = buildLineNumberRows('a\n\nb', 1, false);
     expect(rows).toBe(
@@ -548,20 +545,6 @@ describe('buildLineNumberRows', () => {
         '<tr><td class="line-content"></td></tr>' +
         '<tr><td class="line-content">b</td></tr>',
     );
-  });
-
-  test('style.css が空の line-content にも line box を作る', () => {
-    // クラスを付けるだけでは高さは出ない。見た目側の担保はここでしか測れない。
-    // :empty ではなく ::after にするのは、reflowSpanBalancedLines が開き <span> を
-    // 前置した空行が :empty に一致しないため。
-    const css = fs.readFileSync(
-      path.join(__dirname, '..', 'BefoldKit', 'Resources', 'style.css'),
-      'utf8',
-    );
-    const rule = css.slice(css.indexOf('.line-content::after'));
-    expect(css).toContain('.line-content::after');
-    expect(rule).toContain('display: inline-block;');
-    expect(css).not.toContain('.line-content:empty');
   });
 });
 

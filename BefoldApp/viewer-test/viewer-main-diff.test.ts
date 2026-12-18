@@ -2,34 +2,9 @@
 // 差分 HTML の組み立てそのものは viewer-diff.test.js が見る。ここでは
 // 「届いていれば差分を出す」「無い/壊れていれば通常のソース表示へ戻る」を確かめる。
 import { describe, expect, test } from '@jest/globals';
-import type { DOMWindow } from 'jsdom';
 
 import { loadViewerMain } from './support/viewerMainHarness.js';
 import type { LoadedViewer } from './support/viewerMainHarness.js';
-
-// カラースキーム変更を発火できる matchMedia に差し替える（ハーネス既定のスタブは
-// addEventListener が空実装のため）。蓄積済み内容からの描き直しを観測するのに使う。
-function installColorSchemeStub(window: DOMWindow) {
-  const listeners: (() => void)[] = [];
-  window.matchMedia = function (query: string) {
-    // viewer が触るのは matches と change の購読だけなので、残りは持たせない。
-    return {
-      media: query,
-      matches: false,
-      addEventListener: function (_type: string, fn: () => void) {
-        listeners.push(fn);
-      },
-      removeEventListener: function () {},
-    } as unknown as MediaQueryList;
-  };
-  return {
-    fireChange: () => {
-      listeners.forEach((fn) => {
-        fn();
-      });
-    },
-  };
-}
 
 const DIFF = [
   'diff --git a/a.swift b/a.swift',
@@ -78,18 +53,16 @@ describe('ソース表示への差分の差し込み', () => {
   });
 
   // DOM への追記は止めるが、蓄積そのものは続ける。止めると、蓄積済み内容から
-  // 描き直す経路(カラースキーム変更)で追記分が失われる。
+  // 描き直す経路で追記分が失われる。
   test('差分表示中に追記したチャンクも蓄積されている', async () => {
-    const loaded = loadViewerMain({ init: false });
-    const colorScheme = installColorSchemeStub(loaded.window);
-    loaded.main._mmdInit();
+    const loaded = loadViewerMain({});
     loaded.main._mmdViewOptions.setDiff(DIFF);
     await renderSource(loaded.main, 'let x = 2\n', 'code', 'swift');
     loaded.main.appendChunk('let z = 4\n', 'code', 'swift');
     loaded.main._mmdViewOptions.setDiff(null);
     loaded.document.getElementById('diagram-wrap')!.innerHTML = '';
 
-    colorScheme.fireChange();
+    loaded.main._mmdRerenderCurrent();
 
     expect(loaded.document.querySelector('#diagram-wrap')!.textContent).toContain('let z = 4');
   });

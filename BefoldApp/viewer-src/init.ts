@@ -26,7 +26,8 @@ import { _mmdInitResize, _mmdInitWheelZoom, _mmdInitZoom } from './zoom.js';
 function _mmdInitColorScheme(): void {
   onColorSchemeChange(function () {
     _mmdReinitializeMermaidIfLoaded();
-    _mmdRerenderCurrent();
+    // 通常の配色は CSS が切り替える。図の SVG だけはテーマを反映して作り直す。
+    if (document.querySelector('#diagram-wrap .mermaid')) _mmdRerenderCurrent();
   });
 }
 

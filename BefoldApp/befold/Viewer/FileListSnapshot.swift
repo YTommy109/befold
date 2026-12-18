@@ -7,25 +7,14 @@ import Foundation
 /// 1 打鍵ごとに `FileListFilter.apply`(数千件なら 1 件ずつ WildcardMatcher)が
 /// 何度も走る。呼び出し側は先頭でこの型を 1 つ作り、以降は引数で渡す。
 ///
-/// `matchedIDs` を一緒に持つのが要点。「絞り込みの先頭行」は
-/// 「見えている先頭」ではなく「**自分自身が条件に一致した**行のうち先頭」であり
-/// (TASK-406)、その判定には祖先として足し戻された行を見分ける情報が要る。
-/// 一致集合を `visible` と別々に採ると絞り込みが 2 回走るうえ、両者が別の入力を
-/// 読む余地が残る。
+/// 祖先の足し戻しと開閉三角の確定は一致行の順序を変えない。先頭・末尾の
+/// 一致行は filtered の両端の ID で引けるため、全行の ID 集合は作らない。
 struct FileListSnapshot {
     /// サイドバーへ実際に並べる行。祖先の足し戻し・開閉三角の確定まで済んでいる。
     let visible: [FileListEntry]
     /// 絞り込みだけを適用した一覧(祖先の足し戻し・開閉三角の確定を含まない)。
     /// プレビューのフォルダー一覧へはこちらを渡す。
     let filtered: [FileListEntry]
-    /// 自分自身が絞り込み条件に一致した行の ID。祖先として足し戻されただけの行は含まない。
-    let matchedIDs: Set<FileListEntry.ID>
-
-    init(visible: [FileListEntry], filtered: [FileListEntry]) {
-        self.visible = visible
-        self.filtered = filtered
-        matchedIDs = Set(filtered.map(\.id))
-    }
 
     /// `entries` に絞り込みを 1 回だけ適用してスナップショットを作る。
     /// **この一覧の唯一の作り方**で、`FileListModel.visibleEntries` も
@@ -57,23 +46,22 @@ struct FileListSnapshot {
         return FileListSnapshot(visible: visible, filtered: filtered)
     }
 
-    /// 選択の移動先になりうる行。見えている行はすべて一覧の項目なので、いまは
-    /// `visible` そのもの(かつては先頭の `..` 行だけを除いていた = TASK-475)。
-    private var selectableEntries: [FileListEntry] {
-        visible
+    private var firstSelectableIndex: Int? {
+        guard let first = filtered.first else { return visible.indices.first }
+        return visible.firstIndex { $0.id == first.id }
     }
 
-    /// 絞り込み結果の先頭。一致行を優先し、祖先として足し戻されただけの行は飛ばす
-    /// (TASK-406)。一致行が 1 つも無い場合だけ見えている先頭を採る。
+    private var lastSelectableIndex: Int? {
+        guard let last = filtered.last else { return visible.indices.last }
+        return visible.lastIndex { $0.id == last.id }
+    }
+
     var firstSelectable: FileListEntry? {
-        let selectable = selectableEntries
-        return selectable.first { matchedIDs.contains($0.id) } ?? selectable.first
+        firstSelectableIndex.map { visible[$0] }
     }
 
-    /// 絞り込み結果の末尾。`firstSelectable` と対称に決める。
     var lastSelectable: FileListEntry? {
-        let selectable = selectableEntries
-        return selectable.last { matchedIDs.contains($0.id) } ?? selectable.last
+        lastSelectableIndex.map { visible[$0] }
     }
 
     /// `selection` の次の行。行き先が無ければ nil。
@@ -102,25 +90,16 @@ struct FileListSnapshot {
     /// キー 1 回につき 1 度しか読まないため**(読むたびに再計算する / TASK-418)。
     /// 呼び出し側でループを書くと、1 回のキー操作で何度も読み直す形になりやすい。
     ///
-    /// 終端する理由: 最初の 1 歩で `current` が実在の行 ID になり、以後 `next(after:)` は
-    /// 添字を必ず 1 つ進めるため、`visible` の末尾で nil に落ちる。
+    /// 選択行を引くのは最初の一度だけ。フォルダーのたびに先頭から探し直さない。
     func nextFile(after selection: FileListEntry.ID?) -> FileListEntry? {
-        var current = selection
-        while let candidate = next(after: current) {
-            if candidate.kind == .file { return candidate }
-            current = candidate.id
-        }
-        return nil
+        guard let start = index(of: selection).map({ $0 + 1 }) ?? firstSelectableIndex else { return nil }
+        return visible[start...].first { $0.kind == .file }
     }
 
     /// `selection` の前の**ファイル行**。`nextFile(after:)` と対称。
     func previousFile(before selection: FileListEntry.ID?) -> FileListEntry? {
-        var current = selection
-        while let candidate = previous(before: current) {
-            if candidate.kind == .file { return candidate }
-            current = candidate.id
-        }
-        return nil
+        guard let end = index(of: selection) ?? lastSelectableIndex.map({ $0 + 1 }) else { return nil }
+        return visible[..<end].last { $0.kind == .file }
     }
 
     /// 指定した行の 1 つ上の階層にあたる行。無ければ nil。

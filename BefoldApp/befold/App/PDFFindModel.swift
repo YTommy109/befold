@@ -36,6 +36,7 @@ final class PDFFindModel {
     /// **走行中の検索の世代。** 購読を外した後に届く通知を捨てるための番号。
     /// これだけでは足りない——下の `matchesCurrentQuery(_:)` の doc を参照。
     private var generation = 0
+    @ObservationIgnored private var pendingHighlights: Task<Void, Never>?
     /// いま購読している文書。検索の開始時に差し替える。
     private weak var searchingDocument: PDFDocument?
     /// 購読トークンの置き場。**`deinit` から片付けたいので MainActor の外に置く**
@@ -194,9 +195,21 @@ final class PDFFindModel {
         if currentIndex < 0 {
             currentIndex = 0
             showCurrent()
-        } else {
-            refreshHighlights()
+        } else if pendingHighlights == nil {
+            // PDFKit は配列を渡すたびに全件の矩形を作り直す。最初の一致と件数は
+            // 即時反映し、残りの着色はまとめる。終了・移動時には待たずに反映する。
+            pendingHighlights = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, let self, generation == self.generation else { return }
+                pendingHighlights = nil
+                refreshHighlights()
+            }
         }
+    }
+
+    private func cancelPendingHighlights() {
+        pendingHighlights?.cancel()
+        pendingHighlights = nil
     }
 
     /// その一致が現在の検索語のものか。大文字小文字の扱いは検索時のオプションに揃える。
@@ -209,11 +222,16 @@ final class PDFFindModel {
 
     private func handleEnd(generation: Int) {
         guard generation == self.generation else { return }
+        if pendingHighlights != nil {
+            cancelPendingHighlights()
+            refreshHighlights()
+        }
         isSearching = false
         removeObservers()
     }
 
     private func cancelSearch() {
+        cancelPendingHighlights()
         if searchingDocument?.isFinding == true { searchingDocument?.cancelFindString() }
         searchingDocument = nil
         isSearching = false
@@ -249,6 +267,7 @@ final class PDFFindModel {
     }
 
     private func showCurrent() {
+        cancelPendingHighlights()
         guard matches.indices.contains(currentIndex) else { return }
         pdfViewProxy.pdfView.map {
             PDFFindHighlighter.show(matches, current: matches[currentIndex], in: $0)

@@ -2,6 +2,7 @@
 // 一致位置を StaticRange として返す。描画は CSS Custom Highlight API（find-highlight.ts）で
 // 行い、DOM は一切書き換えない（最低対応 macOS 14.2 の WebKit には常に API がある。TASK-902）。
 
+import type { FindMatches } from './find-highlight.js';
 import { setNativeHighlights } from './find-highlight.js';
 
 // 検索の 3 トグル。window._mmdInitialFindOptions（Swift が注入する側、すべて省略可）と
@@ -18,14 +19,18 @@ interface SearchScope {
   text: string;
 }
 
-// 毎打鍵の DOM 走査と検索テキスト再構築を避け、refresh/invalidate/close で索引を破棄する。
+// 毎打鍵の DOM 走査と検索テキスト再構築を避け、refresh/invalidate で索引を破棄する。
 var indexedScopes: SearchScope[] | null = null;
 
 export function clearFindCache(): void {
   indexedScopes = null;
 }
 
+// 単一ノードのセル・行では開始位置が必ず 0。全行で同じ配列を共有する。
+const singleStart = [0];
+
 function indexScope(nodes: Text[]): SearchScope {
+  if (nodes.length === 1) return { nodes, starts: singleStart, text: nodes[0]!.data };
   var starts: number[] = [];
   var text = '';
   nodes.forEach(function (node) {
@@ -60,11 +65,11 @@ export function buildFindRegExp(query: string, options: FindOptions): RegExp | n
 // DOM 上は同じ位置を指すが、開始側は次ノードの先頭(offset 0)、終了側は前ノードの
 // 終端を使い、範囲が実際にはマッチしていない隣接ノードへ食み出さないようにする
 // (isStart=true: 継ぎ目では後方のノードを優先。isStart=false: 前方のノードを優先)。
-// starts は textNodes と同じ長さで同時に構築される（matchScope 参照）ため、
+// starts は textNodes と同じ長さで同時に構築される（indexScope 参照）ため、
 // 走査中の添字と末尾要素は必ず存在する。noUncheckedIndexedAccess 下で
 // undefined が付くのを非 null 表明で落としている（実行時の判定は変えていない）。
 function locate(scope: SearchScope, offset: number, isStart: boolean, low = 0): number {
-  // 密なヒットは直前か次のノードにあるため先に試し、離れた一致だけ二分探索する。
+  // 短い一致の終端は開始ノードか次のノードにあるため先に試し、離れた一致だけ二分探索する。
   var high = scope.nodes.length;
   var end = scope.starts[low + 1] ?? scope.text.length;
   if (isStart ? offset < end : offset <= end) return low;
@@ -129,10 +134,6 @@ var bridgeTags = [
   'MARK',
 ];
 
-function isBridgeable(node: Node): boolean {
-  return node instanceof Element && bridgeTags.includes(node.tagName.toUpperCase());
-}
-
 // #diagram-wrap 配下(skipTags 除く)を再帰し、bridgeTags で連結できる範囲だけを
 // 1つの「スコープ」(テキストノードの配列)としてまとめる。見出し・段落・リスト
 // 項目・テーブル行/セルなど bridgeTags 以外の要素に出会うたびにスコープを区切る
@@ -140,27 +141,24 @@ function isBridgeable(node: Node): boolean {
 // ブロックの <tr>/<td> のような構造上の境界はまたがないようにする(セルや行を
 // またいだ一致は、利用者にとって 1 続きの文字列ではないため)。
 // スコープはすべて document 順で返す。
-function collectScopes(root: Node): Text[][] {
-  var scopes: Text[][] = [];
+function collectScopes(root: Node): SearchScope[] {
+  var scopes: SearchScope[] = [];
   var current: Text[] = [];
   function flush(): void {
     if (current.length > 0) {
-      scopes.push(current);
+      scopes.push(indexScope(current));
       current = [];
     }
   }
   function recurse(node: Node): void {
-    var children = node.childNodes;
-    for (var i = 0; i < children.length; i++) {
-      var child = children[i]!;
+    // 走査中は DOM を変更しないので、各要素の NodeList を作らず兄弟をたどる。
+    for (var child = node.firstChild; child; child = child.nextSibling) {
       if (child instanceof Text) {
         current.push(child);
-      } else if (
-        child instanceof Element &&
-        !skipTags.includes(child.tagName.toUpperCase()) &&
-        !child.classList.contains(skipClass)
-      ) {
-        if (isBridgeable(child)) {
+      } else if (child instanceof Element) {
+        var tag = child.tagName.toUpperCase();
+        if (skipTags.includes(tag) || child.matches('.' + skipClass)) continue;
+        if (bridgeTags.includes(tag)) {
           recurse(child);
         } else {
           flush();
@@ -175,41 +173,53 @@ function collectScopes(root: Node): Text[][] {
   return scopes;
 }
 
-// 1スコープ(bridgeTags でつながった範囲)のテキストを連結してマッチさせ、マッチ
-// 位置を (textNode, localOffset) に逆引きして StaticRange の初期値にする。
-// ゼロ幅マッチ(例: 正規表現 "a*" の空文字一致)は無限ループを避けるため読み飛ばす。
-function matchScope(scope: SearchScope, regex: RegExp, found: StaticRangeInit[]): void {
-  var text = scope.text;
-  regex.lastIndex = 0;
-  var match: RegExpExecArray | null;
-  // 非空の一致は順番に来るため、前の終了ノードから次の開始を探せる。
-  var nodeIndex = 0;
-  while ((match = regex.exec(text)) !== null) {
-    if (match[0].length === 0) {
-      regex.lastIndex++;
-      if (regex.lastIndex > text.length) break;
-      continue;
+// 検索中はスコープ番号と終了位置だけを記録し、表示・移動・印刷で必要に
+// なった一致だけ DOM の位置に直す。リテラルの一致長は単語境界を付けても
+// UTF-16 単位で固定。可変長の正規表現だけ開始位置も持つ。
+export function walk(root: Node, regex: RegExp, literalLength: number): FindMatches {
+  const scopes = (indexedScopes ??= collectScopes(root));
+  const scopeIDs: number[] = [];
+  const ends: number[] = [];
+  const starts: number[] = [];
+  scopes.forEach(function (scope, id) {
+    regex.lastIndex = 0;
+    if (literalLength) {
+      while (regex.test(scope.text)) {
+        scopeIDs.push(id);
+        ends.push(regex.lastIndex);
+      }
+      return;
     }
-    var start = locate(scope, match.index, true, nodeIndex);
-    var end = locate(scope, match.index + match[0].length, false, start);
-    nodeIndex = end;
-    found.push({
-      startContainer: scope.nodes[start]!,
-      startOffset: match.index - scope.starts[start]!,
-      endContainer: scope.nodes[end]!,
-      endOffset: match.index + match[0].length - scope.starts[end]!,
-    });
-  }
-}
-
-// #diagram-wrap 配下をスコープ(bridgeTags でつながった範囲)に分割し、スコープ
-// ごとにマッチさせる。一致は document 順に並べて返し、そのままハイライトに登録する。
-export function walk(root: Node, regex: RegExp): StaticRangeInit[] {
-  var found: StaticRangeInit[] = [];
-  indexedScopes ??= collectScopes(root).map((nodes) => indexScope(nodes));
-  indexedScopes.forEach(function (scope) {
-    matchScope(scope, regex, found);
+    var match: RegExpExecArray | null;
+    while ((match = regex.exec(scope.text)) !== null) {
+      if (match[0].length === 0) {
+        // ゼロ幅一致は無視し、同じ位置での無限ループを防ぐ。
+        regex.lastIndex++;
+        continue;
+      }
+      scopeIDs.push(id);
+      starts.push(match.index);
+      ends.push(regex.lastIndex);
+    }
   });
+  const found: FindMatches = {
+    length: ends.length,
+    at(index) {
+      const id = scopeIDs[index];
+      if (id === undefined) return id;
+      const scope = scopes[id]!;
+      const to = ends[index]!;
+      const from = literalLength ? to - literalLength : starts[index]!;
+      const start = locate(scope, from, true);
+      const end = locate(scope, to, false, start);
+      return {
+        startContainer: scope.nodes[start]!,
+        startOffset: from - scope.starts[start]!,
+        endContainer: scope.nodes[end]!,
+        endOffset: to - scope.starts[end]!,
+      };
+    },
+  };
   setNativeHighlights(root, found);
   return found;
 }

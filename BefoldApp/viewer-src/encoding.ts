@@ -3,7 +3,9 @@
 
 // HTML 特殊文字をエスケープする。
 function escapeHtml(text: unknown): string {
-  return String(text)
+  const value = String(text);
+  if (!/[&<>"]/u.test(value)) return value;
+  return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

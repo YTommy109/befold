@@ -427,6 +427,13 @@ describe('CSV/TSV の列幅', () => {
   });
 });
 
+test('同じセルをまとめて測っても 90 パーセンタイルは出現回数で決まる', async () => {
+  const viewer = loadViewerMain();
+  measureCellText(viewer);
+  await viewer.main.render('A\n' + 'short\n'.repeat(9) + 'x'.repeat(100), 'csv', ',');
+  expect(columnWidths(viewer)).toEqual(['74px']);
+});
+
 test('初期幅は中央値や最大値ではなく 90 パーセンタイルを使い、追記時も手動調整を保持する', async () => {
   const viewer = loadViewerMain();
   measureCellText(viewer);

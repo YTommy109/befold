@@ -3,6 +3,7 @@
 
 import { claimBar, isBarOpen, registerBar, releaseBar } from './bar.js';
 import { _MSG_FIND_OPTIONS_CHANGED, _mmdPostMessage } from './bridge.js';
+import type { FindMatches } from './find-highlight.js';
 import { clearNativeHighlights } from './find-highlight.js';
 import {
   applyFindHostSettings,
@@ -48,7 +49,7 @@ function isFindInputFocused(): boolean {
 interface FindState {
   options: FindOptions;
   query: string;
-  matches: StaticRangeInit[];
+  matches: FindMatches;
   currentIndex: number;
   // 段階読み込み中(まだ全チャンクを読み終えていない)かどうか。setTruncated が更新する。
   truncated: boolean;
@@ -60,7 +61,8 @@ function updateFindCount(state: FindState): void {
 }
 
 function highlightFindCurrent(state: FindState): void {
-  var current = state.matches[state.currentIndex];
+  if (state.currentIndex < 0) return;
+  var current = state.matches.at(state.currentIndex);
   if (current) moveFindHighlight(current);
 }
 
@@ -187,7 +189,9 @@ function _createFindController(): FindController {
   function close(): void {
     releaseBar('find');
     document.getElementById('mmd-find-panel')!.style.display = 'none';
-    invalidateFind(state);
+    // 再度開くときは同じ文書の索引を再利用する。描画・追記時は閉じていても破棄する。
+    clearNativeHighlights();
+    state.matches = [];
     state.currentIndex = -1;
   }
 

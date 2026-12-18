@@ -36,10 +36,9 @@ struct FileListFilter: Equatable {
     func apply(to entries: [FileListEntry], in directory: URL) -> [FileListEntry] {
         let gitFilter = gitChangeFilter(for: directory)
         guard !filterText.isEmpty || gitFilter != nil else { return entries }
+        let matcher = filterText.isEmpty ? nil : WildcardMatcher(pattern: filterText)
         return entries.filter { entry in
-            guard filterText.isEmpty
-                || WildcardMatcher.matches(pattern: filterText, in: entry.url.lastPathComponent)
-            else { return false }
+            if let matcher, !matcher.matches(entry.url.lastPathComponent) { return false }
             guard let gitFilter else { return true }
             guard !gitFilter.hasChange(at: entry.pathKey) else { return true }
             // 「変更が無い」ではなく「親リポジトリが答えを持たない」行は残す。

@@ -56,6 +56,22 @@ struct FileListModelContentsTests {
         #expect(model.gitStatus == status)
         #expect(!listReaderFired.isRaised)
     }
+
+    @Test("表の初期値は選択変更を購読せず、通常の選択の読者だけが通知を受ける")
+    @MainActor
+    func selectionObservation() {
+        let directory = URL(fileURLWithPath: "/tmp/befold-selection-observation")
+        let entry = FileListEntry(url: directory.appendingPathComponent("a.txt"), kind: .file)
+        let model = FileListModel(currentDirectory: directory, entries: [entry], selection: nil)
+        let list = Flag()
+        let reader = Flag()
+        withObservationTracking { _ = model.selectionState.tableValue } onChange: { list.raise() }
+        withObservationTracking { _ = model.selection } onChange: { reader.raise() }
+        model.selection = entry.id
+        #expect(reader.isRaised)
+        #expect(!list.isRaised)
+        #expect(model.selectionState.tableValue == entry.id)
+    }
 }
 
 /// `withObservationTracking` の onChange は Sendable なので、発火を参照で受ける。

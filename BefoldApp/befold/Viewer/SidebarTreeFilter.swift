@@ -26,26 +26,23 @@ enum SidebarTreeFilter {
         // 素通しになる条件は「なるはず」ではなくコード上の分岐で担保する。
         // ここは body 評価・キー操作のたびに走る経路にある。
         guard filtered.count != rows.count else { return filtered }
-        guard rows.contains(where: { $0.depth > 0 }) else { return filtered }
+        guard filtered.contains(where: { $0.depth > 0 }) else { return filtered }
 
-        let survivors = Set(filtered.map(\.id))
-        var keep = survivors
-        // 深さ優先で畳まれた配列なので、ある行の祖先は「それより前にある、より浅い
-        // 最初の行」を depth 0 まで辿ったもの。前から走査しながら各深さの直近の行を
-        // 覚えておけば、残った行に出会った時点でその鎖をそのまま拾える。
-        var ancestorAtDepth: [Int: FileListEntry.ID] = [:]
-        var chain: [FileListEntry.ID] = []
-        for row in rows {
-            ancestorAtDepth[row.depth] = row.id
-            guard survivors.contains(row.id), row.depth > 0 else { continue }
-            chain.removeAll(keepingCapacity: true)
-            for depth in 0 ..< row.depth {
-                guard let ancestor = ancestorAtDepth[depth] else { continue }
-                chain.append(ancestor)
+        // 深さ優先の並びを逆にたどると、残した行より浅い最初の行がその親。
+        // filtered も同じ順序なので、末尾から照合すれば ID の集合を作らずに済む。
+        var remaining = filtered[...]
+        var kept: [FileListEntry] = []
+        kept.reserveCapacity(filtered.count)
+        for row in rows.reversed() {
+            if row.id == remaining.last?.id {
+                remaining.removeLast()
+            } else if row.depth >= (kept.last?.depth ?? 0) {
+                continue
             }
-            keep.formUnion(chain)
+            kept.append(row)
+            if remaining.isEmpty, row.depth == 0 { break }
         }
-        guard keep.count != survivors.count else { return filtered }
-        return rows.filter { keep.contains($0.id) }
+        kept.reverse()
+        return kept
     }
 }

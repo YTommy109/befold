@@ -23,6 +23,14 @@ struct FileListModelScrollTests {
     /// 表の選択の書き直しを記録するスパイ(TASK-931)。nil は選択の解除。
     private final class SelectionSpyTableView: NSTableView {
         private(set) var selectedRows: [Int?] = []
+        override var numberOfRows: Int {
+            5
+        }
+
+        override var selectedRow: Int {
+            selectedRows.last.flatMap(\.self) ?? -1
+        }
+
         override func selectRowIndexes(_ indexes: IndexSet, byExtendingSelection extend: Bool) {
             selectedRows.append(indexes.first)
         }
@@ -184,5 +192,37 @@ struct FileListModelScrollTests {
         await drainMainQueue()
 
         #expect(tableView.scrolledRows == [3])
+    }
+
+    @Test("連続する選択は最後の行だけを強調し、非表示になった選択は表から外す")
+    func selectionFollowsLatestVisibleRow() async {
+        let entries = makeEntries(5)
+        let model = FileListModel(currentDirectory: directory, entries: entries, selection: nil)
+        let table = SelectionSpyTableView()
+        model.tableFocuser.tableView = table
+        model.selection = entries[1].id
+        model.selection = entries[3].id
+        await drainMainQueue()
+        #expect(table.selectedRows == [3])
+        model.transient.filterText = "file2"
+        model.selection = entries[4].id
+        await drainMainQueue()
+        #expect(table.selectedRows == [3, nil])
+        #expect(model.selection == entries[4].id)
+        model.selection = entries[2].id
+        await drainMainQueue()
+        #expect(table.selectedRow == 0)
+    }
+
+    @Test("表が後から取り付けられたときも保留していた行に追従する")
+    func selectionBeforeTableAttachment() async {
+        let entries = makeEntries(5)
+        let model = FileListModel(currentDirectory: directory, entries: entries, selection: nil)
+        model.selection = entries[2].id
+        await drainMainQueue()
+        let table = SelectionSpyTableView()
+        model.tableFocuser.tableView = table
+        await drainMainQueue()
+        #expect(table.selectedRows == [2])
     }
 }

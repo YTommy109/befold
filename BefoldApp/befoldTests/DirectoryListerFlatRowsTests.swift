@@ -26,6 +26,33 @@ struct DirectoryListerFlatRowsTests {
         return (tmp, dir)
     }
 
+    @Test("リンク越しの列挙でも各行のキーは個別に解決したパスと一致する")
+    func enumeratedPathKeys() throws {
+        let tmp = try TempDir()
+        defer { withExtendedLifetime(tmp) {} }
+        let (root, alias) = try tmp.symlinkedDirectory()
+        let real = root.appendingPathComponent("nested")
+        let link = alias.appendingPathComponent("nested")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: false)
+        let file = real.appendingPathComponent("café 日本語 #100%.txt")
+        let folder = real.appendingPathComponent("folder")
+        try Data().write(to: file)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let manager = FileManager.default
+        try manager.createSymbolicLink(at: real.appendingPathComponent("alias"), withDestinationURL: file)
+        try manager.createSymbolicLink(at: real.appendingPathComponent("alias-dir"), withDestinationURL: folder)
+        try manager.createSymbolicLink(atPath: real.appendingPathComponent("broken").path, withDestinationPath: "gone")
+        for directory in [real, link] {
+            let rows = try #require(DirectoryLister.childEntries(
+                in: directory, sortOrder: .alphabetical, showHiddenFiles: false
+            ))
+            #expect(rows.count == 5)
+            for row in rows {
+                #expect(row.pathKey == row.url.resolvingSymlinksInPath().path)
+            }
+        }
+    }
+
     @Test("foldersFirst: フォルダ→ファイルの順で全行 depth 0")
     func foldersFirstKeepsOrderAndZeroDepth() throws {
         let (tmp, dir) = try makeFixture()

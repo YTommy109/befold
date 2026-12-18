@@ -5,6 +5,20 @@ import Testing
 /// スコアの絶対値は検証しない(チューニングのたびに壊れるため)。
 /// 検証対象は「どちらが上位に来るか」という順序と、一致/不一致の判定に限る。
 struct FuzzyMatcherTests {
+    @Test("候補の採点は強調位置を求める Character 版と一致する")
+    func rankingMatchesAlignment() {
+        let paths = [
+            "", "/", "a/b/", "a/b/c", "AA-a_A.a a", "aAB9C", "a1B/C", "README.md",
+            "src/abc/a_x_b_c", "abc/abc", "abc/ab", "a\r\nb", "A日本語/Bé", "🙂/a",
+        ]
+        for query in ["", "a", "abc", "aB", "aa", "aAaa", "a/b", "/", "b/", "rd", "日本", "é", "🙂"] {
+            let scorer = FuzzyMatcher.Scorer(query)
+            for path in paths {
+                #expect(scorer.score(path) == FuzzyMatcher.characterScore(query: query, text: path))
+            }
+        }
+    }
+
     /// score() の相対値が期待する並び(スコア降順・同点はテキスト昇順)になるかを検証する
     /// ためのヘルパー。順位付けの実体は本番では QuickOpenCandidateSet.matches が持つため、
     /// ここではテスト内で同じ規則を組み立てて score() の出力だけを確かめる。

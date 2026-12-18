@@ -17,7 +17,10 @@ final class SidebarTableFocuser {
     ///
     /// **行が 1 つも描かれるまで nil のまま**なので、保留中のフォーカス要求はここで成立させる。
     weak var tableView: NSTableView? {
-        didSet { applyPendingFocus() }
+        didSet {
+            applyPendingFocus()
+            if tableView !== oldValue { retryPendingScroll() }
+        }
     }
 
     /// サイドバーの `NSTableView` を first responder にする。選択ハイライトを青にし(#144)、
@@ -78,10 +81,19 @@ final class SidebarTableFocuser {
     /// 戻すよう次のランループへ遅らせ、行番号も遅延後に決めさせる。
     func restoreSelection(row: @escaping @MainActor () -> Int?) {
         DispatchQueue.main.async { [weak self] in
-            guard let tableView = self?.tableView else { return }
-            guard let row = row() else { return tableView.deselectAll(nil) }
-            tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            self?.applySelection(row())
         }
+    }
+
+    private(set) var isApplyingSelection = false
+
+    private func applySelection(_ row: Int?) {
+        guard let tableView, tableView.selectedRow != (row ?? -1) else { return }
+        isApplyingSelection = true
+        defer { isApplyingSelection = false }
+        guard let row else { return tableView.deselectAll(nil) }
+        guard row < tableView.numberOfRows else { return }
+        tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
     }
 
     /// 直近のスクロール要求の行番号クロージャ。行が見つかるまで保持する。
@@ -90,9 +102,14 @@ final class SidebarTableFocuser {
 
     private func attemptPendingScroll() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, let row = pendingScroll?() else { return }
-            pendingScroll = nil
-            tableView?.scrollRowToVisible(row)
+            guard let self, let pendingScroll, let tableView else { return }
+            guard let row = pendingScroll() else {
+                applySelection(nil)
+                return
+            }
+            self.pendingScroll = nil
+            applySelection(row)
+            tableView.scrollRowToVisible(row)
         }
     }
 }

@@ -15,13 +15,15 @@ enum SidebarDisclosureResolver {
     /// 深さ優先で畳まれた配列なので、あるフォルダ行の子は直後に続く
     /// 「より深い行の連なり」の中にある。直接の子は depth がちょうど +1 のもの。
     static func resolving(_ rows: [FileListEntry]) -> [FileListEntry] {
-        guard rows.contains(where: { $0.disclosure != nil }) else { return rows }
-        return rows.enumerated().map { index, entry in
-            guard entry.disclosure == .expanded else { return entry }
-            return hasVisibleChild(of: entry, at: index, in: rows)
-                ? entry
-                : entry.disclosing(.expandedEmpty(isFiltered: true))
+        // 展開した子がすべて消えた行だけ変更する。変更なしなら配列の共有を保つ。
+        var resolved = rows
+        for index in rows.indices where rows[index].disclosure == .expanded {
+            let entry = rows[index]
+            if !hasVisibleChild(of: entry, at: index, in: rows) {
+                resolved[index] = entry.disclosing(.expandedEmpty(isFiltered: true))
+            }
         }
+        return resolved
     }
 
     private static func hasVisibleChild(

@@ -46,6 +46,32 @@ function expectSameRange(actual: StaticRange | undefined, expected: StaticRange 
 }
 
 describe('native find highlights', () => {
+  test('append while closed discards the index before reopening', async () => {
+    const { main, query, count, current } = nativeFind('');
+    await main.render('old\n', 'code');
+    query('old');
+    main._mmdCloseFind();
+    main.appendChunk('old\n', 'code');
+    main._mmdOpenFind();
+    expect(count()).toBe('1/2');
+    main._mmdFind.prev();
+    expect(count()).toBe('2/2');
+    expect(current()?.startContainer.isConnected).toBe(true);
+  });
+
+  test('literal UTF-16 offsets and variable-length regex ranges survive navigation', () => {
+    const { main, document, query, current, count } = nativeFind('<p>😀a <b>😀</b>aaa</p>');
+    query('😀a');
+    main._mmdFind.next();
+    expect(current()?.startOffset).toBe(0);
+    expect(current()?.endOffset).toBe(1);
+    document.getElementById('mmd-find-regex')!.click();
+    query('😀a+|$');
+    expect(count()).toBe('1/2');
+    main._mmdFind.prev();
+    expect(current()?.endOffset).toBe(3);
+  });
+
   test('typing and navigation preserve syntax, text nodes, and selection across inline boundaries', () => {
     const { document, window, main, wrap, query, matches, current, count } = nativeFind(
       '<p><span>foo</span><b>.</b><a href="/bar">bar</a> foo.bar</p>',
@@ -229,6 +255,28 @@ describe('native find highlights', () => {
     flushHighlights();
     expect(matches()).toHaveLength(0);
     allocations.mockRestore();
+  });
+
+  test('ソースの初回 2,000 件でも画面付近だけ塗り、末尾への移動と印刷は全件を扱う', async () => {
+    const { main, window, query, count, current, matches } = nativeFind('');
+    await main.render('hit\n'.repeat(2000), 'code');
+    Array.from(window.document.querySelectorAll('tr')).forEach((row, index) => {
+      row.getBoundingClientRect = () => new window.DOMRect(0, index * 20, 100, 20);
+    });
+    window.Range.prototype.getBoundingClientRect = function () {
+      return new window.DOMRect(0, Math.floor(this.startOffset / 4) * 20, 30, 20);
+    };
+    query('hit');
+    expect(count()).toBe('1/2000');
+    expect(matches().length).toBeGreaterThan(0);
+    expect(matches().length).toBeLessThan(2000);
+    main._mmdFind.prev();
+    expect(count()).toBe('2000/2000');
+    expect(current()).toBeDefined();
+    window.dispatchEvent(new window.Event('beforeprint'));
+    expect(matches()).toHaveLength(2000);
+    window.dispatchEvent(new window.Event('afterprint'));
+    expect(matches().length).toBeLessThan(2000);
   });
 
   test('unnumbered source culls using exact multiline match bounds without dropping results', () => {

@@ -21,6 +21,16 @@ struct FileListSnapshotFileNeighbourTests {
         FileListSnapshot.make(entries: entries, in: directory, filter: filter)
     }
 
+    @Test("選択なし・選択が隠れた場合も一致した行からファイルを探す")
+    func hiddenSelectionSkipsAncestors() {
+        let parent = entry("parent", kind: .folder)
+        let file = entry("match.md").indented(to: 1)
+        let list = snapshot([parent, file], filter: FileListFilter(filterText: "match"))
+        #expect(list.nextFile(after: nil) == file)
+        #expect(list.previousFile(before: entry("hidden").id) == file)
+        #expect(list.nextFile(after: file.id) == nil)
+    }
+
     @Test("次のファイルはフォルダー行を飛ばす")
     func nextFileSkipsFolders() {
         let first = entry("a.md")

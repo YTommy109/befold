@@ -46,24 +46,38 @@ public struct QuickOpenCandidateSet: Equatable, Sendable {
     /// ブックマーク専用・索引外の履歴は出さず、羅列ノイズを避ける。
     /// 上限は呼び出し元(`QuickOpenModel`)が単一情報源として持つため、既定値は設けない。
     public func initialCandidates(limit: Int) -> [QuickOpenCandidate] {
-        Array(candidates.filter { $0.origin == .recent }.prefix(limit))
+        Array(candidates.lazy.filter { $0.origin == .recent }.prefix(limit))
     }
 
     /// 入力で候補を絞り込み、スコア降順に並べて返す。
     /// 同点は正規化パス昇順で確定させ、同じ入力に常に同じ並びを返す。
     public func matches(query: String, limit: Int) -> [QuickOpenCandidate] {
-        candidates
-            .compactMap { candidate -> (candidate: QuickOpenCandidate, score: Int)? in
-                guard let score = FuzzyMatcher.score(query: query, text: candidate.displayPath) else { return nil }
-                return (candidate, score + Self.originBonus(candidate.origin))
+        guard limit > 0 else { return [] }
+        let scorer = FuzzyMatcher.Scorer(query)
+        typealias Hit = (index: Int, score: Int)
+        func precedes(_ lhs: Hit, _ rhs: Hit) -> Bool {
+            lhs.score == rhs.score
+                ? candidates[lhs.index].sortKey < candidates[rhs.index].sortKey
+                : lhs.score > rhs.score
+        }
+
+        // 上位 limit 件が確定した区間の末尾より下の候補は、以後も上位に入らない。
+        // 同点・同名は安定ソートで入力順を保つ。
+        var hits: [Hit] = []
+        var cutoff: Hit?
+        for (index, candidate) in candidates.enumerated() {
+            guard let score = scorer.score(candidate.displayPath) else { continue }
+            let hit = (index, score + Self.originBonus(candidate.origin))
+            if let cutoff, !precedes(hit, cutoff) { continue }
+            hits.append(hit)
+            if hits.count / 2 == limit {
+                hits.sort(by: precedes)
+                hits.removeLast(limit)
+                cutoff = hits.last
             }
-            .sorted { lhs, rhs in
-                lhs.score == rhs.score
-                    ? lhs.candidate.sortKey < rhs.candidate.sortKey
-                    : lhs.score > rhs.score
-            }
-            .prefix(limit)
-            .map(\.candidate)
+        }
+        hits.sort(by: precedes)
+        return hits.prefix(limit).map { candidates[$0.index] }
     }
 
     /// 一度開いた/印を付けたファイルは次も選ばれやすい、という前提の加点。
