@@ -108,6 +108,7 @@ struct PDFFindModelTests {
         #expect(model.matches.count == 5)
         #expect(model.currentIndex == 0)
         #expect(model.countText == "1/5")
+        #expect(fixture.pdfView.highlightedSelections?.count == 5)
     }
 
     /// **末尾から先頭へ、先頭から末尾へ回る**（web 面の `nextMatchIndex` と同じ）。
@@ -184,6 +185,33 @@ struct PDFFindModelTests {
 
         // 走行中の検索を残したまま抜けない（PDFKit の別スレッドが動き続ける）。
         model.close()
+    }
+
+    @Test("検索中も先頭は即座に表示し、移動で保留分を反映し、閉じた後は着色を戻さない")
+    func highlightsDuringSearch() async throws {
+        let fixture = makeFixture(matchCount: 3)
+        let model = fixture.model
+        let document = try #require(fixture.pdfView.document)
+        let matches = document.findString("needle", withOptions: [])
+        model.open()
+        model.setQuery("needle")
+        for (index, selection) in matches.enumerated() {
+            NotificationCenter.default.post(
+                name: .PDFDocumentDidFindMatch, object: document,
+                userInfo: ["PDFDocumentFoundSelection": selection]
+            )
+            if index == 0 {
+                #expect(fixture.pdfView.highlightedSelections?.count == 1)
+            } else if index == 1 {
+                model.moveToNext()
+                #expect(fixture.pdfView.highlightedSelections?.count == 2)
+                #expect(model.currentIndex == 1)
+            }
+        }
+        #expect(model.matches.count == 3)
+        model.close()
+        await Task.yield()
+        #expect(fixture.pdfView.highlightedSelections == nil)
     }
 
     /// 空の検索語ではハイライトも件数も出さない（web 面の `updateCount` と同じ）。
