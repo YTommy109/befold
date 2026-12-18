@@ -23,8 +23,14 @@ struct FileListModelScrollTests {
     /// 表の選択の書き直しを記録するスパイ(TASK-931)。nil は選択の解除。
     private final class SelectionSpyTableView: NSTableView {
         private(set) var selectedRows: [Int?] = []
-        override var numberOfRows: Int { 5 }
-        override var selectedRow: Int { selectedRows.last.flatMap { $0 } ?? -1 }
+        override var numberOfRows: Int {
+            5
+        }
+
+        override var selectedRow: Int {
+            selectedRows.last.flatMap(\.self) ?? -1
+        }
+
         override func selectRowIndexes(_ indexes: IndexSet, byExtendingSelection extend: Bool) {
             selectedRows.append(indexes.first)
         }
