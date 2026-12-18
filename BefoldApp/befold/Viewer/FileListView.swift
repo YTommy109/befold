@@ -68,6 +68,13 @@ struct FileListView: View {
         .contentShape(.rect)
         .background(SidebarTableViewLocator { tableView in
             guard model.tableFocuser.tableView !== tableView else { return }
+            // ツリーも平坦な行の列で、字下げは FileListEntryRow が深さに応じて描く。
+            // AppKit が挿入のたびに階層を調べ直さないよう、行の組み立てが終わってから設定する。
+            if let outline = tableView as? NSOutlineView {
+                DispatchQueue.main.async { [weak outline] in
+                    outline?.indentationPerLevel = 0
+                }
+            }
             model.tableFocuser.tableView = tableView
             model.selectionState.restoreTableSelection()
         })
