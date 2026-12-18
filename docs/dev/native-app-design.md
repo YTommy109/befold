@@ -349,6 +349,7 @@ BefoldApp/
 | `GitStatusBadge` / `GitStatusBadgeView` | `GitFileStatus` / `GitFolderStatus` からバッジ文字・色への純粋な写像と、その描画。サイドバー行の右端に出す（ファイル行は変更種別の文字、フォルダー行は集約を示す `•`） |
 | `SidebarTableViewLocator` | SwiftUI List の内部 NSTableView を取得するブリッジ |
 | `UnsupportedFileView` | バイナリ等非対応ファイル用のプレースホルダービュー |
+| `HTMLScriptsDisabledNotice` | 直接表示した HTML のスクリプトを実行していないことを、面の下で伝える 1 行（[HTML のスクリプト](./file-type-display.md#html-のスクリプト)） |
 
 ---
 

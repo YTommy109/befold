@@ -31,6 +31,19 @@ viewer.html・style.css・mermaid 初期化設定は BefoldKit の `Resources/` 
   CSS 側の手当ては持たない
 - **ソース表示中の HTML**: befold がコードとして描くので該当しない
 
+### HTML のスクリプト
+
+HTML のレンダリング表示では、文書内の JavaScript を実行しない（`DirectHTMLModeController.enter`）。
+ブラウザなら実行される `script` 要素を含む HTML では、スクリプトを実行していないことを伝える
+1 行の案内（`HTMLScriptsDisabledNotice`）を面の下に出す。案内が無いと、スクリプトで中身を
+組み立てるページの欠けが befold の不具合に見える（TASK-957）。
+
+- **数えるもの**: `type` が無い・空・JavaScript の MIME・`module` の `script` 要素
+  （`HTMLScriptDetector`）。JSON-LD などのデータ、コメントの中、`onclick` などの属性は数えない
+- **出す条件**: レンダリング表示のときだけ（`ViewerContentState.showsScriptsDisabledNotice`）。
+  ソース表示では出さない。判定は本文と同時に確定するので、ファイルの切替と再読み込みに追従する
+- **QuickLook**: 案内を出さない
+
 ### 印刷・PDF 保存
 
 画面用レイアウトは `body`（`height: 100vh`）の中で `.viewer` が `overflow: auto` の

@@ -47,8 +47,16 @@ struct DocumentSurfaceLazyWebViewTests {
         return view
     }
 
-    private func webViewCount(in view: NSView) -> Int {
-        (view is WKWebView ? 1 : 0) + view.subviews.reduce(0) { $0 + webViewCount(in: $1) }
+    private func webViews(in view: NSView) -> [WKWebView] {
+        [view as? WKWebView].compactMap(\.self) + view.subviews.flatMap { webViews(in: $0) }
+    }
+
+    private func landHTML(hasExecutableScript: Bool, revision: Int, in store: ViewerStore) {
+        _ = store.contentState.applyDisplayState(ViewerContentState.DisplayState(
+            fileType: .html, contentHash: revision, chunkSession: nil, rejectReason: nil,
+            isTruncated: false, content: "<p>\(revision)</p>", data: nil, tracksLineCount: false,
+            htmlTraits: HTMLTraits(hasDeclaredCharset: true, hasExecutableScript: hasExecutableScript)
+        ))
     }
 
     private func makeStore() -> ViewerStore {
@@ -66,7 +74,26 @@ struct DocumentSurfaceLazyWebViewTests {
 
         let view = host(makeStack(store: store, opening: .pdf))
 
-        #expect(webViewCount(in: view) == 0)
+        #expect(webViews(in: view).isEmpty)
+    }
+
+    /// スクリプトの案内(TASK-957)は面の下に並ぶ。出入りで面の位置が変わると、SwiftUI が
+    /// WKWebView を作り直し、白フラッシュと倍率の初期化が起きる(TASK-266)。
+    @Test("スクリプトの案内が出入りしても WKWebView は作り直されず、案内のぶんだけ縮む")
+    func keepsTheWebSurfaceWhenTheScriptsNoticeToggles() async throws {
+        let store = makeStore()
+        landHTML(hasExecutableScript: false, revision: 1, in: store)
+        let view = host(makeStack(store: store, opening: .html))
+        let webView = try #require(webViews(in: view).first)
+        let fullHeight = webView.frame.height
+
+        landHTML(hasExecutableScript: true, revision: 2, in: store)
+        await waitUntilOnMainActor { view.layoutSubtreeIfNeeded(); return webView.frame.height < fullHeight }
+        #expect(webViews(in: view) == [webView])
+
+        landHTML(hasExecutableScript: false, revision: 3, in: store)
+        await waitUntilOnMainActor { view.layoutSubtreeIfNeeded(); return webView.frame.height == fullHeight }
+        #expect(webViews(in: view) == [webView])
     }
 
     @Test(

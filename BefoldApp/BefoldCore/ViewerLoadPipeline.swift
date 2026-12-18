@@ -72,9 +72,8 @@ public enum ViewerLoadPipeline {
         case rejected(RejectReason)
         /// 行指向ファイルのチャンクセッションを開始し、先頭チャンクを読み込んだ。
         case chunked(session: any ChunkedTextReading, cache: NormalizedTextCache, firstChunk: String, isAtEnd: Bool)
-        /// テキストを全量読み込んだ。`hasDeclaredHTMLCharset` は HTML のときだけ non-nil
-        /// (BOM か meta charset で文字コードを宣言しているか)。
-        case text(String, cache: NormalizedTextCache, hasDeclaredHTMLCharset: Bool?)
+        /// テキストを全量読み込んだ。`htmlTraits` は HTML のときだけ non-nil。
+        case text(String, cache: NormalizedTextCache, htmlTraits: HTMLTraits?)
         /// 画像を base64 で読み込んだ。`data:` URI として JS へ渡すため。base64 化を
         /// ここ(メインアクターの外)で済ませるのは、最大 50MB の変換を受け手に載せないため。
         case image(base64: String, contentHash: Int?)
@@ -238,7 +237,10 @@ public enum ViewerLoadPipeline {
         if cache.text.utf8.count > limit {
             return .rejected(.fileTooLarge)
         }
-        let hasDeclaredHTMLCharset = fileType == .html ? HTMLCharsetNormalizer.hasCharsetDeclaration(data) : nil
-        return .text(cache.text, cache: cache, hasDeclaredHTMLCharset: hasDeclaredHTMLCharset)
+        let htmlTraits = fileType == .html ? HTMLTraits(
+            hasDeclaredCharset: HTMLCharsetNormalizer.hasCharsetDeclaration(data),
+            hasExecutableScript: HTMLScriptDetector.hasExecutableScript(cache.text)
+        ) : nil
+        return .text(cache.text, cache: cache, htmlTraits: htmlTraits)
     }
 }

@@ -41,7 +41,7 @@ ViewerLoadPipeline.load(inputs, host:)
   │    └─ loadWhole()
   │         NormalizedTextCache(data:, host:) で全量を正規化
   │         ├─ cache.text.utf8.count > 上限 → .rejected(fileTooLarge)
-  │         └─ → .text(cache.text, cache:, hasDeclaredHTMLCharset:)
+  │         └─ → .text(cache.text, cache:, htmlTraits:)
   └─ デコード失敗 → .rejected(unsupportedFormat)
 ```
 

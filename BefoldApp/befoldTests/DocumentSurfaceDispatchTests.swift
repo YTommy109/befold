@@ -248,7 +248,7 @@ struct DocumentSurfaceDispatchTests {
         ViewerContentState.DisplayState(
             fileType: .pdf, contentHash: 1, chunkSession: nil, rejectReason: nil,
             isTruncated: false, content: "", data: Data("%PDF-".utf8),
-            tracksLineCount: false, hasDeclaredHTMLCharset: nil
+            tracksLineCount: false, htmlTraits: nil
         )
     }
 
