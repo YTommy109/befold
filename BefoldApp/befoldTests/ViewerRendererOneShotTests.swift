@@ -30,7 +30,7 @@ struct ViewerRendererOneShotTests {
     @Test("text outcome は content を渡し reject しない")
     func textOutcomePassesContent() throws {
         let cache = try NormalizedTextCache(data: Data("# hello".utf8), host: .quickLook)
-        let outcome = ViewerLoadPipeline.Outcome.text("# hello", cache: cache, hasDeclaredHTMLCharset: nil)
+        let outcome = ViewerLoadPipeline.Outcome.text("# hello", cache: cache, htmlTraits: nil)
         let render = OneShotRenderer.render(
             from: outcome, url: URL(fileURLWithPath: "/tmp/a.md"), fileType: .markdown
         )

@@ -49,10 +49,11 @@ final class ViewerContentState {
     /// filePath の文書の窓内 ID(`DocumentRecord.id`)。filePath と同じ着地で確定する。
     /// リネームでは変わらないので、描画はこれでリネームと別文書への切替を区別する(TASK-947.3)。
     private(set) var documentID: Int?
-    /// HTML の charset 宣言(BOM/meta charset)有無。HTML 直接ロードモードで
-    /// webView.load(正規化文字列を注入)/loadFileURL(WebKit に委ねる)を分岐するために使う。
+    /// HTML の性質。charset 宣言の有無は、HTML 直接ロードモードで webView.load(正規化文字列を
+    /// 注入)/loadFileURL(WebKit に委ねる)を分岐するために使う。スクリプトの有無は
+    /// `showsScriptsDisabledNotice(isSourceMode:)` が使う。
     /// fileType が .html 以外、またはロード失敗時は nil。
-    private(set) var hasDeclaredHTMLCharset: Bool?
+    private(set) var htmlTraits: HTMLTraits?
 
     /// 段階読み込み中の行チャンクセッション。ファイル再読込・close でリセットする。
     private(set) var chunkSession: (any ChunkedTextReading)?
@@ -82,6 +83,14 @@ final class ViewerContentState {
     /// （TASK-567 のレビュー指摘）。
     var showsLoadingIndicator: Bool {
         isLoading && content.isEmpty && !fileType.rendersFromData
+    }
+
+    /// HTML のスクリプトを実行していないという案内を出すか。
+    ///
+    /// スクリプトを止めるのは直接表示のときだけ(`DirectHTMLModeController.shouldEnter`)なので、
+    /// コードとして見せるソース表示では出さない。`htmlTraits` は HTML を読めたときだけ入る。
+    func showsScriptsDisabledNotice(isSourceMode: Bool) -> Bool {
+        !isSourceMode && htmlTraits?.hasExecutableScript == true
     }
 
     // MARK: - 表示状態の書き換え(状態の単一情報源)
@@ -152,8 +161,8 @@ final class ViewerContentState {
         /// バナー表示に行数を使うため true、全文読込は行数を表示しないため false
         /// (カウンタは 0 にリセットされる)。
         let tracksLineCount: Bool
-        /// HTML の charset 宣言有無。.chunked(HTML は非対応)は常に nil。
-        let hasDeclaredHTMLCharset: Bool?
+        /// HTML の性質。.chunked(HTML は非対応)は常に nil。
+        let htmlTraits: HTMLTraits?
     }
 
     /// 同じファイルを同じ内容で読み直したかどうか。dataHash・fileType が一致し、直前の
@@ -180,7 +189,7 @@ final class ViewerContentState {
         loadFailed = false
         content = state.content
         data = state.data
-        hasDeclaredHTMLCharset = state.hasDeclaredHTMLCharset
+        htmlTraits = state.htmlTraits
         contentRevision += 1
         if state.tracksLineCount {
             newlineCount = state.content.utf8.count(where: { $0 == 0x0A })
@@ -221,16 +230,16 @@ extension ViewerContentState.DisplayState {
                 content: firstChunk,
                 data: nil,
                 tracksLineCount: true,
-                hasDeclaredHTMLCharset: nil
+                htmlTraits: nil
             )
         case let .rejected(reason):
             // 拒否は hash を持たないので、同一内容スキップに掛からず必ず表示し直す
             // (拒否理由が変わればバナーの文言も変わる)。
             self.init(fileType: fileType, rejectReason: reason)
-        case let .text(text, cache, hasDeclaredHTMLCharset):
+        case let .text(text, cache, htmlTraits):
             self.init(
                 fileType: fileType, contentHash: cache.dataHash, content: text,
-                hasDeclaredHTMLCharset: hasDeclaredHTMLCharset
+                htmlTraits: htmlTraits
             )
         case let .image(base64, contentHash):
             self.init(fileType: fileType, contentHash: contentHash, content: base64)
@@ -243,7 +252,7 @@ extension ViewerContentState.DisplayState {
     /// チャンク読み込みでない表示状態。指定しない項目は「無い」(nil・空・false)。
     private init(
         fileType: FileType, contentHash: Int? = nil, rejectReason: RejectReason? = nil,
-        content: String = "", data: Data? = nil, hasDeclaredHTMLCharset: Bool? = nil
+        content: String = "", data: Data? = nil, htmlTraits: HTMLTraits? = nil
     ) {
         self.init(
             fileType: fileType,
@@ -254,7 +263,7 @@ extension ViewerContentState.DisplayState {
             content: content,
             data: data,
             tracksLineCount: false,
-            hasDeclaredHTMLCharset: hasDeclaredHTMLCharset
+            htmlTraits: htmlTraits
         )
     }
 }

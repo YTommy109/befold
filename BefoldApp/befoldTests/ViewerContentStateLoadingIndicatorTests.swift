@@ -26,7 +26,7 @@ struct ViewerContentStateLoadingIndicatorTests {
         _ = state.applyDisplayState(ViewerContentState.DisplayState(
             fileType: .pdf, contentHash: 1, chunkSession: nil, rejectReason: nil,
             isTruncated: false, content: "", data: Data([0x25, 0x50]),
-            tracksLineCount: false, hasDeclaredHTMLCharset: nil
+            tracksLineCount: false, htmlTraits: nil
         ))
         state.beginLoading()
 

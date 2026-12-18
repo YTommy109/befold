@@ -150,6 +150,16 @@ struct DocumentSurfaceStack: View {
     }
 
     var body: some View {
+        // 面の束は常に先頭へ置く。案内の有無で位置が変わると面が作り直される(TASK-266)。
+        VStack(spacing: 0) {
+            surfaces
+            if store.contentState.showsScriptsDisabledNotice(isSourceMode: store.isSourceMode) {
+                HTMLScriptsDisabledNotice()
+            }
+        }
+    }
+
+    private var surfaces: some View {
         ZStack {
             if needsWebSurface {
                 ViewerWebView(
@@ -158,7 +168,7 @@ struct DocumentSurfaceStack: View {
                     fileType: store.contentState.fileType,
                     filePath: store.contentState.filePath,
                     documentID: store.contentState.documentID,
-                    hasDeclaredHTMLCharset: store.contentState.hasDeclaredHTMLCharset,
+                    hasDeclaredHTMLCharset: store.contentState.htmlTraits?.hasDeclaredCharset,
                     isSourceMode: store.isSourceMode,
                     showLineNumbers: store.showLineNumbers,
                     diffState: diffState,

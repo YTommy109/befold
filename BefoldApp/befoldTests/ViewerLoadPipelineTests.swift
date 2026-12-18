@@ -230,7 +230,7 @@ struct ViewerLoadPipelineTests {
         }
     }
 
-    @Test("hasDeclaredHTMLCharset は charset 宣言の有無とファイル種別で決まる", arguments: [
+    @Test("htmlTraits の文字コード宣言は charset 宣言の有無とファイル種別で決まる", arguments: [
         // (ファイル名, 種別, 内容, 期待値)
         ("undeclared.html", FileType.html, "<h1>hello</h1>", Bool?.some (false)), // charset 宣言の無い HTML
         (
@@ -250,10 +250,10 @@ struct ViewerLoadPipelineTests {
             host: .app
         )
 
-        guard case let .text(_, _, hasDeclaredHTMLCharset) = outcome else {
+        guard case let .text(_, _, htmlTraits) = outcome else {
             Issue.record("text outcome を期待したが \(outcome) だった")
             return
         }
-        #expect(hasDeclaredHTMLCharset == expected)
+        #expect(htmlTraits?.hasDeclaredCharset == expected)
     }
 }

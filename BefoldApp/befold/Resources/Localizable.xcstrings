@@ -3896,6 +3896,24 @@
         }
       }
     },
+    "viewer.html.scriptsDisabled": {
+      "comment": "スクリプトを含む HTML を直接表示したとき、面の下に出す案内。befold は HTML 内のスクリプトを実行しない。",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scripts in this page are not run, so some content may be missing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このページのスクリプトは実行していません。表示の一部が欠けることがあります。"
+          }
+        }
+      }
+    },
     "viewer.pdf.find.close": {
       "comment": "PDF の検索バーを閉じるボタン。読み上げ名と tooltip に使う。",
       "extractionState": "manual",
