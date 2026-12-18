@@ -7,19 +7,27 @@ public struct WildcardMatcher {
 
     /// 一覧の全行で同じ正規表現を使う。空入力では絞り込まない。
     public init(pattern: String) {
+        // 通常の検索語は部分一致を直接探す。ワイルドカードや結合文字などは
+        // 前後の * と連結したときの文字境界も含め、従来の正規表現で扱う。
+        let literal = !pattern.isEmpty && pattern.allSatisfy {
+            $0.isLetter || $0.isNumber || " ._-".contains($0)
+        }
+        let expression = literal
+            ? NSRegularExpression.escapedPattern(for: pattern)
+            : "^\(Self.regexPattern(wrapping: pattern))$"
         regex = try? NSRegularExpression(
-            pattern: "^\(Self.regexPattern(wrapping: pattern))$",
+            pattern: expression,
             options: [.caseInsensitive, .dotMatchesLineSeparators]
         )
     }
 
     public func matches(_ name: String) -> Bool {
         guard let regex else { return false }
-        return regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+        return regex.rangeOfFirstMatch(in: name, range: NSRange(name.startIndex..., in: name)).location != NSNotFound
     }
 
     /// `pattern` を `name` に対して大文字小文字を無視した部分一致で評価する。
-    /// 内部的に `pattern` を `*<pattern>*` へラップしてから照合するため、
+    /// 前後の文字列は任意なので、
     /// 呼び出し側で前後にワイルドカードを補う必要はない。
     public static func matches(pattern: String, in name: String) -> Bool {
         pattern.isEmpty || WildcardMatcher(pattern: pattern).matches(name)

@@ -25,20 +25,23 @@ final class SidebarSelectionState {
     /// **本文の提示はこの値から導かない**(ADR 0013)。選択はサイドバーの強調であって、
     /// 本文に何を出すかは窓の `PresentationIntent` が決める。
     var selection: FileListEntry.ID? {
-        get { storedSelection }
+        get {
+            access(keyPath: \.selection)
+            return tableValue
+        }
         set {
             let normalized = newValue?.nativeBackedFileURL
             // 正規化キーは書き込み時に採る。一覧側(FileListEntry.pathKey)も構築時の
             // スナップショットであり、導出のたびに片側だけディスクを読み直すと、
             // 同じ入力から違う答えが出る(TASK-278)。
             pathKey = normalized?.normalizedPathKey
-            storedSelection = normalized
+            withMutation(keyPath: \.selection) { tableValue = normalized }
+            scrollSelectionIntoView()
         }
     }
 
-    private var storedSelection: FileListEntry.ID? {
-        didSet { scrollSelectionIntoView() }
-    }
+    /// 一覧の再構築時にだけ読む選択値。通常の購読は selection を通す。
+    @ObservationIgnored private(set) var tableValue: FileListEntry.ID?
 
     /// `selection` の `normalizedPathKey`。選択の書き込みと同時に更新する。
     @ObservationIgnored private(set) var pathKey: String?
@@ -51,12 +54,12 @@ final class SidebarSelectionState {
 
     init(selection: FileListEntry.ID?, tableFocuser: SidebarTableFocuser) {
         let normalized = selection?.nativeBackedFileURL
-        storedSelection = normalized
+        tableValue = normalized
         pathKey = normalized?.normalizedPathKey
         self.tableFocuser = tableFocuser
     }
 
-    /// 選択行を可視領域へ入れる。選択の書き込み点(storedSelection.didSet)だけを通すので、
+    /// 選択行を可視領域へ入れる。選択の書き込み点(selection の setter)だけを通すので、
     /// 矢印キー・クリック・フィルター・フォルダー再訪時の選択復元が同じ経路で追従する。
     ///
     /// 矢印キーは FileListView.handleKey が `.handled` で受け切っており、裏の NSTableView に
@@ -77,7 +80,7 @@ final class SidebarSelectionState {
     }
 
     private func selectedRow() -> Int? {
-        guard let host, let selection = storedSelection else { return nil }
+        guard let host, let selection = tableValue else { return nil }
         return host.tableRow(of: selection)
     }
 }

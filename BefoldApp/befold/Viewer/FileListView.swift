@@ -67,7 +67,9 @@ struct FileListView: View {
         .padding(.vertical, 2)
         .contentShape(.rect)
         .background(SidebarTableViewLocator { tableView in
+            guard model.tableFocuser.tableView !== tableView else { return }
             model.tableFocuser.tableView = tableView
+            model.selectionState.restoreTableSelection()
         })
         .contextMenu {
             SidebarContextMenu(entry: entry, model: model, delegate: delegate)
@@ -77,10 +79,12 @@ struct FileListView: View {
     }
 
     private func entryList(showing entries: [FileListEntry]) -> some View {
-        List(entries, id: \.url, selection: tableSelection) { entry in
-            SidebarRow(list: self, entry: entry)
-                // List が全行の余白を調べるときに、画面外の行の body を評価させない。
-                .listRowInsets(EdgeInsets())
+        List(selection: tableSelection) {
+            ForEach(entries, id: \.url) { entry in
+                SidebarRow(list: self, entry: entry)
+            }
+            // 行の余白は一覧全体で共通。画面外の行の body を評価させない。
+            .listRowInsets(EdgeInsets())
         }
         .overlay {
             if entries.isEmpty {
@@ -144,8 +148,8 @@ struct FileListView: View {
     /// 「ハイライトは新しいファイル・本文とヘッダーは前のファイル」で固定される(issue #570)。
     /// setter を `FileListRowActions.commitSelection` へ通し、**テーブル発の選択変更を必ず開く経路と対にする。**
     ///
-    /// こちらからテーブルへ書いた分(プログラム的な `model.selection` への代入)は getter を
-    /// 通るだけなので、ここには入らない。`.onChange(of: model.selection)` で代用できないのは
+    /// モデルからの変更はスクロールと同時に表へ反映し、書き戻しは無視する。
+    /// `.onChange(of: model.selection)` で代用できないのは
     /// この非対称が失われるためで、`SidebarPostSwitchSync.confirmSelection` のような
     /// 「切替後に選択を確定させる冪等処理」からも open が返って経路が循環する。
     ///
@@ -156,7 +160,11 @@ struct FileListView: View {
     /// 前後関係やフラグには頼らない。確定しなかった回は表のハイライトだけがクリックした行に
     /// 残るため、表の選択を `model.selection` へ戻す。
     private var tableSelection: Binding<FileListEntry.ID?> {
-        Binding(get: { model.selection }, set: { newValue in
+        Binding(get: {
+            // 変更のみ表示では選択によって一覧自体が変わる。それ以外では行の差分計算を避ける。
+            model.display.showChangedFilesOnly ? model.selection : model.selectionState.tableValue
+        }, set: { newValue in
+            guard !model.tableFocuser.isApplyingSelection else { return }
             let event = NSApp.currentEvent
             let modifiers = event?.modifierFlags ?? []
             guard FileListRowActions.acceptsTableSelectionWrite(eventType: event?.type, modifiers: modifiers)
