@@ -106,8 +106,9 @@ enum DirectoryLister {
         guard let (folders, files) = sortedContents(in: directory, showHiddenFiles: showHiddenFiles) else {
             return nil
         }
-        let folderEntries = folders.map { FileListEntry(url: $0, kind: .folder) }
-        let fileEntries = files.map { FileListEntry(url: $0, kind: .file) }
+        let parent = directory.normalizedPathKey
+        let folderEntries = folders.map { FileListEntry(url: $0, kind: .folder, normalizedParent: parent) }
+        let fileEntries = files.map { FileListEntry(url: $0, kind: .file, normalizedParent: parent) }
 
         switch sortOrder {
         case .foldersFirst:

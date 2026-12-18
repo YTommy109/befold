@@ -47,7 +47,7 @@ struct FileListEntry: Identifiable, Hashable, Sendable {
     /// 「見えている子が 0 か」を確定させる SidebarDisclosureResolver の 2 箇所に閉じる。
     private(set) var disclosure: SidebarDisclosureState?
 
-    init(url: URL, kind: Kind) {
+    init(url: URL, kind: Kind, normalizedParent: String? = nil) {
         // id が URL のため、SwiftUI の ForEach は行 ID を辞書キーにするたびに URL の
         // Hashable を走らせる。FileManager 由来の NSString 裏打ちのままだと 1 文字ずつの
         // Unicode 正規化になり一覧が固まるので、構築時に native 裏打ちへ揃える。
@@ -55,7 +55,16 @@ struct FileListEntry: Identifiable, Hashable, Sendable {
         self.kind = kind
         // pathKey も git 状態の辞書引き(行ごとに 2 回)とサイドバーの選択維持判定で
         // ハッシュされるため、引数ではなく native 裏打ちに揃えた self.url から作る。
-        pathKey = self.url.normalizedPathKey
+        // 同じ親の解決を各行で繰り返さない。列挙時に取得した属性を元の URL から読み、
+        // リンクと属性不明の行だけ従来どおりパス全体を解決する。
+        if let normalizedParent,
+           (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false
+        {
+            let separator = normalizedParent == "/" ? "" : "/"
+            pathKey = normalizedParent + separator + self.url.lastPathComponent
+        } else {
+            pathKey = self.url.normalizedPathKey
+        }
     }
 
     var id: URL {

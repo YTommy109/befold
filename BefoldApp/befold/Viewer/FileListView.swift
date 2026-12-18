@@ -44,27 +44,43 @@ struct FileListView: View {
         entryList(showing: model.listSnapshot.visible)
     }
 
+    /// List がスクロール先まで行を調べる段階では軽い値だけを返し、
+    /// メニューやジェスチャの構築は各行の body 評価まで遅らせる。
+    private struct SidebarRow: View {
+        let list: FileListView
+        let entry: FileListEntry
+
+        var body: some View {
+            list.row(for: entry)
+        }
+    }
+
+    private func row(for entry: FileListEntry) -> some View {
+        // 行インセットをゼロにして同等のパディングを行コンテンツ側へ移し、
+        // contentShape が行の全幅を覆うようにする。インセット部分をダブル
+        // クリックしたとき選択だけされて移動しない取りこぼしを防ぐ。
+        FileListEntryRow(
+            entry: entry, gitStatus: { model.gitStatus?.fileStatus(at: entry.pathKey) },
+            gitFolderStatus: { model.gitStatus?.folderStatus(at: entry.pathKey) }
+        )
+        .padding(.horizontal, SidebarRowIndent.rowHorizontalPadding)
+        .padding(.vertical, 2)
+        .contentShape(.rect)
+        .background(SidebarTableViewLocator { tableView in
+            model.tableFocuser.tableView = tableView
+        })
+        .contextMenu {
+            SidebarContextMenu(entry: entry, model: model, delegate: delegate)
+        }
+        .simultaneousGesture(singleTapGesture(for: entry))
+        .simultaneousGesture(doubleTapGesture(for: entry))
+    }
+
     private func entryList(showing entries: [FileListEntry]) -> some View {
-        List(entries, selection: tableSelection) { entry in
-            // 行インセットをゼロにして同等のパディングを行コンテンツ側へ移し、
-            // contentShape が行の全幅を覆うようにする。インセット部分をダブル
-            // クリックしたとき選択だけされて移動しない取りこぼしを防ぐ。
-            FileListEntryRow(
-                entry: entry, gitStatus: { model.gitStatus?.fileStatus(at: entry.pathKey) },
-                gitFolderStatus: { model.gitStatus?.folderStatus(at: entry.pathKey) }
-            )
-            .padding(.horizontal, SidebarRowIndent.rowHorizontalPadding)
-            .padding(.vertical, 2)
-            .listRowInsets(EdgeInsets())
-            .contentShape(.rect)
-            .background(SidebarTableViewLocator { tableView in
-                model.tableFocuser.tableView = tableView
-            })
-            .contextMenu {
-                SidebarContextMenu(entry: entry, model: model, delegate: delegate)
-            }
-            .simultaneousGesture(singleTapGesture(for: entry))
-            .simultaneousGesture(doubleTapGesture(for: entry))
+        List(entries, id: \.url, selection: tableSelection) { entry in
+            SidebarRow(list: self, entry: entry)
+                // List が全行の余白を調べるときに、画面外の行の body を評価させない。
+                .listRowInsets(EdgeInsets())
         }
         .overlay {
             if entries.isEmpty {

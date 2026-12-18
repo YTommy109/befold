@@ -285,7 +285,7 @@ final class FileListModel {
         FileListFilter(
             filterText: transient.filterText,
             gitStatus: display.showChangedFilesOnly ? gitStatus : nil,
-            presentedPathKey: selectionState.pathKey
+            presentedPathKey: display.showChangedFilesOnly ? selectionState.pathKey : nil
         )
     }
 
