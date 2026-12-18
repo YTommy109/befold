@@ -5,6 +5,21 @@ import Testing
 
 /// git 索引はスタブを注入し、走査だけ実ファイルツリーで確かめる。
 struct QuickOpenCandidatesTests {
+    @Test("候補を絞りながら並べても全件の安定ソートと同じ上位を返す")
+    func boundedRanking() {
+        let candidates = (0 ..< 230).map { index in
+            QuickOpenCandidate(
+                url: url("/tmp/\(index)"), displayPath: index.isMultiple(of: 5) ? "a_b" : "ab",
+                origin: index.isMultiple(of: 7) ? .recent : .indexed, sortKey: String((230 - index) % 17)
+            )
+        }
+        let set = QuickOpenCandidateSet(candidates: candidates, isTruncated: false)
+        let all = set.matches(query: "ab", limit: candidates.count)
+        for limit in [0, 1, 3, 50, 115, 500] {
+            #expect(set.matches(query: "ab", limit: limit) == Array(all.prefix(limit)))
+        }
+    }
+
     /// `trackedFileIndex(forFileAt:)` に渡された URL を記録し、collect が起点のフォルダーの中を
     /// 問い合わせているか(= フォルダーそのものをファイルとして渡し、1 階層上で解決していないか)を検証させる。
     private final class StubGitIndex: GitFileIndexing, @unchecked Sendable {

@@ -24,7 +24,7 @@ public enum DirectoryEnumeration {
         let options: FileManager.DirectoryEnumerationOptions = showHiddenFiles ? [] : [.skipsHiddenFiles]
         guard let contents = try? FileManager.default.contentsOfDirectory(
             at: directory,
-            includingPropertiesForKeys: nil,
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
             options: options
         ) else {
             return nil
@@ -108,7 +108,10 @@ extension [URL] {
     /// ファイル名(lastPathComponent)の localizedStandardCompare 昇順ソート。
     /// 列挙結果の並びを一箇所に固定するため、呼び出し側で個別に sorted を書かない。
     public func sortedByFileName() -> [URL] {
-        sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+        // URL のデコードは比較ごとではなく、各項目につき一度で済ませる。
+        map { (url: $0, name: $0.lastPathComponent) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .map(\.url)
     }
 
     fileprivate func firstSupported() -> URL? {

@@ -28,6 +28,10 @@ public enum FuzzyMatcher {
     /// 入力に `/` を含む場合はパス全体に照合する。含まない場合はファイル名部分を優先し、
     /// ファイル名だけで一致するならそちらを採って加点する。
     public static func score(query: String, text: String) -> Int? {
+        Scorer(query).score(text)
+    }
+
+    static func characterScore(query: String, text: String) -> Int? {
         let queryCharacters = Array(query)
         guard !queryCharacters.isEmpty else { return 0 }
 
@@ -42,7 +46,7 @@ public enum FuzzyMatcher {
     }
 
     /// `query` が `text` に部分列として現れるときの、一致した `text` の文字インデックス集合。
-    /// 強調表示(ハイライト)用。`score(query:text:)` と全く同じ最適アライメントを再利用するため、
+    /// 強調表示(ハイライト)用。`score(query:text:)` と全く同じ基準で最適アライメントを求めるため、
     /// 画面上の強調位置はスコアリングが実際に採用したマッチ位置と常に一致する。並び・スコアには
     /// 影響しない読み出し専用の補助(一致しなければ空)。
     public static func matchedIndices(query: String, text: String) -> [Int] {
@@ -236,5 +240,80 @@ public enum FuzzyMatcher {
         let previous = text[index - 1]
         if separators.contains(previous) { return true }
         return (previous.isLowercase || previous.isNumber) && text[index].isUppercase
+    }
+}
+
+extension FuzzyMatcher {
+    /// Quick Open は候補全件を採点するが、一致位置の復元は表示する行だけでよい。
+    struct Scorer {
+        private let query: String
+        private let bytes: [UInt8]?
+        private let preferFilename: Bool
+
+        init(_ query: String) {
+            self.query = query
+            preferFilename = !query.contains("/")
+            bytes = query.utf8.allSatisfy(Self.simple) ? Array(query.lowercased().utf8) : nil
+        }
+
+        /// CRLF は 2 バイトで 1 Character。非 ASCII と同じく Character 版に任せる。
+        private static func simple(_ byte: UInt8) -> Bool {
+            byte < 128 && byte != UInt8(ascii: "\r")
+        }
+
+        func score(_ text: String) -> Int? {
+            if query.isEmpty { return 0 }
+            guard let bytes, text.utf8.allSatisfy(Self.simple) else {
+                return characterScore(query: query, text: text)
+            }
+            let path = Array(text.utf8)
+            if preferFilename {
+                let start = path.lastIndex(of: UInt8(ascii: "/")).map { $0 + 1 } ?? 0
+                if let score = bestScore(bytes, in: path[start...]) {
+                    return score + filenameBonus
+                }
+                if start == 0 { return nil }
+            }
+            return bestScore(bytes, in: path[...])
+        }
+
+        /// alignmentTable と同じ漸化式。直前の位置で終わった点とそれ以前の最高点を
+        /// 分けて持ち、親位置の表を作らない。0 は一致なし（一致の点は必ず正）。
+        private func bestScore(_ query: [UInt8], in path: ArraySlice<UInt8>) -> Int? {
+            guard query.count <= path.count else { return nil }
+            var scores = [Int](repeating: 0, count: path.count)
+            var best = 0
+            for (row, target) in query.enumerated() {
+                var previous = 0
+                var earlier = 0
+                best = 0
+                for (column, byte) in path.enumerated() {
+                    let old = scores[column]
+                    let upper = (UInt8(ascii: "A") ... UInt8(ascii: "Z")).contains(byte)
+                    let prior = max(earlier, previous > 0 ? previous + consecutiveBonus : 0)
+                    let folded = upper ? byte + (UInt8(ascii: "a") - UInt8(ascii: "A")) : byte
+                    if folded == target, row == 0 || prior > 0 {
+                        let offset = path.startIndex + column
+                        let boundary = column == 0 || isBoundary(after: path[offset - 1], upper: upper)
+                        scores[column] = prior + matchBase + (boundary ? boundaryBonus : 0)
+                        best = max(best, scores[column])
+                    } else {
+                        scores[column] = 0
+                    }
+                    earlier = max(earlier, previous)
+                    previous = old
+                }
+                if best == 0 { return nil }
+            }
+            return best
+        }
+
+        private func isBoundary(after byte: UInt8, upper: Bool) -> Bool {
+            switch byte {
+            case UInt8(ascii: "/"), UInt8(ascii: "_"), UInt8(ascii: "-"), UInt8(ascii: "."), UInt8(ascii: " "): true
+            case UInt8(ascii: "a") ... UInt8(ascii: "z"), UInt8(ascii: "0") ... UInt8(ascii: "9"): upper
+            default: false
+            }
+        }
     }
 }
