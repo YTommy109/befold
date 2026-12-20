@@ -3,8 +3,8 @@ id: TASK-489
 title: 配布 URL を befold.degino.com に一本化する
 status: To Do
 assignee: []
-created_date: '2026-08-16 01:59'
-updated_date: '2026-10-14 07:39'
+created_date: '2026-08-16T01:59:00Z'
+updated_date: '2026-12-20T08:26:45Z'
 labels:
   - distribution
   - site
@@ -55,15 +55,25 @@ ordinal: 720000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 旧世代 URL（GitHub Pages / workers.dev / GitHub Releases 経由の配布）を停止できる条件が、観測可能な指標として文書化されている
+- [x] #1 旧世代 URL（GitHub Pages / workers.dev / GitHub Releases 経由の配布）を停止できる条件が、観測可能な指標として文書化されている
 - [ ] #2 旧ホストと GitHub 直経路へのアクセス数がダッシュボードで確認できる
-- [ ] #3 停止条件に関係なく削除できる残骸が削除されている
-- [ ] #4 条件を満たさないまま停止しないことが、テストまたは文書上の担保で守られている
-- [ ] #5 ソースリポジトリとしての GitHub へのリンクは残っている
+- [x] #3 停止条件に関係なく削除できる残骸が削除されている
+- [x] #4 条件を満たさないまま停止しないことが、テストまたは文書上の担保で守られている
+- [x] #5 ソースリポジトリとしての GitHub へのリンクは残っている
 <!-- AC:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 計測に関するサブタスク（旧 TASK-489.2）は TASK-488.3 へ移し、TASK-489.2 はアーカイブした。m-8 の作業は「条件を決める（489.1）」「消せる残骸を消す（489.3）」「条件充足後に止める（489.4）」の 3 本で、観測は m-7 / TASK-488.3 に依存する。
+
+【現状 2026-12-20】Description の「3 世代すべてが現役」は起票時（2026-08-16）の記述。今は次のとおり。
+- workers.dev: 2026-12-04 に停止。/appcast.xml は 404（実測）
+- GitHub Pages: 転送用として残す（TASK-489.3 の判断）
+- GitHub Releases への DMG 添付と appcast のアップロード: 継続中。停止は TASK-489.4
+
+AC の根拠: #1 ADR 0011 / #2 ダッシュボードの配信面（TASK-489.5。GitHub の appcast 直読みだけは Worker に現れず、Releases API の download_count で見る。site/README.md）/ #3 TASK-489.3 / #4 ADR 0011 の決定 5 と wrangler-config.test.ts / #5 shared.tsx の REPO_URL と AppLinks.swift の issues。
+親タスクは TASK-489.4 が残るため To Do のままにする。
+
+AC #2 は未チェックに戻した。旧ホストと Worker の GitHub フォールバックはダッシュボードで見えるが、GitHub の appcast を直接読むアクセスは Worker に現れず、ダッシュボードでは確認できない。文言を実態（直接分は Releases API の download_count で見る）に合わせるかはユーザーの判断待ち。
 <!-- SECTION:NOTES:END -->
