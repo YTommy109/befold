@@ -4,13 +4,15 @@ title: 条件を満たした旧世代の配布経路を実際に停止する
 status: To Do
 assignee: []
 created_date: '2026-08-16T02:01:00Z'
-updated_date: '2026-12-04T00:42:00Z'
+updated_date: '2026-12-20T08:36:12Z'
 labels:
   - distribution
   - site
 milestone: m-8
 dependencies:
   - TASK-489.1
+  - TASK-489.7
+  - TASK-489.8
 parent_task_id: TASK-489
 priority: low
 type: chore
@@ -50,6 +52,7 @@ TASK-489.1 の ADR が存在し、TASK-489.2 の観測でその条件を満た�
 - [x] #5 条件を満たさなかった対象は止めずに残り、その理由が記録されている
 - [ ] #6 判定は四半期に 1 回行い、条件を満たさなかった対象があるうちはタスクを To Do に戻して次回判定日を Notes に書く（ADR 0011 の決定 5）
 - [x] #7 旧ホストの /dl/* と /appcast*.xml は別々に判断する。前者を止めるために後者を待たない（ADR 0011 の決定 4）
+- [ ] #8 TASK-489.7 の変更後の最初のリリースで、appcast を R2 から取得するステップが成功し、公開された appcast に既存の item が残っている
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -93,4 +96,11 @@ ADR 0011 の 4a は字面上「人間・ロボットとも」ゼロだが、こ�
 変更: site/wrangler.toml の workers_dev を本番・staging とも false、旧ホスト 301 ミドルウェアと REDIRECT_TARGET_ORIGIN / REDIRECTED_PATHS を撤去、wrangler-config.test.ts を false の検査へ、301 のテストを削除。旧ホストの /dashboard 404 防御と legacy_redirect の kind は過去の行を読むため残した。停止が効くのは main へのマージ後の site.yml デプロイ時点。
 見送り: 条件 1 は fallback='dmg' が全期間 0 件だが、現行 appcast の全 enclosure が R2 にあるかを未確認。条件 2 は appcast アセットの download_count が両方 0（2026-11-27 更新）だが、先行作業（release.yml の入力を R2 へ）が未着手。
 次回判定日: 2027-03-04（条件 1・2）。
+
+【2026-12-20: 条件 1 は数値を満たしたが停止は TASK-489.8 待ち】
+現行 appcast の全 enclosure（重複を除き 10 件）が R2 にあり、fallback='dmg' は本番 D1 の全期間（126 日）で 0 件。ただし DMG の添付をやめると以後の stable が配布サイトの /releases から消えるため、TASK-489.8 を依存に足した。解消後に止めるかどうかはユーザーが判断する。
+条件 2 の先行作業は TASK-489.7 で実装した。AC #2 は、次のリリースで「現行の appcast を R2 から取得する」ステップが成功し、過去の item が残っていることを見てからチェックする。
+条件 2 の「最後の判定から 180 日」は四半期判定と両立しない（ADR 0011 の未確定事項）。起点を 2026-12-04 に固定しても最短は 2027-06-02 なので、次回判定日 2027-03-04 の時点では条件 2 は満たせない。
+
+条件 2 の 180 日の起点を 2026-12-04 の判定に固定した（2026-12-20、ユーザー判断。ADR 0011 の決定 2 を更新済み）。条件 2 を満たすのは最短で 2027-06-02。
 <!-- SECTION:NOTES:END -->

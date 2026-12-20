@@ -108,6 +108,12 @@ pre-release に添付する。
 | appcast（develop） | `appcast-develop.xml` | `GET /appcast-develop.xml` |
 | stable の最新ポインタ | `releases/latest.json` | `GET /download`（LP のボタン） |
 
+`release.yml` は R2 の appcast を取得し、そこへ新しいバージョンを足して R2 へ書き戻す。
+取得に失敗したときと、取得した appcast に `<item>` が 1 件も無いときは、ジョブを
+失敗させる。そのまま進むと、過去のバージョンが抜けた appcast で R2 を上書きするためである。
+R2 の appcast からバージョンを消せば、次のリリースにもその結果が引き継がれる。GitHub の
+固定リリース `appcast` は書き出すだけで、入力には使わない。
+
 `release.yml` のステップ順には依存関係がある。**DMG の R2 配置 → appcast 生成 →
 appcast の R2 配置**の順を崩さないこと。enclosure が指す実体が R2 に無い状態で
 フィードを公開すると、Sparkle が更新に失敗する。R2 への put が失敗したら

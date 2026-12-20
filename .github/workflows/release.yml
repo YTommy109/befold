@@ -24,16 +24,15 @@ jobs:
           # rev-list --count を正しく数えるため全履歴を取得する
           fetch-depth: 0
 
-      # R2 への書き込み可否をビルド前に確かめる。
+      # R2 を読み書きできるかをビルド前に確かめる。
       #
       # 成果物の配置は GitHub Release の公開より後に来るため、ここで検証しないと
       # 「DMG は GitHub に公開されたが R2 は空で appcast も更新されない」という
       # 中途半端な状態で失敗する。20 分以上かけて署名・公証を終えた後に
       # 権限不足で落ちるのも避けたい。
       #
-      # 存在しないキーの get は、権限があれば「オブジェクトが無い」、無ければ
-      # 認証エラーになる。バケットの中身を変えずに権限だけを判定できる。
-      - name: R2 へ書き込めることを確認する
+      # 読み取りも見るのは、appcast の生成が R2 の appcast を入力にするため。
+      - name: R2 を読み書きできることを確認する
         working-directory: .
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -45,6 +44,10 @@ jobs:
           npx --yes wrangler@4 r2 object put \
             "befold-dist/_preflight/${GITHUB_REF_NAME}" \
             --file "$probe" --content-type text/plain --remote
+          npx --yes wrangler@4 r2 object get \
+            "befold-dist/_preflight/${GITHUB_REF_NAME}" \
+            --file "$probe.read" --remote
+          cmp "$probe" "$probe.read"
           npx --yes wrangler@4 r2 object delete \
             "befold-dist/_preflight/${GITHUB_REF_NAME}" --remote
 
@@ -303,10 +306,35 @@ jobs:
           test -x "$sparkle_dir/bin/generate_appcast"
           echo "$sparkle_dir/bin" >> "$GITHUB_PATH"
 
+      # 入力は配信の正である R2 から取る（TASK-489.7）。GitHub の固定リリースを
+      # 入力にすると、R2 の appcast からだけ item を消す経路（dev リリースの掃除、
+      # /release の取り消し手順）の結果が次のリリースで巻き戻る。
+      #
+      # 取得できなければジョブを落とす。「まだ無い」とみなして進むと、新しい item
+      # 1 件だけの appcast で R2 の唯一の正を上書きしてしまう。wrangler は失敗時にも
+      # 0 バイトのファイルを残すので、ファイルの有無ではなく中身で確かめる。
+      - name: 現行の appcast を R2 から取得する
+        working-directory: .
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          # generate_appcast はディレクトリ内の appcast.xml を読むので、どちらもその名前で置く
+          fetch() {
+            mkdir -p "$2"
+            npx --yes wrangler@4 r2 object get "befold-dist/$1" --file "$2/appcast.xml" --remote
+            if ! grep -q '<item>' "$2/appcast.xml"; then
+              echo "::error::R2 の $1 に item がありません。上書きを避けるため中断します"
+              exit 1
+            fi
+          }
+          fetch appcast-develop.xml "$RUNNER_TEMP/appcast-develop"
+          fetch appcast.xml "$RUNNER_TEMP/appcast-stable"
+
       - name: appcast を生成する
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag_name="${GITHUB_REF_NAME}"
           is_prerelease=${{ contains(github.ref_name, '-') }}
@@ -327,32 +355,22 @@ jobs:
 
           # develop 用 appcast（全リリース含む）
           develop_dir="$RUNNER_TEMP/appcast-develop"
-          mkdir -p "$develop_dir"
-          gh release download appcast -p "appcast-develop.xml" -D "$develop_dir" 2>/dev/null || true
-          # generate_appcast は appcast.xml を出力するのでリネームして渡す
-          if [ -f "$develop_dir/appcast-develop.xml" ]; then
-            mv "$develop_dir/appcast-develop.xml" "$develop_dir/appcast.xml"
-          fi
           cp "../$DMG_NAME" "$develop_dir/"
           generate_appcast --ed-key-file "$key_file" --download-url-prefix "$download_url_prefix" "$develop_dir"
           mv "$develop_dir/appcast.xml" "$RUNNER_TEMP/appcast-develop.xml"
 
           # stable 用 appcast（prerelease を除外）
           stable_dir="$RUNNER_TEMP/appcast-stable"
-          mkdir -p "$stable_dir"
-          gh release download appcast -p "appcast.xml" -D "$stable_dir" 2>/dev/null || true
           if [ "$is_prerelease" = "false" ]; then
             cp "../$DMG_NAME" "$stable_dir/"
             generate_appcast --ed-key-file "$key_file" --download-url-prefix "$download_url_prefix" "$stable_dir"
           fi
 
           rm "$key_file"
-          # stable appcast が存在しない場合（初回 prerelease のみの場合）は空 appcast を作成
-          if [ ! -f "$stable_dir/appcast.xml" ]; then
-            echo '<?xml version="1.0" encoding="utf-8"?><rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><title>befold</title></channel></rss>' > "$stable_dir/appcast.xml"
-          fi
           mv "$stable_dir/appcast.xml" "$RUNNER_TEMP/appcast.xml"
 
+      # v1.10.0 以前の配布済みバージョンが直接見ている写し。ここから読み戻すものは無い。
+      # 止める条件は ADR 0011 の決定 2。
       - name: appcast を固定リリースにアップロードする
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
