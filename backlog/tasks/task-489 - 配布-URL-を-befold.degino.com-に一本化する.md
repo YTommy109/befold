@@ -4,7 +4,7 @@ title: 配布 URL を befold.degino.com に一本化する
 status: To Do
 assignee: []
 created_date: '2026-08-16T01:59:00Z'
-updated_date: '2026-12-20T08:26:45Z'
+updated_date: '2026-12-20T08:36:11Z'
 labels:
   - distribution
   - site
@@ -56,7 +56,7 @@ ordinal: 720000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 旧世代 URL（GitHub Pages / workers.dev / GitHub Releases 経由の配布）を停止できる条件が、観測可能な指標として文書化されている
-- [ ] #2 旧ホストと GitHub 直経路へのアクセス数がダッシュボードで確認できる
+- [x] #2 旧ホストと Worker の GitHub フォールバックへのアクセス数はダッシュボードで、GitHub の appcast を直接読むアクセスは Releases API の download_count で確認できる
 - [x] #3 停止条件に関係なく削除できる残骸が削除されている
 - [x] #4 条件を満たさないまま停止しないことが、テストまたは文書上の担保で守られている
 - [x] #5 ソースリポジトリとしての GitHub へのリンクは残っている
@@ -76,4 +76,6 @@ AC の根拠: #1 ADR 0011 / #2 ダッシュボードの配信面（TASK-489.5。
 親タスクは TASK-489.4 が残るため To Do のままにする。
 
 AC #2 は未チェックに戻した。旧ホストと Worker の GitHub フォールバックはダッシュボードで見えるが、GitHub の appcast を直接読むアクセスは Worker に現れず、ダッシュボードでは確認できない。文言を実態（直接分は Releases API の download_count で見る）に合わせるかはユーザーの判断待ち。
+
+AC #2 を実態に合わせて書き換えた（2026-12-20、ユーザー判断）。根拠: 配信面のダッシュボード（TASK-489.5）と、Releases API で読めた appcast アセット 2 本の download_count（2026-12-20 時点で両方 0）。
 <!-- SECTION:NOTES:END -->
