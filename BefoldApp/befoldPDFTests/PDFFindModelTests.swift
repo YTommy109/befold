@@ -210,7 +210,8 @@ struct PDFFindModelTests {
         }
         #expect(model.matches.count == 3)
         model.close()
-        await Task.yield()
+        // 3 件目の着色は 50 ms 保留されている。保留が切れるまで待ってから、戻らないことを見る。
+        try await Task.sleep(for: .milliseconds(200))
         #expect(fixture.pdfView.highlightedSelections == nil)
     }
 

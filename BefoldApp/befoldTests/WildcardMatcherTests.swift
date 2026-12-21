@@ -10,6 +10,7 @@ struct WildcardMatcherTests {
         ("a?b", "xxA\nByy", true),
         ("\n", "a\r\nb", false),
         ("\u{301}", "e\u{301}", false),
+        ("\u{93E}", "\u{915}\u{93E}", false), // isLetter が真の結合文字も同じ扱い(TASK-959)
         ("*.CSV", "2026.csv.old", true),
         ("*", "", true),
         ("?", "", false),

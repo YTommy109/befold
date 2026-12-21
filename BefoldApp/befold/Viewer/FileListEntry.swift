@@ -57,14 +57,22 @@ struct FileListEntry: Identifiable, Hashable, Sendable {
         // ハッシュされるため、引数ではなく native 裏打ちに揃えた self.url から作る。
         // 同じ親の解決を各行で繰り返さない。列挙時に取得した属性を元の URL から読み、
         // リンクと属性不明の行だけ従来どおりパス全体を解決する。
-        if let normalizedParent,
-           (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false
-        {
+        if let normalizedParent, Self.canJoin(normalizedParent, url) {
             let separator = normalizedParent == "/" ? "" : "/"
             pathKey = normalizedParent + separator + self.url.lastPathComponent
         } else {
             pathKey = self.url.normalizedPathKey
         }
+    }
+
+    /// 正規化済みの親に名前をつなぐだけで `normalizedPathKey` と同じ値になるか。
+    ///
+    /// `resolvingSymlinksInPath` は先頭の `/private` を、剥がした先が実在するときに剥がす。
+    /// 親が `/private` ちょうどのときだけ、親は剥がれず子は剥がれる(`/private/etc` → `/etc`)ので、
+    /// つなぐと食い違う。それより深い親は親の時点で剥がれている(`/private/var` → `/var`)。
+    private static func canJoin(_ normalizedParent: String, _ url: URL) -> Bool {
+        guard normalizedParent != "/private" else { return false }
+        return (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink) == false
     }
 
     var id: URL {

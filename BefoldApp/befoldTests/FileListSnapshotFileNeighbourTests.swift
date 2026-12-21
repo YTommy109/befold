@@ -21,8 +21,11 @@ struct FileListSnapshotFileNeighbourTests {
         FileListSnapshot.make(entries: entries, in: directory, filter: filter)
     }
 
+    /// 祖先を飛ばすことは、ここでは測れない(足し戻す祖先はフォルダーで、ファイル探しは
+    /// フォルダー行を必ず飛ばす)。それは `FileListModelTreeFilterTests` の
+    /// `firstSelectableEntrySkipsAncestorsKeptByFilter` が `firstSelectable` で見る(TASK-959)。
     @Test("選択なし・選択が隠れた場合も一致した行からファイルを探す")
-    func hiddenSelectionSkipsAncestors() {
+    func hiddenSelectionSearchesMatchedRows() {
         let parent = entry("parent", kind: .folder)
         let file = entry("match.md").indented(to: 1)
         let list = snapshot([parent, file], filter: FileListFilter(filterText: "match"))
