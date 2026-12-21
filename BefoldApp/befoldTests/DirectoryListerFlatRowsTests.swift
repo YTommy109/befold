@@ -47,6 +47,8 @@ struct DirectoryListerFlatRowsTests {
                 in: directory, sortOrder: .alphabetical, showHiddenFiles: false
             ))
             #expect(rows.count == 5)
+            #expect(rows.filter { $0.kind == .folder }.map(\.url.lastPathComponent) == ["alias-dir", "folder"])
+            #expect(rows.contains { $0.url.lastPathComponent == "broken" && $0.kind == .file })
             for row in rows {
                 #expect(row.pathKey == row.url.resolvingSymlinksInPath().path)
             }

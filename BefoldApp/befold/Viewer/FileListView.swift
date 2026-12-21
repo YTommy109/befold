@@ -68,12 +68,16 @@ struct FileListView: View {
         .contentShape(.rect)
         .background(SidebarTableViewLocator { tableView in
             guard model.tableFocuser.tableView !== tableView else { return }
+            // ツリーも平坦な行の列で、字下げは FileListEntryRow が深さに応じて描く。
+            // AppKit が挿入のたびに階層を調べ直さないよう、行の組み立てが終わってから設定する。
+            if let outline = tableView as? NSOutlineView {
+                DispatchQueue.main.async { [weak outline] in
+                    outline?.indentationPerLevel = 0
+                }
+            }
             model.tableFocuser.tableView = tableView
             model.selectionState.restoreTableSelection()
         })
-        .contextMenu {
-            SidebarContextMenu(entry: entry, model: model, delegate: delegate)
-        }
         .simultaneousGesture(singleTapGesture(for: entry))
         .simultaneousGesture(doubleTapGesture(for: entry))
     }
@@ -85,6 +89,13 @@ struct FileListView: View {
             }
             // 行の余白は一覧全体で共通。画面外の行の body を評価させない。
             .listRowInsets(EdgeInsets())
+        }
+        // 行ごとに `.contextMenu` を付けると、行を作るたびにメニューの準備も走る。
+        // 一覧に 1 つだけ付け、右クリックした行の ID から組み立てる。
+        .contextMenu(forSelectionType: FileListEntry.ID.self) { ids in
+            if let entry = entries.first(where: { ids.contains($0.id) }) {
+                SidebarContextMenu(entry: entry, model: model, delegate: delegate)
+            }
         }
         .overlay {
             if entries.isEmpty {

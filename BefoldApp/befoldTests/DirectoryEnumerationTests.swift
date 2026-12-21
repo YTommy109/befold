@@ -26,6 +26,29 @@ struct DirectoryEnumerationTests {
         #expect(result.files.map(\.lastPathComponent) == ["b2.md", "b10.md"])
     }
 
+    @Test("列挙した属性より注入した読み手の種別を優先する")
+    func respectsInjectedDirectoryClassification() throws {
+        let temp = try TempDir()
+        let folder = temp.url.appendingPathComponent("real-folder")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        let items = try #require(DirectoryEnumeration.sortedContents(in: temp.url, fileReader: InMemoryFileReader()))
+        #expect(items.folders.isEmpty)
+        #expect(items.files.map(\.lastPathComponent) == ["real-folder"])
+    }
+
+    @Test("同じ名前のファイルがフォルダーに変わったら次の列挙で判定し直す")
+    func rereadsKindOnEachListing() throws {
+        let temp = try TempDir()
+        let file = try temp.file(named: "changed", contents: "")
+        let before = try #require(DirectoryEnumeration.sortedContents(in: temp.url, fileReader: fileReader))
+        #expect(before.files.map(\.lastPathComponent) == ["changed"])
+        try FileManager.default.removeItem(at: file)
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: false)
+        let after = try #require(DirectoryEnumeration.sortedContents(in: temp.url, fileReader: fileReader))
+        #expect(after.folders.map(\.lastPathComponent) == ["changed"])
+        #expect(after.files.isEmpty)
+    }
+
     @Test("showHiddenFiles が false なら隠しファイルを除外し、true なら含める")
     func sortedContentsHonorsShowHiddenFiles() throws {
         let temp = try TempDir()

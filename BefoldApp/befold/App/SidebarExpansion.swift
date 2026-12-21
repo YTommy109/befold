@@ -138,6 +138,14 @@ final class SidebarExpansion {
         }
     }
 
+    /// 届いている子リストを、取り直さずに並べ替える。取得状態と世代は変えない。
+    func reorderChildren(by sortOrder: SortOrder) {
+        children = children.mapValues { state in
+            guard case let .loaded(entries) = state else { return state }
+            return .loaded(DirectoryLister.reordered(entries, by: sortOrder))
+        }
+    }
+
     /// 展開を畳む。**配下の展開も一緒に捨てる。**
     ///
     /// 残す設計にすると、畳んでいる間に走行中だった配下の列挙が着地して子リストを書き、

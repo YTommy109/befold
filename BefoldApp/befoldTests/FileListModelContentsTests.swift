@@ -29,6 +29,24 @@ struct FileListModelContentsTests {
         ])
     }
 
+    @Test("並べ替えは表示設定の読み手だけを更新し、一覧の再評価は列挙結果が届くまで待つ")
+    @MainActor
+    func sortChangeDoesNotInvalidateVisibleEntries() {
+        let directory = URL(fileURLWithPath: "/tmp/sidebar-sort")
+        let model = FileListModel(currentDirectory: directory, entries: [], selection: nil)
+        let list = Flag()
+        let controls = Flag()
+        withObservationTracking { _ = model.visibleEntries } onChange: { list.raise() }
+        withObservationTracking { _ = model.display.settings } onChange: { controls.raise() }
+        model.display.apply(.setSortOrder(.alphabetical))
+        #expect(controls.isRaised)
+        #expect(!list.isRaised)
+        model.display.applyCLIOverride(sortOrder: .foldersFirst, showHiddenFiles: true)
+        #expect(!list.isRaised)
+        model.display.apply(.toggleChangedFilesOnly)
+        #expect(list.isRaised)
+    }
+
     /// 観測の単位を一覧と git 状態に分けてあることを固定する。1 つにすると、行ごとに git 状態を
     /// 読むバッジが展開のたびに全行で再評価され、一覧の絞り込みも git の着地のたびに走る。
     @Test("一覧の変化は git 状態の読み手を、git 状態の変化は一覧の読み手を汚さない")
