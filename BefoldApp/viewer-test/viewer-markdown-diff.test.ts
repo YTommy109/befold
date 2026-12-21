@@ -233,3 +233,95 @@ describe('レンダリング表示の Markdown へ差分を重ねる', () => {
     expect(document.querySelector('#diagram-wrap .md-diff-block')).toBeNull();
   });
 });
+
+// 対にした削除・追加ブロックの中で、描画後のテキストで変わった語だけを強調する(TASK-958)。
+// 変更ブロックの片側で強調された語。
+const marked = (doc: Document, side: 'add' | 'del') =>
+  Array.from(
+    doc.querySelectorAll(`.md-diff-block.diff-${side} .diff-word`),
+    (el) => el.textContent,
+  );
+
+describe('レンダリング差分の語の強調', () => {
+  test('段落の 1 語だけを変えると、その語だけが強調される', () => {
+    const doc = parse(
+      buildMarkdownDiffHtml(wholeFileDiff(['-The quick fox jumps.', '+The slow fox jumps.']))!,
+    );
+    expect(marked(doc, 'del')).toEqual(['quick']);
+    expect(marked(doc, 'add')).toEqual(['slow']);
+  });
+
+  test('強調がインライン要素をまたいでも、要素の入れ子は変わらずテキストごとに包まれる', () => {
+    const diff = wholeFileDiff([
+      '-Use **old tool** and [docs](a.md) now.',
+      '+Use **new kit** and [guide](a.md) now.',
+    ]);
+    const doc = parse(buildMarkdownDiffHtml(diff)!);
+    const add = doc.querySelector('.md-diff-block.diff-add p')!;
+    // 強調は strong の中と a の中、その間の地の文に分かれて入る(要素をまたぐ span は作らない)。
+    expect(
+      Array.from(add.querySelectorAll('.diff-word'), (el) => el.parentElement!.tagName),
+    ).toEqual(['STRONG', 'P', 'A']);
+    expect(add.querySelector('strong')!.textContent).toBe('new kit');
+    expect(add.querySelector('a')!.getAttribute('href')).toBe('a.md');
+    expect(
+      add.querySelectorAll('.diff-word .diff-word, .diff-word strong, .diff-word a'),
+    ).toHaveLength(0);
+    // テキストの中身は変えない(検索・コピーが見る文字列が同じ)。
+    expect(add.textContent).toBe('Use new kit and guide now.');
+  });
+
+  test('段落の分割のように対にならない変更箇所では強調しない', () => {
+    const doc = parse(buildMarkdownDiffHtml(wholeFileDiff([' one two', '+', ' three four']))!);
+    expect(doc.querySelectorAll('.diff-word')).toHaveLength(0);
+  });
+
+  test('種類の違うブロックどうしは対にしない', () => {
+    // 段落を見出しにして 1 語も変えた。対にすると here / there が強調される。
+    const doc = parse(
+      buildMarkdownDiffHtml(wholeFileDiff(['-Title words here', '+# Title words there']))!,
+    );
+    expect(doc.querySelectorAll('.diff-word')).toHaveLength(0);
+  });
+
+  test('両側とも全体が変わった対には強調を出さない', () => {
+    // リストは要素の間の改行が共通部分として残るので、段落とは別に確かめる。
+    for (const lines of [
+      ['-alpha', '+omega'],
+      ['-- alpha', '-- beta', '+- gamma', '+- delta'],
+    ]) {
+      const doc = parse(buildMarkdownDiffHtml(wholeFileDiff(lines))!);
+      expect(doc.querySelectorAll('.md-diff-block')).toHaveLength(2);
+      expect(doc.querySelectorAll('.diff-word')).toHaveLength(0);
+    }
+  });
+
+  test('リンク先だけ・書式だけの変更では、語の強調を出さずにブロックの色分けは残す', () => {
+    for (const lines of [
+      ['-see [docs](a.md) here', '+see [docs](b.md) here'],
+      ['-make it bold', '+make it **bold**'],
+    ]) {
+      const doc = parse(buildMarkdownDiffHtml(wholeFileDiff(lines))!);
+      expect(doc.querySelectorAll('.md-diff-block')).toHaveLength(2);
+      expect(doc.querySelectorAll('.diff-word')).toHaveLength(0);
+    }
+  });
+
+  test('Mermaid の図を含む対は強調しない(図の元のテキストを書き換えない)', () => {
+    const diff = wholeFileDiff([' ```mermaid', '-graph TD;A-->B', '+graph TD;A-->C', ' ```']);
+    const doc = parse(buildMarkdownDiffHtml(diff)!);
+    expect(doc.querySelectorAll('.md-diff-block')).toHaveLength(2);
+    expect(doc.querySelectorAll('.diff-word')).toHaveLength(0);
+    expect(doc.querySelector('.diff-add pre.mermaid')!.innerHTML).toBe('graph TD;A--&gt;C\n');
+  });
+
+  test('対にした削除側の見出しでも id は外れ、強調は付く', () => {
+    const doc = parse(
+      buildMarkdownDiffHtml(wholeFileDiff(['-# Setup guide', '+# Setup manual', ' ', ' x']))!,
+    );
+    expect(doc.querySelector('.diff-del h1')!.hasAttribute('id')).toBe(false);
+    expect(doc.querySelector('.diff-add h1')!.id).toBe('setup-manual');
+    expect(marked(doc, 'del')).toEqual(['guide']);
+    expect(marked(doc, 'add')).toEqual(['manual']);
+  });
+});
