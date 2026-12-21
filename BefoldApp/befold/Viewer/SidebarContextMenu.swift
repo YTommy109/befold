@@ -50,7 +50,7 @@ struct SidebarContextMenu: View {
     /// 出さない（`GitRepository.remoteFileLink(forFileAt:)` が nil へ畳んでいる）。
     ///
     /// 解決は body の評価時に 1 回だけ走る。`body` は右クリックでメニューを組み立てる
-    /// ときにしか評価されないため（`FileListView` は各行に `.contextMenu` で付けている）、
+    /// ときにしか評価されないため（`FileListView` は一覧に 1 つだけ付けている）、
     /// 一覧の行数分の libgit2 オープンにはならない。実測（TASK-507）: 60 行の一覧を
     /// 開いた直後の評価回数は行構築 60 回に対してここは 0 回だった。行ごとに走る形なら
     /// リポジトリオープンが行数倍でメインに載る（TASK-322 と同型）ため、ここを
