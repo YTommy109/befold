@@ -37,8 +37,7 @@ final class SidebarTreePresenter {
     private let expansion = SidebarExpansion()
     /// 直近に `applyRows` へ渡した列挙結果。行を組み直すたびに組み立て済みの配列から
     /// 材料を復元しないために持つ。**書いてよいのは `applyRows` だけ**(他所から書くと、
-    /// 世代ガードを通っていない古い列挙で `rebuildRows` が走る)。
-    /// **書いてよいのは `applyRows` だけ**なので `private(set)`。読み取りは、この窓の
+    /// 世代ガードを通っていない古い列挙で `rebuildRows` が走る)。読み取りは、この窓の
     /// 列挙結果を新しい窓の出発点として渡す `SidebarListingSeed` の組み立てが使う。
     private(set) var lastListing = DirectoryListing.empty
 
@@ -106,6 +105,14 @@ final class SidebarTreePresenter {
     /// (組み立て → 分解 → 再組み立ての往復に戻る / TASK-442.1)。
     private func rebuildRows() {
         applyRows(lastListing, for: fileListModel.entriesDirectory)
+    }
+
+    /// 並び順を手元の行へ先に反映する。未到着と移動中は何もしない。ディスクの変更は呼び出し元の取り直しが拾う。
+    func reorderRows(by sortOrder: SortOrder) {
+        guard fileListModel.hasLoadedEntries,
+              fileListModel.entriesDirectory == fileListModel.currentDirectory else { return }
+        expansion.reorderChildren(by: sortOrder)
+        applyRows(lastListing.reordered(by: sortOrder), for: fileListModel.entriesDirectory)
     }
 
     /// 子リストの着地ごとの組み直しの予約(TASK-637)。寿命は `expansion` と同じで、

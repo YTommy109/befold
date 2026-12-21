@@ -107,13 +107,32 @@ enum DirectoryLister {
             in: directory, showHiddenFiles: showHiddenFiles, fileReader: fileReader
         ) else { return nil }
         let parent = directory.normalizedPathKey
-        let items: [DirectoryEnumeration.Item] = switch sortOrder {
-        case .foldersFirst:
-            folders + files
-        case .alphabetical:
-            .mergedByFileName(folders, files, name: \.name)
+        return joined(folders, files, by: sortOrder, name: \.name)
+            .map { FileListEntry(item: $0, normalizedParent: parent) }
+    }
+
+    /// 列挙済みの行を、ディスクを読まずに `sortOrder` の並びへ直す。
+    ///
+    /// どちらの並び順でもフォルダー同士・ファイル同士は名前順のままなので、種別で分けて
+    /// つなぎ直すだけで `childEntries` と同じ並びになる。名前順に並んでいない行
+    /// (`appendingOpenFile` が足した行)は渡さないこと。
+    static func reordered(_ entries: some Sequence<FileListEntry>, by sortOrder: SortOrder) -> [FileListEntry] {
+        var folders: [FileListEntry] = []
+        var files: [FileListEntry] = []
+        for entry in entries {
+            if entry.kind == .folder { folders.append(entry) } else { files.append(entry) }
         }
-        return items.map { FileListEntry(item: $0, normalizedParent: parent) }
+        return joined(folders, files, by: sortOrder, name: \.url.lastPathComponent)
+    }
+
+    /// それぞれ名前順に並んだフォルダーとファイルを、並び順の規則でひと続きにする。
+    private static func joined<Element>(
+        _ folders: [Element], _ files: [Element], by sortOrder: SortOrder, name: (Element) -> String
+    ) -> [Element] {
+        switch sortOrder {
+        case .foldersFirst: folders + files
+        case .alphabetical: .mergedByFileName(folders, files, name: name)
+        }
     }
 
     /// ディレクトリ直下の全エントリ(フォルダ+ファイル混在、隠しファイル含む)を、

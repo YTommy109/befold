@@ -16,6 +16,14 @@ struct DirectoryListing: Sendable, Equatable {
     /// 列挙が成功したことを意味しない。逆に空でも「読めて、中身が空だった」場合がある。
     /// 材料を加工する `appendingOpenFile` はこの事実を書き写して運ぶ。
     var didFailEnumeration: Bool = false
+    /// `rootChildren` の末尾のうち、列挙ではなく `appendingOpenFile` が足した行の数。
+    /// 並び順の規則の外にあるので、並べ替えても末尾に残す。
+    private(set) var appendedCount = 0
+
+    init(rootChildren: [FileListEntry], didFailEnumeration: Bool = false) {
+        self.rootChildren = rootChildren
+        self.didFailEnumeration = didFailEnumeration
+    }
 
     static let empty = DirectoryListing(rootChildren: [])
 
@@ -49,11 +57,17 @@ struct DirectoryListing: Sendable, Equatable {
     /// **`didFailEnumeration` はそのまま持ち越す。** 開いている文書の行を足したことで
     /// 「読めた」ことにはならない(TASK-410)。
     func appendingOpenFile(_ openFile: URL?, in directory: URL) -> DirectoryListing {
-        DirectoryListing(
-            rootChildren: DirectoryLister.appendingOpenFile(
-                openFile, to: rootChildren, in: directory
-            ),
-            didFailEnumeration: didFailEnumeration
-        )
+        var result = self
+        result.rootChildren = DirectoryLister.appendingOpenFile(openFile, to: rootChildren, in: directory)
+        result.appendedCount += result.rootChildren.count - rootChildren.count
+        return result
+    }
+
+    /// 列挙し直さずに並び順だけを変えた材料。同じ中身を `sortOrder` で列挙した結果と一致する。
+    func reordered(by sortOrder: SortOrder) -> DirectoryListing {
+        var result = self
+        result.rootChildren = DirectoryLister.reordered(rootChildren.dropLast(appendedCount), by: sortOrder)
+            + rootChildren.suffix(appendedCount)
+        return result
     }
 }

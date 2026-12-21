@@ -74,7 +74,8 @@ final class SidebarListingCoordinator {
     /// 窓の生成時に初期値へ混ぜる形で効かせ、既定値を書き換えない)。
     ///
     /// 後処理が値ごとに違うのが要点。
-    /// - 隠しファイル・並び順: 一覧の中身が変わるので再列挙する。
+    /// - 隠しファイル: 一覧の中身が変わるので再列挙する。
+    /// - 並び順: 手元の行を並べ替えて先に見せ、ディスク側の変更を拾うために再列挙もする。
     /// - レイアウト: 行配列そのものが変わる。展開状態はここでは捨てない——ドリルダウンは
     ///   展開の材料を行へ渡さない(SidebarTreePresenter.applyRows)ので表示に出ず、ツリーへ
     ///   戻るときの復元材料として温存する。捨てる判断ごと切り替えの前後処理は
@@ -95,7 +96,10 @@ final class SidebarListingCoordinator {
         fileListModel.display.apply(change)
         displayDefaults.record(change, in: fileListModel.display.settings)
         switch change {
-        case .toggleHiddenFiles, .toggleLayoutMode, .setSortOrder:
+        case let .setSortOrder(order):
+            tree.reorderRows(by: order)
+            refreshFileList()
+        case .toggleHiddenFiles, .toggleLayoutMode:
             refreshFileList()
         case .toggleChangedFilesOnly:
             // 一覧を取り直さない(= applyRows を通らない)ので、レビュー表示への出入りを
