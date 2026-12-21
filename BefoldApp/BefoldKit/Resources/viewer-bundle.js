@@ -23998,13 +23998,92 @@
     var block2 = side.blocks[index];
     return md2.renderer.render(side.tokens.slice(block2[0], block2[1]), md2.options, side.env);
   }
-  function withoutAnchors(html2) {
-    var doc = new DOMParser().parseFromString(html2, "text/html");
-    doc.querySelectorAll("[id], [name]").forEach(function(el) {
+  function blockKind(side, index) {
+    var open = side.tokens[side.blocks[index][0]];
+    return open.type + "/" + open.tag;
+  }
+  function pairChangedUnits(units, oldSide, newSide) {
+    var groups = /* @__PURE__ */ new Map();
+    units.forEach(function(unit, i) {
+      if (unit.block === null) return;
+      var group = groups.get(unit.block) ?? { del: [], add: [] };
+      (unit.type === "del" ? group.del : group.add).push(i);
+      groups.set(unit.block, group);
+    });
+    var pairs = /* @__PURE__ */ new Map();
+    groups.forEach(function(group) {
+      if (group.del.length !== group.add.length) return;
+      var sameKinds = group.del.every(function(d, k) {
+        return blockKind(oldSide, units[d].index) === blockKind(newSide, units[group.add[k]].index);
+      });
+      if (!sameKinds) return;
+      group.del.forEach(function(d, k) {
+        pairs.set(d, group.add[k]);
+        pairs.set(group.add[k], d);
+      });
+    });
+    return pairs;
+  }
+  function parseBody(html2) {
+    return new DOMParser().parseFromString(html2, "text/html").body;
+  }
+  function textNodes(node, out = []) {
+    node.childNodes.forEach(function(child) {
+      if (child.nodeType === child.TEXT_NODE) out.push(child);
+      else textNodes(child, out);
+    });
+    return out;
+  }
+  function markRanges(root, ranges) {
+    var doc = root.ownerDocument;
+    var offset = 0;
+    textNodes(root).forEach(function(node) {
+      var start = offset;
+      var text3 = node.textContent ?? "";
+      offset += text3.length;
+      var parts = [];
+      var at = 0;
+      ranges.forEach(function(range) {
+        var from = Math.max(range.start - start, at);
+        var to = Math.min(range.end - start, text3.length);
+        if (from >= to) return;
+        if (from > at) parts.push(doc.createTextNode(text3.slice(at, from)));
+        var span = doc.createElement("span");
+        span.className = "diff-word";
+        span.textContent = text3.slice(from, to);
+        parts.push(span);
+        at = to;
+      });
+      if (parts.length === 0) return;
+      if (at < text3.length) parts.push(doc.createTextNode(text3.slice(at)));
+      node.replaceWith(...parts);
+    });
+  }
+  function removeAnchors(body) {
+    body.querySelectorAll("[id], [name]").forEach(function(el) {
       el.removeAttribute("id");
       el.removeAttribute("name");
     });
-    return doc.body.innerHTML;
+  }
+  function coversAllVisible(text3, ranges) {
+    var outside = "";
+    var at = 0;
+    ranges.forEach(function(range) {
+      outside += text3.slice(at, range.start);
+      at = range.end;
+    });
+    outside += text3.slice(at);
+    return outside.trim() === "";
+  }
+  function markChangedWords(oldBody, newBody) {
+    if (oldBody.querySelector(".mermaid") || newBody.querySelector(".mermaid")) return;
+    var oldText = oldBody.textContent;
+    var newText = newBody.textContent;
+    var ranges = wordDiffRanges(oldText, newText);
+    if (ranges === null || coversAllVisible(oldText, ranges.old) && coversAllVisible(newText, ranges.new))
+      return;
+    markRanges(oldBody, ranges.old);
+    markRanges(newBody, ranges.new);
   }
   function buildMarkdownDiffHtml(diffText) {
     var sides = wholeFileDiffSides(diffText);
@@ -24014,12 +24093,24 @@
     var oldSide = parseSide(sides.oldText);
     var newSide = parseSide(sides.newText);
     var units = orderDiffUnits(sides.lines, oldSide.ranges, newSide.ranges);
-    var html2 = units.map(function(unit) {
-      var block2 = renderBlock(unit.side === "old" ? oldSide : newSide, unit.index);
+    var pairs = pairChangedUnits(units, oldSide, newSide);
+    var bodies = /* @__PURE__ */ new Map();
+    units.forEach(function(unit, i) {
+      if (unit.type === "context") return;
+      var body = parseBody(renderBlock(unit.side === "old" ? oldSide : newSide, unit.index));
+      if (unit.type === "del") removeAnchors(body);
+      bodies.set(i, body);
+    });
+    units.forEach(function(unit, i) {
+      var partner = pairs.get(i);
+      if (unit.type === "del" && partner !== void 0)
+        markChangedWords(bodies.get(i), bodies.get(partner));
+    });
+    var html2 = units.map(function(unit, i) {
       if (unit.type === "context") {
-        return block2;
+        return renderBlock(newSide, unit.index);
       }
-      return '<div class="md-diff-block diff-' + unit.type + '" data-diff-block="' + unit.block + '">' + (unit.type === "del" ? withoutAnchors(block2) : block2) + "</div>";
+      return '<div class="md-diff-block diff-' + unit.type + '" data-diff-block="' + unit.block + '">' + bodies.get(i).innerHTML + "</div>";
     }).join("");
     return sanitizeRenderedHtml(purify, html2);
   }
