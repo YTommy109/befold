@@ -4,9 +4,11 @@ title: Markdown のレンダリング差分で、変更ブロック内の変わ�
 status: To Do
 assignee: []
 created_date: '2026-12-21T06:04:42Z'
+updated_date: '2026-12-21T06:40:27Z'
 labels: []
 dependencies: []
 priority: low
+type: feature
 ordinal: 906000
 ---
 
