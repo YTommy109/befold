@@ -72,6 +72,21 @@ struct FileListModelContentsTests {
         #expect(!list.isRaised)
         #expect(model.selectionState.tableValue == entry.id)
     }
+
+    /// `@Observable` のマクロが生成する setter と同じく、同じ値の代入では知らせない。
+    /// 冪等な選択の確定(`SidebarPostSwitchSync.confirmSelection` など)が、選択を読むビューを
+    /// 再評価させないため(TASK-959)。
+    @Test("同じ選択を書き直しても選択の読者へ通知しない")
+    @MainActor
+    func rewritingSameSelectionDoesNotNotify() {
+        let directory = URL(fileURLWithPath: "/tmp/befold-selection-observation")
+        let entry = FileListEntry(url: directory.appendingPathComponent("a.txt"), kind: .file)
+        let model = FileListModel(currentDirectory: directory, entries: [entry], selection: entry.id)
+        let reader = Flag()
+        withObservationTracking { _ = model.selection } onChange: { reader.raise() }
+        model.selection = entry.id
+        #expect(!reader.isRaised)
+    }
 }
 
 /// `withObservationTracking` の onChange は Sendable なので、発火を参照で受ける。

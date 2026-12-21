@@ -35,7 +35,11 @@ final class SidebarSelectionState {
             // スナップショットであり、導出のたびに片側だけディスクを読み直すと、
             // 同じ入力から違う答えが出る(TASK-278)。
             pathKey = normalized?.normalizedPathKey
-            withMutation(keyPath: \.selection) { tableValue = normalized }
+            // マクロの setter と同じく、同じ値では観測者へ知らせない(TASK-959)。
+            // スクロールは同じ値でも行う(冪等な選択の確定でも選択行を見せる)。
+            if normalized != tableValue {
+                withMutation(keyPath: \.selection) { tableValue = normalized }
+            }
             scrollSelectionIntoView()
         }
     }

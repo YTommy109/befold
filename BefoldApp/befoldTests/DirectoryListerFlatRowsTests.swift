@@ -53,6 +53,19 @@ struct DirectoryListerFlatRowsTests {
         }
     }
 
+    /// `resolvingSymlinksInPath` は `/private/etc` を `/etc` へ剥がすが、`/private` 自身は剥がさない。
+    /// 親に名前をつなぐ速い経路だと、ここだけ子のキーが食い違う(TASK-959)。
+    @Test("/private 直下の行のキーも個別に解決したパスと一致する")
+    func privateRootPathKeys() throws {
+        let rows = try #require(DirectoryLister.childEntries(
+            in: URL(fileURLWithPath: "/private"), sortOrder: .alphabetical, showHiddenFiles: false
+        ))
+        #expect(rows.contains { $0.url.lastPathComponent == "etc" })
+        for row in rows {
+            #expect(row.pathKey == row.url.resolvingSymlinksInPath().path)
+        }
+    }
+
     @Test("foldersFirst: フォルダ→ファイルの順で全行 depth 0")
     func foldersFirstKeepsOrderAndZeroDepth() throws {
         let (tmp, dir) = try makeFixture()
