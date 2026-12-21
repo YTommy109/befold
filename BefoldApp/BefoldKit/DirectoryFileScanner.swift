@@ -89,9 +89,9 @@ public struct DirectoryFileScanner: Sendable {
             return
         }
 
-        for entry in contents.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+        let named = contents.map { (url: $0, name: $0.lastPathComponent) }
+        for (entry, name) in named.sorted(by: { $0.name < $1.name }) {
             guard !state.hasReachedCountLimit else { return }
-            let name = entry.lastPathComponent
             if !includingHiddenFiles, HiddenFileRule.isHidden(component: name) { continue }
 
             if isTraversableDirectory(entry) {

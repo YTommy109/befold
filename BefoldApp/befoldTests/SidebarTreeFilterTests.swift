@@ -68,6 +68,19 @@ struct SidebarTreeFilterTests {
         #expect(result.map(\.url.path) == ["/y", "/y/a", "/y/a/note.md"])
     }
 
+    @Test("複数の一致が同じ親を共有し、前後に別の枝があっても順序を保つ")
+    func preservesSiblingMatchesAndSharedParents() {
+        let rows = [
+            folder("/a", depth: 0), folder("/a/b", depth: 1),
+            file("/a/b/1", depth: 2), file("/a/b/2", depth: 2),
+            folder("/a/c", depth: 1), file("/a/c/3", depth: 2),
+            folder("/d", depth: 0), file("/d/4", depth: 1),
+        ]
+        let filtered = [rows[1], rows[2], rows[3], rows[7]]
+        let result = SidebarTreeFilter.keepingAncestors(of: filtered, in: rows)
+        #expect(result == [rows[0], rows[1], rows[2], rows[3], rows[6], rows[7]])
+    }
+
     // MARK: - 素通しの担保
 
     /// 「素通しになるはず」ではなくコード上の分岐で担保する。ここは body 評価・

@@ -4,12 +4,6 @@
 import { _mmdDocument } from './document-state.js';
 import type { JumpProvider, JumpTarget } from './jump-view.js';
 
-// ソース表示の 1 行のテキスト。行番号セルは別の <td> なので、行全体の
-// textContent を使うと行番号が本文の先頭に混ざる（`1# title` のように読める）。
-function sourceLineText(row: HTMLTableRowElement): string {
-  return row.querySelector('.line-content')?.textContent ?? '';
-}
-
 // ソースコード表示の関数・型定義（TASK-485.4）。
 //
 // ## 判定を 2 つの役に分ける
@@ -127,17 +121,11 @@ function collectFunctionDefinitions(root: HTMLElement): JumpTarget[] {
     return [];
   }
   var targets: JumpTarget[] = [];
-  root.querySelectorAll<HTMLTableRowElement>('tr').forEach(function (row) {
+  root.querySelectorAll<HTMLElement>('td.line-content').forEach(function (cell) {
     // 素のテキストで足切りしてから、候補になった行だけコメント・文字列を
     // 除いて再判定する。clone を全行に対して作ると段階読み込みのたびに
     // 行数ぶんの DOM 複製が走るため（rebuild は appendChunk ごとに呼ばれる）。
-    if (!pattern.test(sourceLineText(row))) {
-      return;
-    }
-    var cell = row.querySelector<HTMLElement>('.line-content');
-    if (!cell) {
-      return;
-    }
+    if (!pattern.test(cell.textContent)) return;
     if (cell.querySelector('.hljs-comment, .hljs-string') && !pattern.test(codeTextOf(cell))) {
       return;
     }
@@ -154,9 +142,4 @@ var functionDefinitionJumpProvider: JumpProvider = {
   // 「表示範囲内」ラベルはその事実をユーザーへ伝えるもので、消してはいけない。
 };
 
-export {
-  collectFunctionDefinitions,
-  functionDefinitionJumpProvider,
-  FUNCTION_JUMP_LANGUAGES,
-  sourceLineText,
-};
+export { collectFunctionDefinitions, functionDefinitionJumpProvider, FUNCTION_JUMP_LANGUAGES };

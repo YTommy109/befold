@@ -5,6 +5,14 @@ import Testing
 struct WildcardMatcherTests {
     @Test("パターンに対する一致・不一致を判定する", arguments: [
         (pattern: "", target: "README.md", matches: true), // 空文字列は全件に一致する
+        ("", "", true),
+        ("日本?", "資料_日本語.txt", true),
+        ("a?b", "xxA\nByy", true),
+        ("\n", "a\r\nb", false),
+        ("\u{301}", "e\u{301}", false),
+        ("*.CSV", "2026.csv.old", true),
+        ("*", "", true),
+        ("?", "", false),
         ("adme", "README.md", true), // 部分一致する文字列に一致する
         ("readme", "README.md", true), // 大文字小文字を無視する
         ("xyz", "README.md", false), // 含まれない文字列には一致しない
@@ -18,6 +26,7 @@ struct WildcardMatcherTests {
         ("read.me", "read.me.md", true),
     ])
     func matches(pattern: String, target: String, matches: Bool) {
+        #expect(WildcardMatcher(pattern: pattern).matches(target) == matches)
         #expect(WildcardMatcher.matches(pattern: pattern, in: target) == matches)
     }
 }

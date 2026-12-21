@@ -49,6 +49,8 @@ function _mmdFindRefreshAfterRender(): boolean {
   var modeJustSwitched = _mmdModeSwitch.consume();
   if (_mmdFind.isOpen()) {
     _mmdFind.refresh(modeJustSwitched);
+  } else {
+    _mmdFind.invalidate();
   }
   return modeJustSwitched;
 }
@@ -182,7 +184,9 @@ function _mmdRerenderCurrent(): void {
 // render.js を import すると循環になるため(モジュール側のコメント参照)。
 function _mmdInitCsvNumberFormat(): void {
   _mmdCsvNumberFormat.adopt(window._mmdCsvGrouping, window._mmdCsvNegativeStyle);
-  _mmdRerenderCurrent();
+  if (_mmdDocument.type() === 'csv' && _mmdDocument.shape() !== 'csv-source') {
+    _mmdRerenderCurrent();
+  }
 }
 
 // 追加読み込みされたチャンクを既存 DOM に追記する(Swift の ViewerBridge から呼ばれる)。

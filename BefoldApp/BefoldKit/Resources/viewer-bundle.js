@@ -14412,6 +14412,74 @@
     return _mmdPostMessage(_MSG_LOAD_MORE_LINES, {});
   }
 
+  // viewer-src/document-state.ts
+  function _createDocumentState() {
+    var content = null;
+    var type = "mmd";
+    var lang;
+    var shape = "";
+    return {
+      record: function(newContent, newType, newLang) {
+        content = newContent;
+        type = newType;
+        lang = newLang;
+      },
+      // 描いた形を記録する。書き手は render() だけ(分岐へ入る前の仮置きと、
+      // 差分を組み上げた場合の上書きの 2 回)。ここを他所から書くと、上の
+      // 「推し直さない」という約束が崩れる。
+      recordShape: function(newShape) {
+        shape = newShape;
+      },
+      shape: function() {
+        return shape;
+      },
+      // 追記チャンクを直近内容の末尾に足す。まだ何も描画していない間は何もしない。
+      append: function(text3) {
+        if (content !== null) {
+          content += text3;
+        }
+      },
+      content: function() {
+        return content;
+      },
+      type: function() {
+        return type;
+      },
+      lang: function() {
+        return lang;
+      },
+      hasContent: function() {
+        return content !== null;
+      }
+    };
+  }
+  var _mmdDocument = _createDocumentState();
+  var _mmdChunkTail = /* @__PURE__ */ (function() {
+    var endedWithNewline = true;
+    return {
+      record: function(text3) {
+        endedWithNewline = text3.length > 0 && text3.at(-1) === "\n";
+      },
+      endedWithNewline: function() {
+        return endedWithNewline;
+      }
+    };
+  })();
+  var _mmdCsvColumns = /* @__PURE__ */ (function() {
+    var formats = [];
+    return {
+      record: function(newFormats) {
+        formats = newFormats;
+      },
+      reset: function() {
+        formats = [];
+      },
+      formats: function() {
+        return formats;
+      }
+    };
+  })();
+
   // viewer-src/scroll.ts
   function _mmdScrollTarget() {
     var codeEl = document.querySelector("#diagram-wrap.code-body pre code");
@@ -14443,7 +14511,10 @@
   }
 
   // viewer-src/find-highlight.ts
-  var CULL_THRESHOLD = 2e3;
+  function cullThreshold() {
+    const shape = _mmdDocument.shape();
+    return shape === "code" || shape === "csv-table" || shape === "csv-source" ? 512 : 2e3;
+  }
   var nativeMatches = [];
   var paintedStart = -1;
   var paintedEnd = -1;
@@ -14477,7 +14548,7 @@
   function setNativeHighlights(root, matches) {
     clearNativeHighlights();
     nativeMatches = matches;
-    if (matches.length > CULL_THRESHOLD) watchHighlightViewport(root);
+    if (matches.length > cullThreshold()) watchHighlightViewport(root);
     updateNativeHighlights();
   }
   function scheduleNativeHighlights() {
@@ -14520,13 +14591,13 @@
     if (nativeMatches.length === 0) return;
     var start = 0;
     var end = nativeMatches.length;
-    if (!printingHighlights && nativeMatches.length > CULL_THRESHOLD) {
+    if (!printingHighlights && nativeMatches.length > cullThreshold()) {
       var viewport = _mmdScrollTarget().getBoundingClientRect();
       var top = viewport.top - viewport.height;
       var bottom = viewport.bottom + viewport.height;
       var range = document.createRange();
       var bounds = function(index) {
-        var match2 = nativeMatches[index];
+        var match2 = nativeMatches.at(index);
         var row = match2.startContainer.parentElement.closest("tr");
         if (row) return row.getBoundingClientRect();
         range.setStart(match2.startContainer, match2.startOffset);
@@ -14552,7 +14623,7 @@
     }
     if (start === paintedStart && end === paintedEnd) return;
     var highlight = new Highlight();
-    for (var i = start; i < end; i++) highlight.add(new StaticRange(nativeMatches[i]));
+    for (var i = start; i < end; i++) highlight.add(new StaticRange(nativeMatches.at(i)));
     CSS.highlights.delete("mmd-find-match");
     CSS.highlights.set("mmd-find-match", highlight);
     paintedStart = start;
@@ -14580,7 +14651,9 @@
   function clearFindCache() {
     indexedScopes = null;
   }
+  var singleStart = [0];
   function indexScope(nodes) {
+    if (nodes.length === 1) return { nodes, starts: singleStart, text: nodes[0].data };
     var starts = [];
     var text3 = "";
     nodes.forEach(function(node) {
@@ -14649,26 +14722,23 @@
     "LABEL",
     "MARK"
   ];
-  function isBridgeable(node) {
-    return node instanceof Element && bridgeTags.includes(node.tagName.toUpperCase());
-  }
   function collectScopes(root) {
     var scopes = [];
     var current = [];
     function flush() {
       if (current.length > 0) {
-        scopes.push(current);
+        scopes.push(indexScope(current));
         current = [];
       }
     }
     function recurse(node) {
-      var children = node.childNodes;
-      for (var i = 0; i < children.length; i++) {
-        var child = children[i];
+      for (var child = node.firstChild; child; child = child.nextSibling) {
         if (child instanceof Text) {
           current.push(child);
-        } else if (child instanceof Element && !skipTags.includes(child.tagName.toUpperCase()) && !child.classList.contains(skipClass)) {
-          if (isBridgeable(child)) {
+        } else if (child instanceof Element) {
+          var tag = child.tagName.toUpperCase();
+          if (skipTags.includes(tag) || child.matches("." + skipClass)) continue;
+          if (bridgeTags.includes(tag)) {
             recurse(child);
           } else {
             flush();
@@ -14682,34 +14752,49 @@
     flush();
     return scopes;
   }
-  function matchScope(scope, regex, found) {
-    var text3 = scope.text;
-    regex.lastIndex = 0;
-    var match2;
-    var nodeIndex = 0;
-    while ((match2 = regex.exec(text3)) !== null) {
-      if (match2[0].length === 0) {
-        regex.lastIndex++;
-        if (regex.lastIndex > text3.length) break;
-        continue;
+  function walk(root, regex, literalLength) {
+    const scopes = indexedScopes ??= collectScopes(root);
+    const scopeIDs = [];
+    const ends = [];
+    const starts = [];
+    scopes.forEach(function(scope, id) {
+      regex.lastIndex = 0;
+      if (literalLength) {
+        while (regex.test(scope.text)) {
+          scopeIDs.push(id);
+          ends.push(regex.lastIndex);
+        }
+        return;
       }
-      var start = locate(scope, match2.index, true, nodeIndex);
-      var end = locate(scope, match2.index + match2[0].length, false, start);
-      nodeIndex = end;
-      found.push({
-        startContainer: scope.nodes[start],
-        startOffset: match2.index - scope.starts[start],
-        endContainer: scope.nodes[end],
-        endOffset: match2.index + match2[0].length - scope.starts[end]
-      });
-    }
-  }
-  function walk(root, regex) {
-    var found = [];
-    indexedScopes ??= collectScopes(root).map((nodes) => indexScope(nodes));
-    indexedScopes.forEach(function(scope) {
-      matchScope(scope, regex, found);
+      var match2;
+      while ((match2 = regex.exec(scope.text)) !== null) {
+        if (match2[0].length === 0) {
+          regex.lastIndex++;
+          continue;
+        }
+        scopeIDs.push(id);
+        starts.push(match2.index);
+        ends.push(regex.lastIndex);
+      }
     });
+    const found = {
+      length: ends.length,
+      at(index) {
+        const id = scopeIDs[index];
+        if (id === void 0) return id;
+        const scope = scopes[id];
+        const to = ends[index];
+        const from = literalLength ? to - literalLength : starts[index];
+        const start = locate(scope, from, true);
+        const end = locate(scope, to, false, start);
+        return {
+          startContainer: scope.nodes[start],
+          startOffset: from - scope.starts[start],
+          endContainer: scope.nodes[end],
+          endOffset: to - scope.starts[end]
+        };
+      }
+    };
     setNativeHighlights(root, found);
     return found;
   }
@@ -14869,7 +14954,7 @@
   function searchDocument(query2, options) {
     var regex = buildFindRegExp(query2, options);
     findInputElement().classList.toggle("mmd-find-error", query2.length > 0 && regex === null);
-    return regex ? walk(document.getElementById("diagram-wrap"), regex) : [];
+    return regex ? walk(document.getElementById("diagram-wrap"), regex, options.useRegex ? 0 : query2.length) : [];
   }
   function scrollFindRange(match2) {
     var range = document.createRange();
@@ -14916,7 +15001,8 @@
     renderFindCount(state.query, state.currentIndex, state.matches.length, state.truncated);
   }
   function highlightFindCurrent(state) {
-    var current = state.matches[state.currentIndex];
+    if (state.currentIndex < 0) return;
+    var current = state.matches.at(state.currentIndex);
     if (current) moveFindHighlight(current);
   }
   function moveFindTo(state, index) {
@@ -15010,7 +15096,8 @@
     function close() {
       releaseBar("find");
       document.getElementById("mmd-find-panel").style.display = "none";
-      invalidateFind(state);
+      clearNativeHighlights();
+      state.matches = [];
       state.currentIndex = -1;
     }
     function setTruncated(value) {
@@ -15406,7 +15493,9 @@
 
   // viewer-src/encoding.ts
   function escapeHtml(text3) {
-    return String(text3).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+    const value = String(text3);
+    if (!/[&<>"]/u.test(value)) return value;
+    return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
   }
   function svgDataURI(svgText) {
     return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgText)));
@@ -15506,74 +15595,6 @@
     };
   }
   var _mmdViewOptions = _createViewOptions();
-
-  // viewer-src/document-state.ts
-  function _createDocumentState() {
-    var content = null;
-    var type = "mmd";
-    var lang;
-    var shape = "";
-    return {
-      record: function(newContent, newType, newLang) {
-        content = newContent;
-        type = newType;
-        lang = newLang;
-      },
-      // 描いた形を記録する。書き手は render() だけ(分岐へ入る前の仮置きと、
-      // 差分を組み上げた場合の上書きの 2 回)。ここを他所から書くと、上の
-      // 「推し直さない」という約束が崩れる。
-      recordShape: function(newShape) {
-        shape = newShape;
-      },
-      shape: function() {
-        return shape;
-      },
-      // 追記チャンクを直近内容の末尾に足す。まだ何も描画していない間は何もしない。
-      append: function(text3) {
-        if (content !== null) {
-          content += text3;
-        }
-      },
-      content: function() {
-        return content;
-      },
-      type: function() {
-        return type;
-      },
-      lang: function() {
-        return lang;
-      },
-      hasContent: function() {
-        return content !== null;
-      }
-    };
-  }
-  var _mmdDocument = _createDocumentState();
-  var _mmdChunkTail = /* @__PURE__ */ (function() {
-    var endedWithNewline = true;
-    return {
-      record: function(text3) {
-        endedWithNewline = text3.length > 0 && text3.at(-1) === "\n";
-      },
-      endedWithNewline: function() {
-        return endedWithNewline;
-      }
-    };
-  })();
-  var _mmdCsvColumns = /* @__PURE__ */ (function() {
-    var formats = [];
-    return {
-      record: function(newFormats) {
-        formats = newFormats;
-      },
-      reset: function() {
-        formats = [];
-      },
-      formats: function() {
-        return formats;
-      }
-    };
-  })();
 
   // viewer-src/color-scheme.ts
   var darkQuery = null;
@@ -16517,6 +16538,11 @@
     return out;
   }
   function parseCsv(content, delimiter2) {
+    if (delimiter2.length === 1 && delimiter2 !== "\r" && delimiter2 !== "\n" && !content.includes('"') && !content.includes("\\")) {
+      var lines = content.split(/\r\n?|\n/u);
+      if (lines.at(-1) === "") lines.pop();
+      return lines.map((line) => line.split(delimiter2));
+    }
     var tokenRows = tokenizeCsvRows(content, delimiter2);
     var rows = [];
     for (var r = 0; r < tokenRows.length; r++) {
@@ -24333,9 +24359,6 @@
   }
 
   // viewer-src/jump-function-provider.ts
-  function sourceLineText(row) {
-    return row.querySelector(".line-content")?.textContent ?? "";
-  }
   var FUNCTION_JUMP_LANGUAGES = [
     "swift",
     "python",
@@ -24392,14 +24415,8 @@
       return [];
     }
     var targets = [];
-    root.querySelectorAll("tr").forEach(function(row) {
-      if (!pattern.test(sourceLineText(row))) {
-        return;
-      }
-      var cell = row.querySelector(".line-content");
-      if (!cell) {
-        return;
-      }
+    root.querySelectorAll("td.line-content").forEach(function(cell) {
+      if (!pattern.test(cell.textContent)) return;
       if (cell.querySelector(".hljs-comment, .hljs-string") && !pattern.test(codeTextOf(cell))) {
         return;
       }
@@ -24432,11 +24449,11 @@
   var ATX_HEADING = /^ {0,3}(#{1,6})(?: |$)/u;
   var CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
   function collectSourceHeadings(root) {
-    var rows = root.querySelectorAll("tr");
+    var cells = root.querySelectorAll("td.line-content");
     var targets = [];
     var fence2 = null;
-    rows.forEach(function(row) {
-      var text3 = sourceLineText(row);
+    cells.forEach(function(cell) {
+      var text3 = cell.textContent;
       var fenceMatch = CODE_FENCE.exec(text3);
       if (fence2 !== null) {
         if (fenceMatch && fenceMatch[1][0] === fence2[0] && fenceMatch[1].length >= fence2.length) {
@@ -24452,10 +24469,7 @@
       if (!match2 || !selectedLevels.includes(match2[1].length)) {
         return;
       }
-      var cell = row.querySelector(".line-content");
-      if (cell) {
-        targets.push({ anchor: cell, highlight: [cell] });
-      }
+      targets.push({ anchor: cell, highlight: [cell] });
     });
     return targets;
   }
@@ -24732,7 +24746,7 @@
   var _PATH_ANNOTATE_TAGS = ["p", "li", "td", "th", "blockquote", "dt", "dd", "code"];
   function _annotatePathRefs() {
     var wrap = document.getElementById("diagram-wrap");
-    if (wrap) {
+    if (wrap?.textContent.includes("/")) {
       _walkTextNodes(wrap, false);
     }
   }
@@ -24766,22 +24780,21 @@
     _walkChildren(el, allowed);
   }
   function _walkChildren(node, allowed) {
-    var children = Array.from(node.childNodes);
-    for (var i = 0; i < children.length; i++) {
-      _walkTextNodes(children[i], allowed);
+    var next = node.firstChild;
+    while (next) {
+      var child = next;
+      next = child.nextSibling;
+      _walkTextNodes(child, allowed);
     }
   }
   function _annotateUnit(el) {
-    var child = el.firstChild;
-    if (child instanceof Text && !child.nextSibling && !child.data.includes("/")) return;
+    if (el.tagName === "TD" && !el.textContent.includes("/")) return;
     var nodes = [];
     _collectUnitTextNodes(el, nodes);
     _annotateTextNodes(nodes);
   }
   function _collectUnitTextNodes(node, out) {
-    var children = Array.from(node.childNodes);
-    for (var i = 0; i < children.length; i++) {
-      var child = children[i];
+    for (var child = node.firstChild; child; child = child.nextSibling) {
       if (child instanceof Text) {
         out.push(child);
         continue;
@@ -24812,6 +24825,7 @@
       text3 += nodes[i].textContent;
     }
     starts.push(text3.length);
+    if (!text3.includes("/")) return;
     _PATH_RE.lastIndex = 0;
     var segments = null;
     var match2;
@@ -25037,7 +25051,7 @@
     return _mermaidLoadPromise;
   }
   function _mmdReinitializeMermaidIfLoaded() {
-    if (_mermaidLoadPromise) {
+    if (_mermaidLoadPromise && "mermaid" in globalThis) {
       mermaid.initialize(_mmdMermaidConfig());
     }
   }
@@ -25469,15 +25483,25 @@
     if (missing.length === 0) return;
     const probe = createProbe(table2);
     if (!probe) return;
+    const sampleRow = probe.insertRow();
     var samples = missing.map((index) => {
+      const repeated = /* @__PURE__ */ new Map();
       var cells = [];
       for (var rowIndex = 0; rowIndex < table2.rows.length && cells.length <= FIT_SAMPLE; rowIndex++) {
         var original = table2.rows[rowIndex].cells[index];
-        var copy = original ? copyForMeasurement(original) : null;
+        if (!original) continue;
+        const key = original.tagName === "TD" && !original.childElementCount && (original.attributes.length === 0 || original.attributes.length === 1 && original.className === "csv-num") ? original.className + ":" + original.textContent : null;
+        const cached = key === null ? void 0 : repeated.get(key);
+        if (cached) {
+          cells.push(cached);
+          continue;
+        }
+        var copy = copyForMeasurement(original);
         if (!copy) continue;
         copy.style.display = "block";
         copy.style.width = "max-content";
-        probe.insertRow().append(copy);
+        sampleRow.append(copy);
+        if (key !== null) repeated.set(key, copy);
         cells.push(copy);
       }
       return cells;
@@ -25780,6 +25804,8 @@
     var modeJustSwitched = _mmdModeSwitch.consume();
     if (_mmdFind.isOpen()) {
       _mmdFind.refresh(modeJustSwitched);
+    } else {
+      _mmdFind.invalidate();
     }
     return modeJustSwitched;
   }
@@ -25856,7 +25882,9 @@
   }
   function _mmdInitCsvNumberFormat() {
     _mmdCsvNumberFormat.adopt(window._mmdCsvGrouping, window._mmdCsvNegativeStyle);
-    _mmdRerenderCurrent();
+    if (_mmdDocument.type() === "csv" && _mmdDocument.shape() !== "csv-source") {
+      _mmdRerenderCurrent();
+    }
   }
   function appendChunk(text3, type, lang, truncation) {
     lang = adoptChunkTruncation(truncation, lang);
@@ -25888,7 +25916,7 @@
   function _mmdInitColorScheme() {
     onColorSchemeChange(function() {
       _mmdReinitializeMermaidIfLoaded();
-      _mmdRerenderCurrent();
+      if (document.querySelector("#diagram-wrap .mermaid")) _mmdRerenderCurrent();
     });
   }
   function _mmdInit() {

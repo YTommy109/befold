@@ -557,10 +557,10 @@ body {
 
 /* 空行(空の <td>)は line box が生成されず <tr> の高さが 0 になり、行番号を
    表示していないときだけ空行が消えて見える(行番号ありは数字のセルが高さを保つ)。
-   全行へ無条件に空の inline-block を足して line box を必ず作る。
-   :empty ではなく ::after にするのは、reflowSpanBalancedLines が開き <span> を
-   前置した空行が :empty に一致しないため。生成内容なのでコピー結果には入らない。 */
-.line-content::after {
+   空行だけに inline-block を足し、通常行のテキストレイアウトを軽くする。
+   複数行のハイライトが空行に残す入れ子の空 span も拾う。 */
+.line-content:empty::after,
+.line-content:has(span:empty)::after {
   content: "";
   display: inline-block;
 }
@@ -987,6 +987,29 @@ body {
   /* Markdown 本文サイズ × 0.75(ソースコード表示と同程度) */
   font-size: 0.75em;
   padding-right: 0;
+}
+
+/* 表全体の罫線の突き合わせを避ける。左・上は表、右・下はセルが受け持つ。
+   測定用の複製は従来どおり独立したセルの幅を測る。 */
+#diagram-wrap.csv-body table:not([aria-hidden]) {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--borderColor-default);
+  border-width: 1px 0 0 1px;
+}
+
+#diagram-wrap.csv-body table:not([aria-hidden]) :is(th, td) {
+  border-width: 0 1px 1px 0;
+}
+
+/* 初めて列幅を変えるとき、WebKit は overflow:hidden を付けたセルごとに
+   次のレイヤーを探す（findNextLayer）。自動幅でも 32 行ごとに 1 セルだけ
+   先にレイヤーを作り、末尾までの走査を避ける。全セルに付けると検索が重くなる。
+   幅・折り返しは変えず、測定表と印刷には適用しない。 */
+@media screen {
+  #diagram-wrap.csv-body table:not([aria-hidden]) tbody tr:nth-child(32n) td:first-child {
+    overflow: hidden;
+  }
 }
 
 #diagram-wrap.csv-body table th,

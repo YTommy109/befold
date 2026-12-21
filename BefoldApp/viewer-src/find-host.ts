@@ -2,6 +2,7 @@
 // コントローラの状態は引数で受け取り、ここでは保持しない。
 
 import { wireBarControls } from './bar-controls.js';
+import type { FindMatches } from './find-highlight.js';
 import { resetRevealedCell, revealClippedCell } from './find-highlight.js';
 import { buildFindRegExp, walk } from './find-scan.js';
 import type { FindOptions } from './find-scan.js';
@@ -157,10 +158,12 @@ export function moveFindHighlight(current: StaticRangeInit): void {
 
 // 直前のハイライトを消した後の文書を検索し、document 順のマッチを返す。
 // 不正な正規表現のときは入力欄にエラー表示を付け、マッチは空になる。
-export function searchDocument(query: string, options: FindOptions): StaticRangeInit[] {
+export function searchDocument(query: string, options: FindOptions): FindMatches {
   var regex = buildFindRegExp(query, options);
   findInputElement().classList.toggle('mmd-find-error', query.length > 0 && regex === null);
-  return regex ? walk(document.getElementById('diagram-wrap')!, regex) : [];
+  return regex
+    ? walk(document.getElementById('diagram-wrap')!, regex, options.useRegex ? 0 : query.length)
+    : [];
 }
 
 // Center the exact text, including wrapped lines, without changing the user's selection.

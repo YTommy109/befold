@@ -9,7 +9,6 @@
 
 import { _MSG_JUMP_LEVELS_CHANGED, _mmdPostMessage } from './bridge.js';
 import { _mmdDocument } from './document-state.js';
-import { sourceLineText } from './jump-function-provider.js';
 import type { JumpProvider, JumpTarget } from './jump-view.js';
 import { _mmdJump } from './jump.js';
 
@@ -59,11 +58,11 @@ var CODE_FENCE = /^ {0,3}(`{3,}|~{3,})/u;
 // 目印にするのは <tr> ではなく <td class="line-content">。border-collapse の表では
 // tr への outline が上下辺しか描かれない（下の changeBlockJumpProvider と同じ実測）。
 function collectSourceHeadings(root: HTMLElement): JumpTarget[] {
-  var rows = root.querySelectorAll<HTMLTableRowElement>('tr');
+  var cells = root.querySelectorAll<HTMLElement>('td.line-content');
   var targets: JumpTarget[] = [];
   var fence: string | null = null;
-  rows.forEach(function (row) {
-    var text = sourceLineText(row);
+  cells.forEach(function (cell) {
+    var text = cell.textContent;
     var fenceMatch = CODE_FENCE.exec(text);
     if (fence !== null) {
       // 閉じるフェンスは開いたものと同じ文字で、同じ長さ以上でなければならない。
@@ -80,10 +79,7 @@ function collectSourceHeadings(root: HTMLElement): JumpTarget[] {
     if (!match || !selectedLevels.includes(match[1]!.length)) {
       return;
     }
-    var cell = row.querySelector<HTMLElement>('.line-content');
-    if (cell) {
-      targets.push({ anchor: cell, highlight: [cell] });
-    }
+    targets.push({ anchor: cell, highlight: [cell] });
   });
   return targets;
 }

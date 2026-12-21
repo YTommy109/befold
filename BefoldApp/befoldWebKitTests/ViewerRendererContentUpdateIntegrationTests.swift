@@ -37,6 +37,27 @@ struct ViewerRendererContentUpdateIntegrationTests {
 
     private static let truncation = ViewerRenderer.TruncationState(isTruncated: false, lineCount: 0, failed: false)
 
+    @Test("行番号なしでも空行と複数行コメント内の空行は通常行と同じ高さになる")
+    func blankSourceLineHeight() async throws {
+        let renderer = ViewerRenderer()
+        let webView = Self.makeWebView(with: renderer)
+        webView.frame = CGRect(x: 0, y: 0, width: 800, height: 600)
+        try await Self.waitForWebViewLoad { renderer.readiness.isReady }
+
+        let result = try await webView.callAsyncJavaScript(
+            #"""
+            _mmdViewOptions.setLineNumbers(false);
+            await render('a\n\n/* b\n\nc */\nd', 'code', 'typescript');
+            const cells = document.querySelectorAll('.line-content');
+            return cells.length === 6 && !document.querySelector('.line-number')
+                && cells[3].querySelector('span') !== null && cells[0].offsetHeight > 0
+                && Array.from(cells).every(cell => cell.offsetHeight === cells[0].offsetHeight);
+            """#,
+            arguments: [:], in: nil, contentWorld: .page
+        )
+        #expect(result as? Bool == true)
+    }
+
     /// 中断された applyRender は、表示オプションを JS へ送ってはならない。送ってから
     /// 世代ガードで抜けるとミラーへ確定されず、以後の applyRender が「ミラーと同値」と
     /// 見て再送をスキップするため、JS 側に中断時の値が残り続ける(TASK-336)。
