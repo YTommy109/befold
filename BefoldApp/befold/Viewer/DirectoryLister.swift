@@ -103,21 +103,17 @@ enum DirectoryLister {
     static func childEntries(
         in directory: URL, sortOrder: SortOrder, showHiddenFiles: Bool
     ) -> [FileListEntry]? {
-        guard let (folders, files) = sortedContents(in: directory, showHiddenFiles: showHiddenFiles) else {
-            return nil
-        }
+        guard let (folders, files) = DirectoryEnumeration.sortedItems(
+            in: directory, showHiddenFiles: showHiddenFiles, fileReader: fileReader
+        ) else { return nil }
         let parent = directory.normalizedPathKey
-        let folderEntries = folders.map { FileListEntry(url: $0, kind: .folder, normalizedParent: parent) }
-        let fileEntries = files.map { FileListEntry(url: $0, kind: .file, normalizedParent: parent) }
-
-        switch sortOrder {
+        let items: [DirectoryEnumeration.Item] = switch sortOrder {
         case .foldersFirst:
-            return folderEntries + fileEntries
+            folders + files
         case .alphabetical:
-            return [FileListEntry].mergedByFileName(
-                folderEntries, fileEntries, name: \.url.lastPathComponent
-            )
+            .mergedByFileName(folders, files, name: \.name)
         }
+        return items.map { FileListEntry(item: $0, normalizedParent: parent) }
     }
 
     /// ディレクトリ直下の全エントリ(フォルダ+ファイル混在、隠しファイル含む)を、

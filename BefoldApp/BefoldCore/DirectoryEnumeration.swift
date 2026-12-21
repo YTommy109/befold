@@ -21,31 +21,52 @@ public enum DirectoryEnumeration {
         showHiddenFiles: Bool = false,
         fileReader: any FileReading
     ) -> (folders: [URL], files: [URL])? {
-        let options: FileManager.DirectoryEnumerationOptions = showHiddenFiles ? [] : [.skipsHiddenFiles]
-        guard let contents = try? FileManager.default.contentsOfDirectory(
-            at: directory,
-            includingPropertiesForKeys: [.isSymbolicLinkKey],
-            options: options
-        ) else {
-            return nil
-        }
+        guard let items = sortedItems(
+            in: directory, showHiddenFiles: showHiddenFiles, fileReader: fileReader
+        ) else { return nil }
+        return (items.folders.map(\.url), items.files.map(\.url))
+    }
 
-        var folders: [URL] = []
-        var files: [URL] = []
-        // ここでは裏打ち(nativeBackedFileURL)を揃えない。この列挙は
-        // 「フォルダーを開いたとき最初に開くファイル」のような 1 件だけ見て残りを捨てる
-        // 経路の入口でもあり、そこで全件ぶんの URL 再構築を払うことになる。
-        // 揃えるのは実際に URL をハッシュキーにする消費側(サイドバー一覧は
-        // FileListEntry.init と DirectoryLister.allEntriesSorted、開く対象は
-        // ViewerStore が文書 URL を保持するところ)に置く(TASK-273 / TASK-279)。
+    /// 並べ替えと行の組み立てで同じ名前・属性を使う。次の列挙には持ち越さない。
+    public struct Item: Sendable {
+        public let url: URL
+        public let name: String
+        public let isDirectory: Bool
+        public let isSymbolicLink: Bool?
+    }
+
+    public static func sortedItems(
+        in directory: URL, showHiddenFiles: Bool, fileReader: any FileReading
+    ) -> (folders: [Item], files: [Item])? {
+        let options: FileManager.DirectoryEnumerationOptions = showHiddenFiles ? [] : [.skipsHiddenFiles]
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
+        guard let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys), options: options
+        ) else { return nil }
+
+        var folders: [Item] = []
+        var files: [Item] = []
+        let useAttributes = fileReader is DefaultFileReader
         for url in contents {
-            if fileReader.isDirectory(at: url) {
-                folders.append(url)
+            let attributes = try? url.resourceValues(forKeys: keys)
+            // リンク先の種別、属性が得られない場合、注入した読み手の判定は従来どおり。
+            let cached = useAttributes && attributes?.isSymbolicLink == false ? attributes?.isDirectory : nil
+            let item = Item(
+                url: url, name: url.lastPathComponent,
+                isDirectory: cached ?? fileReader.isDirectory(at: url), isSymbolicLink: attributes?.isSymbolicLink
+            )
+            if item.isDirectory {
+                folders.append(item)
             } else {
-                files.append(url)
+                files.append(item)
             }
         }
-        return (folders.sortedByFileName(), files.sortedByFileName())
+        func precedes(_ lhs: Item, _ rhs: Item) -> Bool {
+            lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+        folders.sort(by: precedes)
+        files.sort(by: precedes)
+        return (folders, files)
     }
 
     /// ディレクトリ直下の非ディレクトリエントリを、ファイル名の自然順でソートして返す。
