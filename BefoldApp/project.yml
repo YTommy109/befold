@@ -30,8 +30,8 @@ settings:
     # (不一致だと ValidateEmbeddedBinary が警告し、公証で弾かれる)、
     # ターゲットごとに書くとドリフトする。scripts/bump.sh もこの 1 行を書き換える。
     # 版数の情報源はここだけ。Info.plist の無い SPM 単体ビルドでは AppVersion.fallback の印を名乗る。
-    MARKETING_VERSION: "1.28.3"
-    CURRENT_PROJECT_VERSION: "1919"
+    MARKETING_VERSION: "1.29.0"
+    CURRENT_PROJECT_VERSION: "1932"
 schemes:
   befold:
     build:
