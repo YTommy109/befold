@@ -20,8 +20,9 @@ CLAUDE.md に定義された「自律的なタスク進行のための運用ル�
 
 1. `gh issue list --state open --label bug` 等で未対応の GitHub Issues を確認する。
    1件でもあれば、それを最優先候補として提示する。
-2. GitHub Issues に該当がなければ `backlog task list --plain` で着手可能なタスク一覧を確認する
-   （priority の降順で並ぶ。`backlog board` の並びは順序の根拠にしない）。
+2. GitHub Issues に該当がなければ `backlog task list --ready --sort priority --plain` で
+   着手可能なタスク一覧を確認する（依存が残るタスクは除かれ、priority の降順で並ぶ。
+   `--sort` を省くと ordinal 順になる）。
    - 「着手不可」（レビュー待ち・他タスク完了待ち・仕様未確定などが notes に
      記載されている）タスクは、その理由が解消しているか確認した上で対象外とする。
    - 他タスクの依存先（`--dep` で指定されているタスク）になっているものを優先する。

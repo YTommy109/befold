@@ -17,7 +17,7 @@ description: /finish-task — backlog タスクの検証・完了処理・コミ
 ### 1. 完了ガイドを読む
 
 ```bash
-backlog instructions task-finalization
+backlog agent-instructions task-finalization
 backlog task view $ARGUMENTS --plain
 ```
 
