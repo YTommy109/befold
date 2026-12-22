@@ -96,6 +96,25 @@ final class SidebarTableFocuser {
         tableView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
     }
 
+    /// `row` のコンテキストメニューを、その行を右クリックしたときと同じ経路で開く。
+    ///
+    /// メニューは一覧に 1 つだけ付いている(`FileListView`)ので、行の要素は自分のメニューを
+    /// 持たず、VoiceOver などの「メニューを表示」に応えられない(TASK-960)。表へ右クリックの
+    /// イベントを渡し、どの行のメニューを出すかはマウスのときと同じく表に決めさせる。
+    func openContextMenu(row: Int) {
+        guard let tableView, row < tableView.numberOfRows else { return }
+        let rect = tableView.rect(ofRow: row).intersection(tableView.visibleRect)
+        let event = NSEvent.mouseEvent(
+            with: .rightMouseDown,
+            location: tableView.convert(NSPoint(x: rect.midX, y: rect.midY), to: nil),
+            modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: tableView.window?.windowNumber ?? 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 1
+        )
+        guard !rect.isEmpty, let event else { return }
+        tableView.rightMouseDown(with: event)
+    }
+
     /// 直近のスクロール要求の行番号クロージャ。行が見つかるまで保持する。
     /// 新しい要求が来たら上書きされ、古い要求は破棄される(開始時の無効化)。
     private var pendingScroll: (@MainActor () -> Int?)?

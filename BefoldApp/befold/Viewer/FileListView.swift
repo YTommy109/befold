@@ -80,6 +80,11 @@ struct FileListView: View {
         })
         .simultaneousGesture(singleTapGesture(for: entry))
         .simultaneousGesture(doubleTapGesture(for: entry))
+        // メニューは一覧に 1 つだけなので、支援技術からの「メニューを表示」は行が中継する。
+        .accessibilityAction(.showMenu) {
+            guard let row = model.tableRow(of: entry.id) else { return }
+            model.tableFocuser.openContextMenu(row: row)
+        }
     }
 
     private func entryList(showing entries: [FileListEntry]) -> some View {
