@@ -29,7 +29,7 @@ struct FileListModelContentsTests {
         ])
     }
 
-    @Test("並べ替えは表示設定の読み手だけを更新し、一覧の再評価は列挙結果が届くまで待つ")
+    @Test("並び順の値の変更は表示設定の読み手だけを更新し、一覧は行が反映されるまで再評価しない")
     @MainActor
     func sortChangeDoesNotInvalidateVisibleEntries() {
         let directory = URL(fileURLWithPath: "/tmp/sidebar-sort")

@@ -129,25 +129,37 @@ struct DirectoryEnumerationTests {
     }
 
     @Test("ソート済み 2 列のマージは、連結してソートし直した並びと一致する")
-    func mergeMatchesFullSort() {
+    func mergeMatchesFullSort() throws {
         // 数字の桁・大文字小文字・非 ASCII・拡張子の有無を混ぜ、localizedStandardCompare の
         // 効き方が並びに出るようにする。フォルダー側とファイル側が交互に来る組にしている。
         let folderNames = ["Apple", "file2", "ふぉるだ", "z-dir", "項目10"]
         let fileNames = ["apple.md", "file10.md", "file2.md", "ふぁいる.md", "項目2.md"]
-        let base = URL(fileURLWithPath: "/tmp/merge-by-file-name")
-        let folders = folderNames.map { base.appendingPathComponent($0) }.sortedByFileName()
-        let files = fileNames.map { base.appendingPathComponent($0) }.sortedByFileName()
+        let temp = try TempDir()
+        for name in folderNames {
+            let folder = temp.url.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        }
+        for name in fileNames {
+            _ = try temp.file(named: name, contents: "")
+        }
+        // 同じ名前をすべてファイルにすると、列挙が全体を 1 列として並べる。
+        let flat = try TempDir()
+        for name in folderNames + fileNames {
+            _ = try flat.file(named: name, contents: "")
+        }
 
-        let merged = [URL].mergedByFileName(folders, files, name: \.lastPathComponent)
+        let listed = try #require(DirectoryEnumeration.sortedContents(in: temp.url, fileReader: fileReader))
+        let fullSort = try #require(DirectoryEnumeration.sortedContents(in: flat.url, fileReader: fileReader)).files
+        let merged = [URL].mergedByFileName(listed.folders, listed.files, name: \.lastPathComponent)
 
-        #expect(merged.map(\.lastPathComponent) == (folders + files).sortedByFileName().map(\.lastPathComponent))
-        #expect(merged.count == folders.count + files.count)
+        #expect(merged.map(\.lastPathComponent) == fullSort.map(\.lastPathComponent))
+        #expect(merged.count == folderNames.count + fileNames.count)
     }
 
     @Test("マージは片側が空でも、もう片側の並びをそのまま返す")
     func mergeHandlesEmptySide() {
         let base = URL(fileURLWithPath: "/tmp/merge-by-file-name")
-        let files = ["b.md", "a.md"].map { base.appendingPathComponent($0) }.sortedByFileName()
+        let files = ["a.md", "b.md"].map { base.appendingPathComponent($0) }
 
         #expect([URL].mergedByFileName([], files, name: \.lastPathComponent) == files)
         #expect([URL].mergedByFileName(files, [], name: \.lastPathComponent) == files)
