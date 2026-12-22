@@ -5,12 +5,14 @@ set -euo pipefail
 # 一意であることを検査し、重複していたら非ゼロで終了する。
 #
 # なぜ必要か（TASK-399 の実測）:
-# backlog CLI の採番は backlog/tasks（と drafts）だけを走査し、archive /
-# completed 配下を見ない。このため「そのとき最大番号のタスクをアーカイブする」と
-# その番号が空きに戻り、次の task create が同じ ID を再発行する。実際に
+# backlog CLI 1.x の採番は backlog/tasks（と drafts）だけを走査し、archive /
+# completed 配下を見なかった。このため「そのとき最大番号のタスクをアーカイブする」と
+# その番号が空きに戻り、次の task create が同じ ID を再発行した。実際に
 # TASK-389 が「行番号表示（取り下げ・アーカイブ）」と「スクロール位置のバグ」の
 # 2 件に振られ、コード内コメントから ID を引くと誤った方に当たる状態になった。
 # CLI 側に ID を指定する手段が無いため、リポジトリ側で落とす。
+# 2.0.4 は archive / completed の ID を再発行しない（2026-12-22 に実測）。別々の
+# ブランチで同じ ID を振ってマージした場合に備えて、検査は残す。
 #
 # 使い方: scripts/check-task-id-uniqueness.sh [--self-test]
 
@@ -37,8 +39,8 @@ report_duplicates() {
   done <<<"$dups"
   cat >&2 <<'MSG'
 
-backlog CLI の採番は archive / completed を走査しないため、最大番号の
-タスクをアーカイブすると同じ ID が再発行されます。どちらか一方に
+別々のブランチで同じ ID を振ったか、1.x の CLI がアーカイブ済みの ID を
+再発行した可能性があります。どちらか一方に
 未使用の新しい ID を振り直し、参照（コード内コメント・他タスク）も
 追随させてください。
 MSG

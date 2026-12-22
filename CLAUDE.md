@@ -1,7 +1,7 @@
 ## Issue Tracking の使い分け
 
 - **ユーザー向けのバグ・要望**: GitHub Issues で管理する（ユーザーが体験する不具合や機能要望、外部からの報告）
-- **実装都合・CI・リファクタ等の内部タスク**: backlog.md で管理する（設計判断やハンドオフが必要な内部作業。詳細は下記 Backlog.md Workflow を参照）
+- **実装都合・CI・リファクタ等の内部タスク**: backlog.md で管理する（設計判断やハンドオフが必要な内部作業。詳細は下記 Backlog.md の節を参照）
 
 判断に迷う場合は「ユーザーの視点で報告される事柄か」を基準にする。ユーザーが直接遭遇する問題や要望は GitHub Issues、開発側の都合で発生する作業は backlog.md とする。
 
@@ -20,10 +20,10 @@
   3. 着手可能な backlog タスクのうち、着手順（登録順・依存関係）が早いもの
   この基準で決められない場合のみユーザーに確認する。
 - **Notes に否定的な結論が記録されたタスク**: 「実施非推奨」「前提が誤り」等が実測付きで記録されているタスクの着手を指示された場合、記載どおりに実装せず、着手前に方針（縮小版で実施 / 記載どおり実施 / 見送り）をユーザーに確認する。Notes の記録は前回の調査結果であり、起票時の Description より新しい判断であることが多い。方針が決まったら、実態に合わなくなった Acceptance Criteria も `backlog task edit --acceptance-criteria` で書き換える。
-- **着手順は ordinal で表現しない（表示順を制御できない）**: `backlog task edit --ordinal` を調整しても、コンソールの表示順は変わらない。実測（backlog CLI 1.50.1、2026-08-18）: `backlog task list --plain` は priority の降順→ID 順で並び、ordinal を見ていない（TASK-485.7 を ordinal 714800、TASK-485.6 を 740000 にしても 485.6 が先に出た）。`backlog board` は親タスクごとにサブタスクをぶら下げて表示し、その並びは ordinal 順でも ID 順でもない（規則は特定できていない）。**「HIGH が上に来るよう ordinal を調整する」という運用は成立しないので行わない。**
-  - **重要度は priority で表す。** `task list` は priority で並ぶので、これは表示に効く唯一の手段。
+- **着手順は ordinal で表現しない**: 重要度は priority、順序の制約は依存で表す。ordinal は起票時に CLI が自動で振る値のままにし、`--ordinal` で調整しない。
+  - **一覧は `backlog task list --sort priority` で見る。** backlog 2.x の既定は ordinal → priority → ID の順で、ordinal は起票順に振られるため、重要なタスクが下に埋もれる（実測: 2.0.4、2026-12-22）。1.x は既定が priority の降順だった。
+  - **依存が残っていない To Do だけを見るなら `--ready` を足す。** 着手できない理由を Notes に書いたタスクは除かれないので、Notes も読む。
   - **着手順の制約は依存で表す。** 「A を先に片付けないと B が二度手間になる」形の順序は `backlog task edit B --dep A` で構造にする。依存なら表示順に左右されず、次のセッションが順序を復元できる（実績: TASK-485.4 --dep TASK-485.7。kind 別 capability の穴を残したまま 3 つ目のジャンプ対象を足すと、新しい kind が同じ穴を継承するため）。
-  - ordinal 自体は残っているが、この運用では使わない。
 - **タスク ID の採番**: `backlog/config.yml` で `check_active_branches: true` / `remote_operations: true` が有効なため、`backlog task create` は他ブランチ上のタスクも含めて次の ID を採番する。ローカルのファイル一覧より大きい ID が振られるのは正常な動作であり、衝突回避のための ID 手動指定やファイルリネームは不要。
 - **タスクファイルは git 管理対象**: `backlog/` 配下（`tasks/*.md`・`milestones/`・`archive/` など）はリポジトリに含まれる。`backlog` CLI はファイルを書くだけで git 操作はしないため、未コミットのまま取り残されやすい。取り残した変更は後で「残骸だけの PR」を作り直す原因になる。
   - **backlog の変更は、そのとき行っている作業のコミットに混ぜてよい（むしろ混ぜる）。** 起票・ステータス変更・Notes 追記・完了処理・マイルストーンのアーカイブのいずれも、実装や文書変更と同じコミットに含める。PR は squash マージで運用しており、main には 1 コミットとして入る。コミットを分けても履歴上の意味はなく、分けたことで取り残しが生まれるだけである
@@ -32,23 +32,11 @@
   - **backlog だけの PR を立てるのは、載せる先の実装ブランチが無いまま起票だけをするとき**に限る（実績: PR #448「chore: TASK-376 を起票する」）。実装ブランチを立てるまで手元に溜め込まない
 
 <!-- BACKLOG.MD GUIDELINES START -->
-<!-- backlog.md-instructions-version: 1.48.0 -->
-## Backlog.md Workflow
+<!-- backlog.md-instructions-version: 2.0.0 -->
+## Backlog.md
 
-This project uses Backlog.md for task and project management.
+This project uses Backlog.md for tasks (plans, acceptance criteria, Q&A), drafts, milestones, docs and project decisions.
 
-**When a request involves Backlog tasks (finding, creating, planning, updating, or completing them), run `backlog instructions overview` first.**
-
-Use the overview to decide whether to search, read, create, or update Backlog tasks.
-
-Before task lifecycle actions, read the matching detailed guide:
-
-- `backlog instructions task-creation` before creating or splitting tasks
-- `backlog instructions task-execution` before planning, changing status or assignee, adding a plan or implementation notes, or implementing task work
-- `backlog instructions task-finalization` before checking acceptance criteria, writing final summaries, or moving tasks to terminal statuses
-
-Use `backlog <command> --help` before running unfamiliar commands. Help shows options, fields, and examples.
-
-Do not edit Backlog task, draft, document, decision, or milestone markdown files directly. Use the `backlog` CLI so metadata, relationships, and history stay consistent.
-
+- `backlog agent-instructions` — Start here for Backlog work.
+- `backlog <command> --help` — Commands and options (record changes via CLI only).
 <!-- BACKLOG.MD GUIDELINES END -->
