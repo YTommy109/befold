@@ -47,6 +47,12 @@ public enum DirectoryEnumeration {
         var folders: [Item] = []
         var files: [Item] = []
         let useAttributes = fileReader is DefaultFileReader
+        // ここでは裏打ち(nativeBackedFileURL)を揃えない。この列挙は
+        // 「フォルダーを開いたとき最初に開くファイル」のような 1 件だけ見て残りを捨てる
+        // 経路の入口でもあり、そこで全件ぶんの URL 再構築を払うことになる。
+        // 揃えるのは実際に URL をハッシュキーにする消費側(サイドバー一覧は
+        // FileListEntry.init と DirectoryLister.allEntriesSorted、開く対象は
+        // DocumentSource が文書 URL を保持するところ)に置く(TASK-273 / TASK-279)。
         for url in contents {
             let attributes = try? url.resourceValues(forKeys: keys)
             // リンク先の種別、属性が得られない場合、注入した読み手の判定は従来どおり。
@@ -125,17 +131,8 @@ public extension Array {
     }
 }
 
-extension [URL] {
-    /// ファイル名(lastPathComponent)の localizedStandardCompare 昇順ソート。
-    /// 列挙結果の並びを一箇所に固定するため、呼び出し側で個別に sorted を書かない。
-    public func sortedByFileName() -> [URL] {
-        // URL のデコードは比較ごとではなく、各項目につき一度で済ませる。
-        map { (url: $0, name: $0.lastPathComponent) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-            .map(\.url)
-    }
-
-    fileprivate func firstSupported() -> URL? {
+private extension [URL] {
+    func firstSupported() -> URL? {
         first(where: FileType.isSupported)
     }
 }

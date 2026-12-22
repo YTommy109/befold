@@ -27,8 +27,9 @@ final class SidebarDisplayState {
         )
     }
 
-    // 一覧の絞り込みは showChangedFilesOnly だけを読む。並べ替えを指示した時点で
-    // 古い行を再評価せず、新しい列挙結果が届いたときに一覧を更新する。
+    // 値ごとに観測を分ける。一覧の絞り込みは showChangedFilesOnly だけを読むので、ほかの値を
+    // 変えただけでは一覧を再評価しない。並び順の変更で一覧が更新されるのは、並べ替えた行
+    // (SidebarTreePresenter.reorderRows)や新しい列挙結果が反映されたとき。
     private(set) var showHiddenFiles: Bool
     private(set) var showChangedFilesOnly: Bool
     private(set) var layoutMode: SidebarLayoutMode
