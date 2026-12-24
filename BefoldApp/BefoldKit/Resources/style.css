@@ -1176,16 +1176,8 @@ body {
 }
 
 /* cmd+click ファイル参照ジャンプ */
-.cmd-held a,
-.cmd-held pre .befold-path-ref {
+.cmd-held a {
     text-decoration: underline;
-    cursor: pointer;
-}
-/* コードブロック内のパス参照はクリック可能の手がかりとして常時 pointer カーソルを付与する。
-   下線は cmd 押下時のみ(.cmd-held 側のルールで付与)。ホバー色はコードブロックの見た目を
-   保つため pre 内では付けない(下の pre .befold-path-ref:hover で無条件に打ち消す)。 */
-pre .befold-path-ref {
-    text-decoration: none;
     cursor: pointer;
 }
 /* 本文・インラインコード中のパス参照は常時 <a> 風に表示する */
@@ -1196,11 +1188,28 @@ pre .befold-path-ref {
 .befold-path-ref:hover {
     color: var(--fgColor-accent);
 }
-/* pre 内は既存スタイル維持(cmd-held 時のみ変化)。
+/* コードブロック・ソース表示(pre 内)では、解決できたパス(.befold-link)にだけ手がかりを出す。
+   ハイライトの配色を崩さないよう普段は文字色を変えず点線の下線に留め、
+   ホバー時と cmd 押下時に実線へ変える。
    :hover(0,2,0) は pre .befold-path-ref(0,1,1) に specificity で勝つため、
-   個別に無効化する(0,2,1 で上のルールに勝つ)。 */
+   未解決のホバー色は個別に打ち消す。 */
+pre .befold-path-ref {
+    text-decoration: none;
+}
 pre .befold-path-ref:hover {
     color: inherit;
+}
+pre .befold-path-ref.befold-link {
+    text-decoration: underline dotted;
+    text-underline-offset: 2px;
+}
+.cmd-held pre .befold-path-ref.befold-link,
+pre .befold-path-ref.befold-link:hover {
+    text-decoration: underline;
+}
+/* --fgColor-accent は .markdown-body の中にしか無く、ソース表示では効かない。 */
+pre .befold-path-ref.befold-link:hover {
+    color: var(--accent);
 }
 
 /* 解決待ち(pending)・解決失敗(dead)のパス参照/リンクは通常テキスト表示にする。
@@ -1214,13 +1223,9 @@ a.befold-link-dead {
     cursor: default;
     color: inherit;
 }
-/* pre 内は cursor もここで打ち消す。pre .befold-path-ref { cursor: pointer }(0,1,1) は
-   上の .befold-link-dead { cursor: default }(0,1,0) に詳細度で勝つため、
-   同じ 0,1,1 以上のこのセレクタで上書きしないと偽のクリック手がかりが残る。 */
+/* ホバー色(.befold-path-ref:hover)も同 specificity で打ち消す。 */
 .befold-link-pending:hover,
-.befold-link-dead:hover,
-pre .befold-link-pending,
-pre .befold-link-dead {
+.befold-link-dead:hover {
     color: inherit;
     text-decoration: none;
     cursor: default;
@@ -1228,9 +1233,7 @@ pre .befold-link-dead {
 /* cmd 押下時も pending/dead はクリック手がかりを出さない
    (コードブロック内の実在しないパス対策)。 */
 .cmd-held .befold-link-pending,
-.cmd-held .befold-link-dead,
-.cmd-held pre .befold-link-pending,
-.cmd-held pre .befold-link-dead {
+.cmd-held .befold-link-dead {
     text-decoration: none;
     cursor: default;
 }
