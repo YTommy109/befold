@@ -226,7 +226,7 @@ jobs:
       # v1.10.0 以前の配布済みバージョンは GitHub 直の appcast URL を見ており、
       # そちらからたどれる成果物が必要（フィード URL の Worker 切替は v1.10.1 以降）。
       - name: GitHub Release を作成して DMG を添付する
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ env.DMG_NAME }}
           prerelease: ${{ contains(github.ref_name, '-') }}

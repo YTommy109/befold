@@ -1,9 +1,13 @@
 ---
 id: TASK-962
 title: Node.js 20 で動く GitHub Actions を Node.js 24 対応の版へ上げる
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-24T07:57:17Z'
+updated_date: '2026-12-24T12:52:23Z'
+field_updated_at:
+  status: '2026-12-24T12:52:13.729Z'
+  content: '2026-12-24T12:52:23.120Z'
 labels: []
 dependencies: []
 references:
@@ -16,6 +20,11 @@ ordinal: 910000
 workflow_history:
   - at: '2026-12-24T07:57:19Z'
     status: To Do
+  - at: '2026-12-24T12:52:13Z'
+    from: To Do
+    status: In Progress
+  - at: '2026-12-24T12:52:23Z'
+    checked: {ac: [1, 2]}
 ---
 
 ## Description
@@ -32,7 +41,18 @@ checkout@v5 / setup-node@v5 / cache@v5 / setup-xcode@v1 は node24 なので対�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 release.yml と ci.yml が使う action の runs.using に node20 が残っていない
-- [ ] #2 上げた版の変更点を確かめ、今の入力（files / prerelease、upload-artifact の各入力）がそのまま使えることを Notes に記録した
+- [x] #1 release.yml と ci.yml が使う action の runs.using に node20 が残っていない
+- [x] #2 上げた版の変更点を確かめ、今の入力（files / prerelease、upload-artifact の各入力）がそのまま使えることを Notes に記録した
 - [ ] #3 dev リリースの実行で DMG が添付され、既存のリリース本文が保たれ、Node.js 20 の警告が出ない
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-24 softprops/action-gh-release を v2 → v3、actions/upload-artifact を v4 → v7 に上げた。使っている全 action の action.yml を見て、runs.using がすべて node24 であることを確認。actionlint の指摘 0 件。
+変更点の確認（action.yml の差分とリリースノート）:
+- action-gh-release v3: files / prerelease はそのまま使える。v3.1.0 から同名の別ファイルと、確認できないアップロードは失敗になる。DMG は 1 ファイルなので当たらない。body を渡していないため、先に作ったリリースの本文を保つ動作が要件（AC #3 で確かめる）。
+- upload-artifact v7: name / path / if-no-files-found / retention-days はそのまま。v7 で増えた archive は既定 true で、これまでと同じ zip 保存。起票時は v6 と書いたが、同じ node24 の最新である v7 にした。
+未確認: upload-artifact のステップは if: failure() なので、CI が落ちたときにしか動かない。
+残り: マージ後に dev リリースを実行して AC #3 を確かめる。
+<!-- SECTION:NOTES:END -->
