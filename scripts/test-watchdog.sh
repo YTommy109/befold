@@ -178,13 +178,14 @@ EOF
     fail=1
   fi
 
-  # (b) 出力が続く間は、閾値より長く動いても打ち切らない
+  # (b) 出力が続く間は、閾値より長く動いても打ち切らない。閾値を 2 秒にすると、
+  # ランナーが数秒遅れただけで止まったと判定して CI ごと落ちた（TASK-965）。
   status=0
-  bash "$self" --quiet-seconds 2 --diagnostics "$tmp/busy" -- \
-    bash -c 'for i in 1 2 3 4 5; do echo "$i"; sleep 1; done' > "$tmp/busy.out" 2>&1 || status=$?
+  bash "$self" --quiet-seconds 10 --diagnostics "$tmp/busy" -- \
+    bash -c 'for i in {1..12}; do echo "$i"; sleep 1; done' > "$tmp/busy.out" 2>&1 || status=$?
   [ "$status" -eq 0 ] || { echo "self-test 失敗: 出力が続くのに終了コードが $status" >&2; fail=1; }
   [ ! -e "$tmp/busy" ] || { echo "self-test 失敗: 止まっていないのに診断を作った" >&2; fail=1; }
-  [ "$(grep -c . "$tmp/busy.out")" -eq 5 ] || { echo "self-test 失敗: 出力が欠けている" >&2; fail=1; }
+  [ "$(grep -c . "$tmp/busy.out")" -eq 12 ] || { echo "self-test 失敗: 出力が欠けている" >&2; fail=1; }
 
   # (c) コマンドの終了コードをそのまま返す
   status=0
