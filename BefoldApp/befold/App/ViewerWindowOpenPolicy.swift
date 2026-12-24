@@ -54,6 +54,21 @@ enum ViewerWindowOpenPolicy {
         controller.flatMap { $0.fileURL == nil ? $0.window : nil }
     }
 
+    /// 記憶済みのリスト(Open Recent・ブックマーク)から開くとき、既存の窓を探す範囲。起点と要求の
+    /// 組で表し、`reusableWindow` の同じ表で引く。見つかれば、その組のまま開いて前面に出す。
+    ///
+    /// 文書が入る前の ⌘N の窓(TASK-963)では同じタブグループだけを探す。別の窓で開いているファイルは、利用者が
+    /// 新しい窓を選んだのでその中で開く。ほかはどの窓で開いていてもよい(TASK-916)。
+    ///
+    /// **要求の時点で決める。** 続けて選んだ 2 回目は、解決を待つ間に窓へ文書が入っている。
+    @MainActor
+    static func existingWindowScope(from sourceWindow: NSWindow?) -> OpenRequest {
+        guard isDocumentless(sourceWindow),
+              ActiveViewerProvider.viewer(of: sourceWindow)?.openedAsNewWindow == true
+        else { return OpenRequest(disposition: .currentTab, sourceWindow: nil) }
+        return OpenRequest(disposition: .newTab, sourceWindow: sourceWindow)
+    }
+
     /// 起点がまだ文書を持たない窓か。文書の無い窓を起点にした要求を、選んだ順に並べる判定と、
     /// 複数の文書を順にタブへ開くときの最初の 1 件の扱い(`tabBatchDisposition`)が共有する。
     @MainActor
@@ -68,8 +83,8 @@ enum ViewerWindowOpenPolicy {
         isDocumentless(sourceWindow) ? .currentTab : .newTab
     }
 
-    /// 起点を読み替えた後の要求。
-    struct Origin {
+    /// 要求と、その起点の組。
+    struct OpenRequest {
         let disposition: OpenDisposition
         let sourceWindow: NSWindow?
     }
@@ -83,12 +98,12 @@ enum ViewerWindowOpenPolicy {
     @MainActor
     static func resolveOrigin(
         _ disposition: OpenDisposition, relativeTo sourceWindow: NSWindow?, isOpen: (NSWindow) -> Bool
-    ) -> Origin {
+    ) -> OpenRequest {
         guard let window = sourceWindow as? ViewerDocumentWindow, !isOpen(window) else {
-            return Origin(disposition: disposition, sourceWindow: sourceWindow)
+            return OpenRequest(disposition: disposition, sourceWindow: sourceWindow)
         }
         // 起点に依存するのは現在のタブと新しいタブだけ。新しい窓・スライドの要求はそのまま開く。
-        return Origin(disposition: disposition == .newTab ? .currentTab : disposition, sourceWindow: nil)
+        return OpenRequest(disposition: disposition == .newTab ? .currentTab : disposition, sourceWindow: nil)
     }
 
     /// 同じファイルを表示中の候補から、再利用できるコントローラを選ぶ(nil なら新規に開く)。

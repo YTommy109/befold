@@ -162,10 +162,11 @@ final class ViewerWindowManager {
         ViewerTabGrouping.syncWindowsMenuMembership(among: controllers.compactMap(\.window))
     }
 
-    /// このファイルを起点なしで開いたときに前面へ出す既存の窓があるか。
-    func hasReusableWindow(for url: URL) -> Bool {
-        ViewerWindowOpenPolicy
-            .reusableController(from: controllers(showing: url), disposition: .currentTab, relativeTo: nil) != nil
+    /// このファイルを `scope` の要求と起点で開いたときに前面へ出す既存の窓があるか。
+    func hasReusableWindow(for url: URL, in scope: ViewerWindowOpenPolicy.OpenRequest) -> Bool {
+        ViewerWindowOpenPolicy.reusableController(
+            from: controllers(showing: url), disposition: scope.disposition, relativeTo: scope.sourceWindow
+        ) != nil
     }
 
     /// 非同期のファイル解決を待つ間に閉じられた窓を、タブの起点へ戻さないための照合。

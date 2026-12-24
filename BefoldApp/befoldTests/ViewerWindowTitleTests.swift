@@ -67,11 +67,11 @@ struct ViewerWindowTitleTests {
             styleMask: [.titled], backing: .buffered, defer: true
         )
 
-        ViewerWindowChrome.applyURL(file, presenting: .file, to: window)
+        ViewerWindowChrome.applyURL(file, presenting: .file, openedAsNewWindow: false, to: window)
         #expect(window.title == "doc.mmd")
         #expect(window.representedURL == file)
 
-        ViewerWindowChrome.applyURL(file, presenting: .folder(folder), to: window)
+        ViewerWindowChrome.applyURL(file, presenting: .folder(folder), openedAsNewWindow: false, to: window)
         #expect(window.title == "assets")
         #expect(window.representedURL?.lastPathComponent == "assets")
     }

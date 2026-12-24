@@ -56,6 +56,24 @@ struct ViewerWindowOpenPolicyTests {
         #expect(reused == nil)
     }
 
+    /// ⌘N の窓の印は文書が入っても残るので、範囲を狭めるのは文書が無い間だけに限る(TASK-963)。
+    @Test("既存の窓を探す範囲を同じグループに絞るのは、文書が入る前の ⌘N の窓だけ")
+    func existingWindowScopeNarrowsOnlyForEmptyNewWindow() throws {
+        let fixture = MockedViewerWindowManager(files: [file], prefix: "ViewerWindowOpenPolicyScope")
+        defer { fixture.closeAll() }
+        let controller = fixture.manager.documentless.openWindow(relativeTo: nil)
+        let window = try #require(controller.window)
+
+        let empty = ViewerWindowOpenPolicy.existingWindowScope(from: window)
+        #expect(empty.disposition == .newTab)
+        #expect(empty.sourceWindow === window)
+
+        controller.switchFile(to: file)
+        let filled = ViewerWindowOpenPolicy.existingWindowScope(from: window)
+        #expect(filled.disposition == .currentTab)
+        #expect(filled.sourceWindow == nil)
+    }
+
     private func resolve(
         kind: ViewerWindowKind = .viewer, showSidebar: Bool? = nil, force: Bool = false, source: Bool? = nil
     ) -> Bool {

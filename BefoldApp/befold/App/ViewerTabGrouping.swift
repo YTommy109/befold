@@ -97,6 +97,17 @@ enum ViewerTabGrouping {
         }
     }
 
+    /// `body` の間だけ AppKit の自動のタブ化を止める。システム設定「書類をタブで開く: 常に」では、
+    /// 独立させたい窓も表示した時点で既存の窓のタブへ入りうる。素の NSWindow だけのプログラムでは
+    /// 入ることを実測した。befold の窓は止めなくても入らなかったが、理由が分からないので止めておく(TASK-963)。
+    /// 窓の `tabbingMode` で止めると、戻し忘れた窓が以後タブを受け付けなくなる。
+    static func withoutAutomaticTabbing(_ body: () -> Void) {
+        let allowsTabbing = NSWindow.allowsAutomaticWindowTabbing
+        NSWindow.allowsAutomaticWindowTabbing = false
+        defer { NSWindow.allowsAutomaticWindowTabbing = allowsTabbing }
+        body()
+    }
+
     /// window をそのタブグループの選択タブにする。タブ化されていなければ何もしない。
     /// 前面化(makeKeyAndOrderFront)に任せず明示的に選択するのは、タブ結合直後や
     /// ヘッドレス環境ではタブ選択が追随しないことがあるため。

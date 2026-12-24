@@ -177,8 +177,8 @@ be opened or bookmarked, or the app failed to launch), `64` on invalid arguments
 
 ### Windows and app
 
-- **Tabs & session restore**: native macOS tabs (`⌘T` opens an empty tab), with the previous
-  window and tab layout restored automatically
+- **Tabs & session restore**: native macOS tabs (`⌘T` opens an empty tab, `⌘N` a new
+  window), with the previous window and tab layout restored automatically
 - **Print / Save as PDF**: `⇧⌘P` prints the whole document
 - **Preferences** (`⌘,`): code font family and size for the source view, and digit grouping and
   negative-number style for CSV/TSV

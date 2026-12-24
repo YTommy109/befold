@@ -86,6 +86,7 @@ enum MainMenuBuilder {
         let item = NSMenuItem()
         let menu = NSMenu(title: String(localized: "menu.file.title", bundle: .l10n))
         item.submenu = menu
+        menu.addLocalizedItem("menu.file.newWindow", action: #selector(AppDelegate.newWindow(_:)), keyEquivalent: "n")
         menu.addLocalizedItem(
             "menu.file.newTab",
             action: #selector(NSResponder.newWindowForTab(_:)),

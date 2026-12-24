@@ -166,6 +166,8 @@ extension ViewerWindowController {
     ///   フォルダー一覧を出しているかどうかは窓の意図(`presentationIntent`)が決める。
     func applyURLToWindow(_ newURL: URL?) {
         guard let window else { return }
-        ViewerWindowChrome.applyURL(newURL, presenting: presentationIntent.target, to: window)
+        ViewerWindowChrome.applyURL(
+            newURL, presenting: presentationIntent.target, openedAsNewWindow: openedAsNewWindow, to: window
+        )
     }
 }

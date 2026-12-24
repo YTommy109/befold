@@ -158,12 +158,11 @@ final class SessionRestorer {
     /// `openPaths` から届く。options をフィールド単位で手写しせずそのまま
     /// `ViewerWindowManager.openViewer` へ渡す形は、経路ごとの取りこぼしを防ぐために保つ。
     func restoreLastSession(options: CLIOpenOptions = CLIOpenOptions()) {
-        // 復元中のウィンドウ表示がシステムの「タブ優先」設定で勝手にタブ結合しないよう、
-        // 自動タブ化を一時的に無効にする(グループ構成は明示的なタブ結合で再現する)
-        let allowsTabbing = NSWindow.allowsAutomaticWindowTabbing
-        NSWindow.allowsAutomaticWindowTabbing = false
-        defer { NSWindow.allowsAutomaticWindowTabbing = allowsTabbing }
+        // グループ構成は明示的なタブ結合で再現するので、自動のタブ化に任せない。
+        ViewerTabGrouping.withoutAutomaticTabbing { restoreWindows(options: options) }
+    }
 
+    private func restoreWindows(options: CLIOpenOptions) {
         let restoration = restoreLayout(
             layoutToRestore ?? SessionLayout(groups: []),
             candidates: urlsToRestore.map { (key: $0.normalizedPathKey, url: $0) },

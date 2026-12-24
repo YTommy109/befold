@@ -5,6 +5,7 @@
  * 実装（MainMenuBuilder*.swift）とのずれは test/shortcuts.test.ts が検知する。
  */
 export const SHORTCUTS: { keys: string; ja: string; en: string }[] = [
+  { keys: '⌘N', ja: '新しいウィンドウを開く', en: 'Open a new window' },
   { keys: '⌘T', ja: '空のタブを開く', en: 'Open a blank tab' },
   { keys: '⌘O', ja: 'ファイル / フォルダを開く', en: 'Open a file or folder' },
   {
