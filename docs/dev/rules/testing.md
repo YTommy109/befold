@@ -59,6 +59,12 @@ Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-
 @Test func testThatWhenAFileIsOpenedAndThenDeletedTheStoreMarksItAsDeleted() { ... }
 ```
 
+## テストの網羅
+
+- 公開メソッドは、正常系と異常系の両方をテストする
+- 状態を持つ型は、状態の遷移（例: `isDeleted` の変化）をテストする
+- 境界の入力（空文字列、存在しないファイル、大文字と小文字の違いなど）をテストする
+
 ## 共有テストヘルパー（BefoldTestSupport）
 
 以下の関心は必ず `BefoldTestSupport` ターゲットの共有ヘルパーで満たす。テストファイル内での自作は違反:
