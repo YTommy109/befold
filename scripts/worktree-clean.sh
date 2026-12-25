@@ -82,6 +82,9 @@ run_self_test() {
       git push -q -u origin active
     )
 
+    # implementer: 完了済みのブランチを開いたままの、係の常駐 worktree（scripts/crew.sh）
+    git worktree add -q -b crew-merged .cache/worktrees/implementer
+
     git push -q origin main
     git push -q origin --delete squashed-done gone-unpushed
     git fetch -q --prune
@@ -118,6 +121,8 @@ EOF
   if has_line "$out" '] active ' || has_line "$out" 'スキップ: active'; then
     report_failure "上流が生きている作業中のブランチが出力に現れました"
   fi
+  has_line "$out" '] crew-merged ' \
+    && report_failure "係の常駐 worktree が削除対象に入りました"
 
   # gh を使わない --no-fetch では PR head を照合できないので、内容が違えば削除しない
   out="$(run_clean --no-fetch)"
@@ -162,6 +167,8 @@ while IFS= read -r line; do
       # メイン・現在・detached はスキップ
       [ "$path" = "$MAIN_WT" ] && continue
       [ "$path" = "$CURRENT_WT" ] && continue
+      # 係の worktree は常駐のセッションが使い回すので、ブランチが完了していても残す（scripts/crew.sh）
+      case "$path" in "$MAIN_WT"/.cache/worktrees/implementer|"$MAIN_WT"/.cache/worktrees/reviewer|"$MAIN_WT"/.cache/worktrees/verifier) continue ;; esac
 
       reason="$(branch_completion_reason "$branch" "$BASE" "$FETCH")"
       if [ -z "$reason" ]; then

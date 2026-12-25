@@ -14,7 +14,7 @@ BefoldApp/befold.xcodeproj/**
 
 # Tools / editor
 .superpowers/**
-.worktrees/**
+.cache/**
 *.swp
 .dagayn/**
 
