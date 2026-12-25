@@ -25,7 +25,7 @@ BefoldApp/befold.xcodeproj/project.xcworkspace/contents.xcworkspacedata
 
 # Tools
 .superpowers/
-.worktrees/
+/.cache/
 *.swp
 .dagayn
 .dagayn/

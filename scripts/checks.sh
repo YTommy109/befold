@@ -38,6 +38,7 @@ self_tests=(
   check-backlog-hygiene.sh           # /pr が使う backlog 運用の判定
   worktree-reset.sh                  # 切り直しの完了判定（TASK-670）
   worktree-clean.sh                  # 削除対象の判定（TASK-905）
+  crew.sh                            # 係の二重起動と、終了してよいかの判定（TASK-966）
 )
 
 # ここで回さない check-*.sh と、その置き場。新しく check-*.sh を足したら、上の 2 つか
