@@ -1,0 +1,331 @@
+cases:
+  - name: pr-293
+    base: ef6419d7fc06301177d88ad609d4e2f8519df4f4
+    head: 84b597c8eb8af7e732d6a91fd784471c19826ec8
+    expected_findings:
+      - file: scripts/worktree-reset.sh
+        line: 68
+        severity: important
+        summary: "上流が [gone] なだけで完了とみなし、git branch -D する。[gone] はリモートブランチが 消えたことしか示さないので、マージ後に積んだ未プッシュのコミットが --force なしで失われる。"
+        failure_scenario: PR がスカッシュマージされてリモートブランチが消えたあと、同じブランチに 2 コミットを積む。 プッシュせずに /worktree-reset を実行すると、警告なしにブランチごと削除される。
+    source: "TASK-528, fixed in PR 687"
+  - name: pr-308
+    base: 54799236903c9d14e5011cf994db9b141cfc05df
+    head: be75cf531c2fc60d5611e0fa4e0eac72634b77f8
+    expected_findings:
+      - file: BefoldApp/BefoldKit/ViewerLoadPipeline.swift
+        line: 60
+        severity: important
+        summary: QuickLook 用の 2MB 上限を oneShotLoad に結び付けた。同じ引数を渡す befold --check にも効き、GUI の上限（10MB）と判定がずれる。
+        failure_scenario: 5MB の Markdown に befold --check を実行すると、「too large」と表示されて終了コード 1 になる。 GUI では同じファイルを開ける。
+    source: "issue 812, fixed in PR 817"
+  - name: pr-738
+    base: 2f54c1c58c3666b76c2b925e4b53f85e0bb0a69c
+    head: 981fc2870187ba04b7d6892cb02f07d81e151958
+    expected_findings:
+      - file: .github/workflows/release.yml
+        line: 108
+        severity: important
+        summary: ジョブの既定の作業ディレクトリは BefoldApp なのに、リポジトリ直下の scripts/ を相対パスで呼ぶ。 スクリプトが見つからず、リリースのビルドが必ず落ちる。
+        failure_scenario: タグ v9.9.9 をプッシュすると、BefoldApp/scripts/ を探して「No such file」で止まり、 DMG が作られない。
+    source: fixed in PR 739
+  - name: pr-439
+    base: 67478e8b53603f6ed346f792af750a06b86b11a5
+    head: a4d5e5150517fb2ed7887ae32b460dddf3c22e5a
+    expected_findings: []
+  - name: pr-737
+    base: 8c6da27196b1515aaa1e7d6137cac03561ebc511
+    head: 2f54c1c58c3666b76c2b925e4b53f85e0bb0a69c
+    expected_findings: []
+  - name: pr-441
+    base: 34576049878f033ade55d0d4a296fc78f1f9fd91
+    head: b2f002087fc9eaf35af2876a4041236979769e1e
+    expected_findings: []
+
+  - name: pr-99
+    split: test
+    base: f9360b199f128d77b8a15dfd71649b9a99410fe0
+    head: 728ba1b825a8d65afdb4f57c1098e90196edae23
+    expected_findings:
+      - file: BefoldApp/befold/Resources/viewer.html
+        line: 156
+        severity: important
+        summary: パス検出の正規表現が ASCII の \w しか認めず、日本語を含むパスがリンクにならない。
+        failure_scenario: コードブロックに「資料/設計メモ.md」と書いても、cmd+クリックで開けない。
+    source: "issue 653, fixed in PR 655"
+  - name: pr-117
+    base: d55668d03b594b360a60bd1e02c5b44b2519ef7f
+    head: a66bad9fd34589e6bb8a31124126736bb3596c57
+    expected_findings:
+      - file: scripts/worktree-clean.sh
+        line: 60
+        severity: important
+        summary: "上流が [gone] なだけで完了と判定し、--force で未プッシュのコミットごとブランチを消す。"
+        failure_scenario: PR のマージ後、同じブランチに 2 コミット積んで --force で実行すると、その 2 コミットが消える。
+    source: "TASK-905, fixed in PR 751"
+  - name: pr-120
+    base: cdde807241132c8183a2dbee431efdde18ce5da8
+    head: 3c07c03779a2c9ceceb779a4c359e55b68f93067
+    expected_findings:
+      - file: BefoldApp/befold/Viewer/ViewerWebView.swift
+        line: 317
+        severity: important
+        summary: ソース表示中でも画像を data URI に置き換えるため、ソースに base64 が混ざる。
+        failure_scenario: "「![図](a.svg)」を含む文書をソース表示にすると、a.svg の代わりに長い base64 が出る。"
+    source: "issue 130, fixed in PR 135"
+  - name: pr-310
+    base: 893762f4be6345f90e95d5f488faef21c8e7db98
+    head: 666c03ac5a74e683946a57a30cf7735d75f3a57a
+    expected_findings:
+      - file: BefoldApp/befold/App/QuickOpenView.swift
+        line: 70
+        severity: important
+        summary: 行に位置の .id(index) を付けていて ForEach の URL の id と競合し、絞り込んでも候補の表示が変わらない。
+        failure_scenario: 一覧が出た状態で read と打っても、最初の一覧のまま変わらない。
+    source: "TASK-169, fixed in PR 313"
+  - name: pr-461
+    base: 11b9ebc9c91da4e33aa959941f669f54ecfce08f
+    head: 560b525593546b686ee62bc00797777f72ffc7e5
+    expected_findings:
+      - file: .github/workflows/ci.yml
+        line: 59
+        severity: important
+        summary: 3 点比較なので、force-push 後は書き換えた分しか見えず、アプリを変える PR でもビルドとテストが飛ばされる。
+        failure_scenario: アプリの変更の上に積んだ文書だけのコミットを書き直して force-push すると、テストが走らない。
+    source: "TASK-617, fixed in PR 657"
+  - name: pr-475
+    base: 289b8a477896c38c0042caaf914ddf20f02391dc
+    head: c8168428f82fff488e4daf3ff4a32325ca091e13
+    expected_findings:
+      - file: BefoldApp/befold/App/GitLibrary.swift
+        line: 55
+        severity: important
+        summary: XDG の設定階層を無効にしたため、~/.config/git の除外設定が効かず、除外したファイルが未追跡として出る。
+        failure_scenario: ~/.config/git/ignore に *.log と書いていても、debug.log が未追跡として並ぶ。
+      - file: BefoldApp/befold/App/GitDiffReader.swift
+        line: 164
+        severity: important
+        summary: NFD のままの相対パスを libgit2 に渡すため、濁点を含むファイル名が未追跡と誤判定され、差分が出ない。
+        failure_scenario: 追跡済みの「ガイド.md」を編集しても、差分が出ず未追跡と表示される。
+    source: "TASK-467, fixed in PR 506; issue 685, fixed in PR 688"
+  - name: pr-572
+    split: test
+    base: c57d34aa02de42c0e555bc13d774afb5e8f162bb
+    head: bbea3b5b773044530e06f30393a157a72653a1e5
+    expected_findings:
+      - file: BefoldApp/viewer-src/markdown.ts
+        line: 59
+        severity: important
+        summary: "[^>]+ の後戻りが文字数の二乗で増え、非 ASCII を含む長い文書の描画が返らない。"
+        failure_scenario: 約 20 万字の data URI 画像と日本語の alt を含む文書を開くと、本文が 20 秒以上空白になる。
+    source: "TASK-548, fixed in PR 594"
+  - name: pr-687
+    base: e76ccc3a0b0a18095b8c8c919e6ea2d4a3f9f9bd
+    head: dbd357dbc0229b941f77be20f8c5b9e14fb5273c
+    expected_findings:
+      - file: scripts/worktree-reset.sh
+        line: 88
+        severity: important
+        summary: ルート相対のパスをカレント相対で照合するため、サブディレクトリで実行すると未マージのブランチをマージ済みと判定して消す。
+        failure_scenario: scripts/ の中で実行すると、BefoldApp/ だけを変えた未マージのブランチが消える。
+    source: "TASK-905, fixed in PR 751"
+  - name: pr-732
+    split: test
+    base: 9b7f8d4590ea20a92f938eaa691266ec37ce6873
+    head: eb6ab472a3f88e3d1d77883439ce7d7c5cead555
+    expected_findings:
+      - file: BefoldApp/project.yml
+        line: 174
+        severity: important
+        summary: 本体から BefoldCLI の依存を外したので framework が同梱されず、同梱 CLI が起動時に落ちる。
+        failure_scenario: 配布したアプリの「befold README.md」が、ファイルを開かずに異常終了する。
+    source: fixed in PR 738
+  - name: pr-540
+    base: d719bae0708706cc92a751df97cd930bde6709f2
+    head: 5ede9f30bf19a9559ca5bb0bb95a3235ed98a498
+    expected_findings: []
+  - name: pr-542
+    base: 937fd523975fd2dfac68aa3537dc2b12f4099263
+    head: cb14e84415ea3cb1b1ee293b6eef6ac476907d0f
+    expected_findings: []
+  - name: pr-543
+    base: cb14e84415ea3cb1b1ee293b6eef6ac476907d0f
+    head: 30c02a028c583d3c0717501654234edbe5b6e370
+    expected_findings: []
+  - name: pr-650
+    split: test
+    base: 321592cd03daa22abd76e12e8a6c606002f4c82f
+    head: 8b857278716b8cae1f6ef2ede9e15ada6a7158ac
+    expected_findings: []
+  - name: pr-684
+    base: 46de2895085d38d9cb5c9bce6834456ceb531cc7
+    head: e1c7944bae9adf15c221f9e01af122779e6e1811
+    expected_findings: []
+  - name: pr-689
+    split: test
+    base: dbd357dbc0229b941f77be20f8c5b9e14fb5273c
+    head: e1b8322e878a70b1b02f3cf3dd38e1601b3a610e
+    expected_findings: []
+  - name: pr-692
+    base: dceff699ceb1df60db1ca059a302ac983d7af262
+    head: 2011fb385ef43f473408b780c35602d4ac5cbc0e
+    expected_findings: []
+  - name: pr-707
+    split: test
+    base: 86725faff4af96fa14b61351e1f9fa5e2c378d00
+    head: 911cc20557f233e0f5ca4cac9a1cd30d6f310e6d
+    expected_findings: []
+  - name: pr-763
+    split: test
+    base: f4870c6a79e30eb2fad19130402ecb74eb9edfa3
+    head: dcfa555ccbf3b8080fa1314561b7de8c07eff740
+    expected_findings: []
+
+  - name: pr-163
+    base: ef3fc627ef76096b3720f17545fb246823dd4801
+    head: dc97f6811dfa3b5829628a67dc373cdc1d7a08a8
+    expected_findings:
+      - file: BefoldApp/befold/Resources/viewer.html
+        line: 30
+        severity: important
+        summary: 検索欄に Space と Backspace を入力できない。既存の document の keydown 処理が 入力欄を除外せず、スクロールに使って preventDefault するため。
+        failure_scenario: 検索欄に「foo bar」と打つと空白が入らず、本文が 1 ページ進む。
+    source: "issue 173, fixed in PR 175"
+  - name: pr-105
+    base: 68b89cdc50444aaf82a1395b9a4d975a8220e110
+    head: 0b81e79f2f4135f8f8ba79bf46b8828faea36e52
+    expected_findings:
+      - file: BefoldApp/befold/Viewer/FileListView.swift
+        line: 61
+        severity: important
+        summary: 矢印キーでファイルを選んでも本文が変わらない。選択の変化で開く onChange を外し、 開く処理をクリックなどに限ったため。
+        failure_scenario: a.md を表示中に下矢印で b.md を選ぶと、ハイライトだけ動き、本文は a.md のまま。
+      - file: BefoldApp/befold/App/ViewerWindowController.swift
+        line: 262
+        severity: important
+        summary: フォルダーの選択が、アプリを切り替えて戻ると消える。refreshFileList が選択を必ず 表示中のファイルに戻すため。
+        failure_scenario: docs フォルダーを選んで別のアプリへ移り、戻ると、選択が a.md に変わっている。
+    source: "issues 142 and 161, fixed in PRs 143 and 167"
+  - name: pr-128
+    base: 188525afacdb3986e49ef86de1a6649c313e5fb4
+    head: a9dc304120d5f03f3be56ca87b90aed986b74cdf
+    expected_findings:
+      - file: BefoldApp/befold/Viewer/FileListView.swift
+        line: 187
+        severity: important
+        summary: 「パスをコピーする」が常にファイル名だけになる。基準の currentDirectory は 一覧の行の親そのもののため。
+        failure_scenario: project/docs に移って spec.md のパスをコピーすると、docs/spec.md ではなく spec.md になる。
+      - file: BefoldApp/befold/App/AppDelegate.swift
+        line: 134
+        severity: important
+        summary: ⌘O がホームを表示する。lastOpenDirectory はパネルで選んだ後にしか入らず、 ほかの方法で開いた窓では nil のため。
+        failure_scenario: Finder から project/a.md を開いて ⌘O を押すと、project ではなくホームが出る。
+      - file: BefoldApp/befold/Resources/viewer.html
+        line: 108
+        severity: important
+        summary: ソースコード表示でキーによるスクロールが効かない。実際にスクロールするのは pre code なのに .viewer を動かし、標準の動作も止めるため。
+        failure_scenario: 500 行の main.swift を開いて Space を押しても、画面が動かない。
+    source: "issues 131 and 129, fixed in PRs 139, 132 and 140"
+  - name: pr-230
+    base: 86cb243f1d6755b6d9a23a5bc36644933e7fed01
+    head: 07bf7c4ee50dff39d0cfde19a99dae3f090ba39c
+    expected_findings:
+      - file: BefoldApp/befold/Viewer/ViewerStore.swift
+        line: 139
+        severity: important
+        summary: HTML の次に開いたファイルが空白になる。filePath は先に変わり fileType は読み込み後に 変わるので、新しいファイルを HTML として直接読み込むため。
+        failure_scenario: index.html の次に app.js を選ぶと空白になり、さらに別のファイルを選ぶまで直らない。
+    source: "issue 252, fixed in PR 254"
+  - name: pr-126
+    split: test
+    base: 1102d9e03743fca374a843daa0e5857d48185310
+    head: 1bea6b058202a5bb9f4aba073300c9eedcac99cd
+    expected_findings:
+      - file: .github/workflows/release.yml
+        line: 96
+        severity: important
+        summary: "公証の申請が失敗してもステップが成功する。tee へのパイプで notarytool の終了コードが 失われ、検査は status: Invalid だけのため。"
+        failure_scenario: 認証エラーで申請が拒否されても先へ進み、後のステープルで別のエラーとして止まる。
+    source: "TASK-671, fixed in PR 713"
+  - name: pr-315
+    base: e0a66c1a1dd44f202cf293ef7a4695cea5c07858
+    head: c5b38b106ef4436158e7a22a956443df758509af
+    expected_findings:
+      - file: BefoldApp/BefoldKit/Resources/viewer.js
+        line: 302
+        severity: important
+        summary: 行番号なしのコード表示で空行がつぶれる。行番号なしでも表で描くようになり、 空行のセルが空で高さを持たないため。
+        failure_scenario: 関数の間に空行があるファイルを行番号なしで開くと、関数同士が詰まって見える。
+    source: "issue 625, fixed in PR 626"
+  - name: pr-224
+    split: test
+    base: f484b192ec1bb67f2080624d2616cd1dcef8b6ad
+    head: 978145f52860c3b29f733bcff0ab8e385263a088
+    expected_findings:
+      - file: BefoldApp/befold/Viewer/ViewerStore.swift
+        line: 269
+        severity: important
+        summary: 内容が同じでも再読込のたびに描き直し、PDF や画像がちらつく。内容の比較をやめ、 読み込みごとに増える contentRevision で判定するため。
+        failure_scenario: PDF を表示中に更新日時だけが変わると、画面が一瞬白くなる。
+    source: "issue 608, fixed in PR 609"
+  - name: pr-559
+    split: test
+    base: 6ddfe5c4308cadd9e5daef12e8d28f4aeb53859d
+    head: 0b42f947098f92084b41e81ea0f8a2ebde3010db
+    expected_findings:
+      - file: BefoldApp/viewer-src/render.ts
+        line: 96
+        severity: important
+        summary: ジャンプのバーを開いたまま別ファイルへ移ると、前のファイルの番号を持ち越す。 先頭へ戻すのが表示モードの切り替え時だけのため。
+        failure_scenario: 変更箇所 3/6 を見ている状態で別ファイルへ移ると、1 件目ではなく 3 件目が 現在位置になる。
+    source: fixed in PR 811
+  - name: pr-639
+    split: test
+    base: 737139c3af12a7c7e3f4fdad27498bb2352e7db3
+    head: 99b52fd810d02e7d3545745aeef2a4cdaac10182
+    expected_findings:
+      - file: BefoldApp/BefoldKit/Resources/style.css
+        line: 714
+        severity: important
+        summary: 左右分割の差分で、変更箇所ジャンプ中に削除行の地色が消える。目印と差分の色が 同じセルに付き、transparent の規則が優先されるため。
+        failure_scenario: 左右分割でジャンプのバーを開くと、左側の削除行の赤い地色が消える。
+    source: fixed in PR 810
+  - name: pr-550
+    split: test
+    base: ed8a7e8ec9be15981048eecac5fd5089e51eb595
+    head: cdcd1175eb6541dd45ab6a773704faf40b430b28
+    expected_findings: []
+  - name: pr-623
+    split: test
+    base: 3ee408f66d4312ae9a252e76a37fc4a246f9bb38
+    head: e3efb275e72840075fa0786bf82665f6b236f575
+    expected_findings: []
+  - name: pr-691
+    base: 4b3cb0e4dff201b1c6d9029a9966cbeff079c2ce
+    head: dceff699ceb1df60db1ca059a302ac983d7af262
+    expected_findings: []
+  - name: pr-356
+    base: 8c5b20e1ac244974f611ed0a870f7ce8198d93ee
+    head: d274a3dc238ae9c4e886ccef32fa1023bf49fbcd
+    expected_findings: []
+  - name: pr-343
+    base: 1c4a096450bae35abee7639150ef2c3086de8325
+    head: 0645a93db41028c65b72fff21df28ce6051b146b
+    expected_findings: []
+  - name: pr-437
+    base: 72b11e5c8a97d7894941474ca0ba90f1417f48c8
+    head: f27c78f4683fcadcc528d8871930a6db4b275684
+    expected_findings: []
+  - name: pr-533
+    base: 78b0b14344524ee8effce30ff90b3f57abe107e1
+    head: 10e66a962c68b8cd5bae7cd7c7759102f4cb149f
+    expected_findings: []
+  - name: pr-340
+    split: test
+    base: cb85f13a33d21b615b7e9261a5a1988f2a2e86a6
+    head: bff44d8eb603c41199f4f509cbcebbce668cfc3f
+    expected_findings: []
+  - name: pr-731
+    base: 1342e803a195edd2f1a74736097f7c9c5ca014bf
+    head: 9b7f8d4590ea20a92f938eaa691266ec37ce6873
+    expected_findings: []
