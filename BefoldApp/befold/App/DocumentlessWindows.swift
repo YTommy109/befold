@@ -1,7 +1,7 @@
 import AppKit
 import BefoldKit
 
-/// 文書を持たない窓(⌘T の空タブ・フォルダーの一覧を本文に出す窓)を開く口。
+/// 文書を持たない窓(⌘T の空タブ・⌘N の窓・フォルダーの一覧を本文に出す窓)を開く口。
 /// 窓は文書の窓と同じ `ViewerWindowController` で、台帳も文書の窓と同じ
 /// `ViewerWindowManager.controllers` に載る(文書が入っても載せ替えない / TASK-947.1)。
 /// 文書を開くまではセッション復元・利用履歴には載らない。
@@ -30,12 +30,32 @@ final class DocumentlessWindows {
     @discardableResult
     func open(relativeTo sourceWindow: NSWindow?) -> ViewerWindowController {
         let source = Self.tabSource(sourceWindow)
-        let directory = SidebarInheritance.currentDirectory(of: source)
-        var seed = SidebarInheritance.seed(from: source, opensAsTab: true)
-        if directory == nil { seed.sidebarCollapsed = true }
-        let controller = makeController(.empty(sidebarAt: directory), CLIOpenOptions(), seed)
+        let controller = makeEmpty(inheritingFrom: source, opensAsTab: true) { .empty(sidebarAt: $0) }
         present(controller, asTabOf: source, select: true)
         return controller
+    }
+
+    /// ⌘N。手前の窓のタブには入れず、独立した窓で開く(TASK-963)。サイドバーの位置・一覧・展開は
+    /// ⌘T と同じく起点から引き継ぎ、開閉は「新しいウィンドウで開く」と同じく保存値から始める。
+    /// 起点が無ければ ⌘T と同じ。
+    @discardableResult
+    func openWindow(relativeTo sourceWindow: NSWindow?) -> ViewerWindowController {
+        let source = Self.tabSource(sourceWindow)
+        let controller = makeEmpty(inheritingFrom: source, opensAsTab: false) { .emptyWindow(sidebarAt: $0) }
+        ViewerTabGrouping.withoutAutomaticTabbing {
+            present(controller, asTabOf: nil, select: true)
+        }
+        return controller
+    }
+
+    /// 文書もフォルダー一覧も出さない窓を作る。引き継ぐ位置が無ければ、サイドバーを畳んで始める。
+    private func makeEmpty(
+        inheritingFrom source: NSWindow?, opensAsTab: Bool, opening: (URL?) -> ViewerWindowOpening
+    ) -> ViewerWindowController {
+        let directory = SidebarInheritance.currentDirectory(of: source)
+        var seed = SidebarInheritance.seed(from: source, opensAsTab: opensAsTab)
+        if directory == nil { seed.sidebarCollapsed = true }
+        return makeController(opening(directory), CLIOpenOptions(), seed)
     }
 
     /// フォルダーの一覧を本文に出す窓を開く(`befold <ディレクトリ>`・Finder、サイドバーの

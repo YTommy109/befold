@@ -43,7 +43,8 @@ final class DocumentOpener {
     /// Open Recent・ブックマーク・DocumentController など、記憶済みのリストから開く入口。
     ///
     /// 既にどこかの窓で開いていればその窓を前面に出す(手前が文書の窓でも文書の無い窓でも同じ結果に
-    /// する。文書の無い窓は残す)。開いていなければ手前の文書の無い窓で開く。ディレクトリが渡された
+    /// する。文書の無い窓は残す)。手前が ⌘N の窓のときだけは、探すのを同じ窓のタブに限る
+    /// (`ViewerWindowOpenPolicy.existingWindowScope`)。開いていなければ手前の文書の無い窓で開く。ディレクトリが渡された
     /// 場合は、同じ一覧を出している窓があれば前面に出し、無ければその一覧を出す窓を開く(ファイルは開かない)。拡張子を問わずウィンドウは開かれ、未対応の内容
     /// ならビューア側でプレースホルダー表示する。フォーカスは本文へ移さない(本文へ移す
     /// Quick Open と CLI はそれぞれ `openInActiveTab` と `openPaths` を通る)。
@@ -61,10 +62,12 @@ final class DocumentOpener {
     private func openFromInterface(_ url: URL, focusesContent: Bool, prefersExistingWindow: Bool) -> Task<Void, Never> {
         // 起点にするのは文書の無い窓だけ。文書の窓からの要求は起点を持たない(新しい窓・既存の窓)。
         let documentlessWindow = ViewerWindowOpenPolicy.documentlessWindow(of: activeViewer())
+        let existingScope = prefersExistingWindow
+            ? ViewerWindowOpenPolicy.existingWindowScope(from: documentlessWindow) : nil
         return enqueueDocumentlessOpen(from: documentlessWindow) { [self] in
             await openViewer(
                 for: url, options: CLIOpenOptions(), relativeTo: documentlessWindow, focusesContent: focusesContent,
-                prefersExistingWindow: prefersExistingWindow
+                existingScope: existingScope
             )
         }
     }
@@ -173,7 +176,7 @@ final class DocumentOpener {
         for url: URL, options: CLIOpenOptions,
         disposition: OpenDisposition = .currentTab, placement: NewTabPlacement = .end,
         relativeTo sourceWindow: NSWindow? = nil, focusesContent: Bool = false, allowsDirectories: Bool = true,
-        prefersExistingWindow: Bool = false
+        existingScope: ViewerWindowOpenPolicy.OpenRequest? = nil
     ) async -> ViewerWindowController? {
         let isDirectory = await withBlockingWork { DirectoryLister.isDirectory(url) }
         if isDirectory {
@@ -187,12 +190,13 @@ final class DocumentOpener {
             }
             return nil
         }
-        // 既にどこかで開いていれば、起点の文書の無い窓に関わらず既存の窓を前面に出す。
-        let reusesExisting = prefersExistingWindow && windowManager.hasReusableWindow(for: url)
+        // 探す範囲で既に開いていれば、起点の文書の無い窓に関わらず既存の窓を前面に出す。
+        let existing = existingScope.flatMap { windowManager.hasReusableWindow(for: url, in: $0) ? $0 : nil }
+        let request = existing ?? .init(disposition: disposition, sourceWindow: sourceWindow)
         // 解決を待つ間に起点が閉じた・文書が入った場合の行き先は、openViewer の入口が決める(TASK-917)。
         let controller = windowManager.openViewer(
-            for: url, options: options, disposition: reusesExisting ? .currentTab : disposition,
-            relativeTo: reusesExisting ? nil : sourceWindow, tabPlacement: placement
+            for: url, options: options, disposition: request.disposition,
+            relativeTo: request.sourceWindow, tabPlacement: placement
         )
         if focusesContent { controller?.focusContentSurface(nil) }
         return controller

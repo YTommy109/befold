@@ -37,6 +37,14 @@ struct BlankDocumentTabTests {
         #expect(item.action == #selector(NSResponder.newWindowForTab(_:)))
     }
 
+    @Test("File メニューの新しいウィンドウは ⌘N を持つ")
+    func newWindowHasCommandN() throws {
+        let file = try #require(MainMenuFixture().submenu(titledKey: "menu.file.title"))
+        let item = try #require(file.items.first { $0.keyEquivalent == "n" })
+        #expect(item.keyEquivalentModifierMask == .command)
+        #expect(item.action == #selector(AppDelegate.newWindow(_:)))
+    }
+
     @Test("空タブは選択され、文書や履歴を生成しない")
     func blankTabJoinsWithoutLoadingDocument() throws {
         let file = URL(fileURLWithPath: "/mock/first.md")

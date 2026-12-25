@@ -44,7 +44,9 @@ enum ViewerWindowChrome {
         }
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.isReleasedWhenClosed = false
-        applyURL(opening.documentURL, presenting: opening.initialTarget, to: window)
+        applyURL(
+            opening.documentURL, presenting: opening.initialTarget, openedAsNewWindow: opening.isNewWindow, to: window
+        )
         return window
     }
 
@@ -64,11 +66,15 @@ enum ViewerWindowChrome {
     /// ウィンドウの見た目だけを追従させる。`representedURL` はタイトルバーの
     /// プロキシアイコン(cmd+クリックのパス表示・タイトルバーからのドラッグ)を有効にする。
     ///
-    /// 文書もフォルダー一覧も出していない窓(空タブ)は「新しいタブ」と表示し、
+    /// 文書もフォルダー一覧も出していない窓は「新しいタブ」(⌘N の窓は「新しいウィンドウ」)と表示し、
     /// プロキシアイコンを持たない。
-    static func applyURL(_ fileURL: URL?, presenting previewTarget: PreviewTarget, to window: NSWindow) {
+    static func applyURL(
+        _ fileURL: URL?, presenting previewTarget: PreviewTarget, openedAsNewWindow: Bool, to window: NSWindow
+    ) {
         guard let target = previewTarget.folderURL ?? fileURL else {
-            window.title = String(localized: "menu.file.newTab", bundle: .l10n)
+            window.title = openedAsNewWindow
+                ? String(localized: "menu.file.newWindow", bundle: .l10n)
+                : String(localized: "menu.file.newTab", bundle: .l10n)
             window.representedURL = nil
             return
         }

@@ -169,6 +169,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         windowManager.documentless.open(relativeTo: (sender as? NSWindow) ?? NSApp.keyWindow)
     }
 
+    /// File > New Window(⌘N)。
+    @objc func newWindow(_ sender: Any?) {
+        windowManager.documentless.openWindow(relativeTo: ActiveViewerProvider.fromMainWindow()?.window)
+    }
+
     func openFilesInTabs(_ urls: [URL], relativeTo window: NSWindow) {
         documentOpener.openInTabs(urls, relativeTo: window)
     }

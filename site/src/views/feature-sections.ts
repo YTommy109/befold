@@ -164,11 +164,11 @@ export const FEATURE_SECTIONS: FeatureSection[] = [
       {
         ja: [
           'ブラウザーと同じ感覚のタブ',
-          'macOS ネイティブのタブを使う。⌘T で空のタブを開き、⌘W でそのタブだけを閉じる。空のタブからファイルを開くと（ドロップ・Quick Open・最近使った項目・サイドバーのどれでも）、そのタブの位置で置き換わる。空のタブにもウィンドウのサイドバーが表示される。文書が 1 つだけのウィンドウではタブバーを既定で隠し、表示メニューで切り替えた設定は記憶される',
+          'macOS ネイティブのタブを使う。⌘T で空のタブを開き、⌘W でそのタブだけを閉じる。空のタブからファイルを開くと（ドロップ・Quick Open・最近使った項目・サイドバーのどれでも）、そのタブの位置で置き換わる。空のタブにもウィンドウのサイドバーが表示される。⌘N は独立した新しいウィンドウを開く。そこでブックマークや最近使った項目を選ぶと、別のウィンドウで開いているファイルも新しいウィンドウの中で開く。文書が 1 つだけのウィンドウではタブバーを既定で隠し、表示メニューで切り替えた設定は記憶される',
         ],
         en: [
           'Tabs That Work Like a Browser',
-          'Native macOS tabs. ⌘T opens a blank tab and ⌘W closes just that tab. Opening a file from a blank tab — by drop, Quick Open, Recent Items or the sidebar — replaces the blank tab in place, and the window’s sidebar shows in blank tabs too. A window with a single document hides the tab bar by default; toggle it from the View menu and the choice is remembered',
+          'Native macOS tabs. ⌘T opens a blank tab and ⌘W closes just that tab. Opening a file from a blank tab — by drop, Quick Open, Recent Items or the sidebar — replaces the blank tab in place, and the window’s sidebar shows in blank tabs too. ⌘N opens a separate new window; pick a bookmark or a recent item there and it opens in that window, even if the file is already open in another one. A window with a single document hides the tab bar by default; toggle it from the View menu and the choice is remembered',
         ],
       },
       {

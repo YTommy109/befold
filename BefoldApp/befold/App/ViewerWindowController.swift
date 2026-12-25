@@ -79,6 +79,8 @@ final class ViewerWindowController: NSWindowController {
     /// この窓の種別(TASK-593.2)。**生成時に決まり、以後変わらない**——`let` にしてあるのが
     /// その担保で、ツールバーの有無・タブ合流・サイドバーの可否をあとから覆せる経路を作らない。
     let kind: ViewerWindowKind
+    /// 「新しいウィンドウ」(⌘N)で開いたか。生成時に決まり変わらない。文書が入るまでの扱いだけが読む(TASK-963)。
+    let openedAsNewWindow: Bool
     /// 別のタブ/ウィンドウでファイルを開く処理。タブ結合の基準にするため自分のウィンドウも渡し、
     /// タブの置き場所(`NewTabPlacement`)は開いた元が必ず指定する。本番では ViewerWindowManager 経由で注入する。
     let openFileElsewhere: (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void
@@ -282,6 +284,7 @@ final class ViewerWindowController: NSWindowController {
         self.gitFileIndex = gitFileIndex
         self.initialSidebarCollapsed = initialSidebarCollapsed
         self.kind = kind
+        openedAsNewWindow = opening.isNewWindow
         self.openFileElsewhere = openFileElsewhere
         // 後段の makeWebViewCommands と makeSplitViewController が両方これを読む。
         surfaces = DocumentSurfaces(webRenderer: documentRenderer, findOptions: shared.findOptionsPreference)
