@@ -9,15 +9,15 @@ confirm a graph-derived impact list with grep before calling it complete.
 
 ### When to use graph tools
 
-- **Any new task**: `get_minimal_context_tool` for graph freshness, risk, and next-tool hints
+- **Task that names no node or file, or a graph that may be stale**: `get_minimal_context_tool` for graph freshness and the first calls
 - **Exploring code**: `semantic_search_nodes_tool` or `query_graph_tool` for structure; Grep for exact names and literals
-- **Understanding impact**: `review_tool(mode="impact")` instead of manually tracing imports
-- **Code review**: `review_tool(mode="changes")` first; use its `analysis_summary` before
-  calling drill-down tools
+- **Understanding impact**: `query_graph_tool` with callers_of, then confirm the list with grep
+- **Code review**: `review_tool(mode="changes")` first; read its `findings` before
+  calling other tools
 - **Finding relationships**: `query_graph_tool` with callers_of/callees_of/imports_of/tests_for
 - **Architecture questions**: `architecture_analysis_tool(mode="overview")`
-  first; use `architecture_health` and the Architecture Analysis skill before
-  choosing a drill-down mode
+  first; read `findings` (with `units` / `unit_edges`) before choosing
+  `mode="import_cycles"`
 
 ### Tool surface
 
@@ -42,9 +42,9 @@ advanced/maintenance tools.
 
 | Tool | Use when |
 | ------ | ---------- |
-| `review_tool(mode="impact")` | Need a wider or deeper blast-radius view |
+| `query_graph_tool(pattern="callers_of")` | Need a wider or deeper blast-radius view |
 | `review_tool(mode="affected_flows")` | Need full affected execution-path details |
-| `architecture_analysis_tool(mode=...)` | Architecture drill-downs for boundaries and metrics |
+| `architecture_analysis_tool(mode="import_cycles")` | Need every import cycle between units |
 
 ### How to judge analysis output
 
@@ -60,17 +60,16 @@ advanced/maintenance tools.
 
 ### Workflow
 
-1. Start with `get_minimal_context_tool(task=...)`.
+1. Start with `get_minimal_context_tool(task=...)` when the task names no node or file, or the graph may be stale.
 2. Use the suggested next tool or a targeted query.
-3. For reviews, use `review_tool(mode="changes")` and read `analysis_summary`
-   first. Call `review_tool(mode="context")`, `review_tool(mode="affected_flows")`,
-   `review_tool(mode="impact")`, or `query_graph_tool` only when the summary points there.
+3. For reviews, use `review_tool(mode="changes")` and read `findings`
+   first. Call `review_tool(mode="affected_flows")` or `query_graph_tool` only when a finding points there.
 4. For architecture work, use
    `architecture_analysis_tool(mode="overview", detail_level="minimal")`
-   and read `architecture_health` first. Use the Architecture Analysis skill to
-   choose drill-down modes only when the health summary identifies a concrete risk.
+   and read `findings` (with `units` / `unit_edges`) first. Use `mode="import_cycles"` only when a
+   finding identifies a cycle.
 5. For refactors, use `refactor_tool(mode="suggest")` first, then preview
-   renames with `refactor_tool(mode="rename")` and `apply_refactor_tool(dry_run=True)`.
+   renames with `refactor_tool(mode="rename")`. Applying the preview needs `apply_refactor_tool`, which only `dagayn serve --tools all` exposes.
 
 <!-- dagayn markdown policy -->
 ## Markdown documentation policy: declare dependencies via directive comments
@@ -78,7 +77,7 @@ advanced/maintenance tools.
 When authoring or editing a Markdown document in this repository, declare
 inter-section and inter-document dependencies as HTML directive comments so
 they are captured by the dagayn graph (`DEPENDS_ON` / `IMPORTS_FROM` edges)
-and discoverable via `query_graph_tool` / `review_tool(mode="impact")`.
+and discoverable via `query_graph_tool`.
 
 ### Required form
 
