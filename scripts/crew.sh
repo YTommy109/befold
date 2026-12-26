@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # 常駐の担当エージェント（.claude/agents/ の 4 人）を Rex の別タブで起動・終了する。
-# 使い方: scripts/crew.sh up <係>... | down [係]... | status | --self-test
-#   up     : 係を befold-<係> の名前で起動する。起動済みなら何もしない
+# 使い方: scripts/crew.sh up <係>... | down [係]... | wait <係>... | status | --self-test
+#   up     : 係を befold-<係> の名前で起動する。起動済みなら何もしない。
+#            ブランチも未コミットの変更も無い worktree は、先に origin/main へ進める
 #   down   : 待機中で、未コミットの変更が無い係を終了する（省略時は全員）。worktree は残す
+#   wait   : 挙げた係の誰かが作業を終えるまで待つ。9 分で終わらなければ終了コード 124
 #   status : 係の状態と、worktree のブランチ・未コミットの件数を表示する
 #   係     : investigator | implementer | reviewer | verifier
 # investigator は呼び出し元の作業ツリーで、ほかの 3 人は .cache/worktrees/<係> で動く。
@@ -53,6 +55,11 @@ run_self_test() {
   [ "$(launches)" = 1 ] || report_failure "起動済みの係をもう 1 人起動しました"
 
   session busy
+  CREW_WAIT_INTERVAL=1 CREW_WAIT_TIMEOUT=1 crew wait implementer && report_failure "作業中なのに wait が終わりました"
+  session idle
+  CREW_WAIT_INTERVAL=0 CREW_WAIT_TIMEOUT=5 crew wait implementer || report_failure "待機中なのに wait が終わりません"
+
+  session busy
   crew down implementer && report_failure "作業中の係への down が成功しました"
   kill -0 "$pid" 2>/dev/null || report_failure "作業中の係を終了しました"
 
@@ -67,11 +74,20 @@ run_self_test() {
   kill -0 "$pid" 2>/dev/null && report_failure "待機中の係が終了していません"
   [ -d "$wt" ] || report_failure "down で worktree が消えました"
 
-  # worktree を作れなければ起動しない
+  # 古い worktree は起動の前に origin/main へ進める。ブランチを開いていれば触らない
   echo '[]' > "$tmp/sessions.json"
+  (cd "$tmp/main" && git commit -q --allow-empty -m newer && git push -q origin main)
+  crew up implementer || report_failure "古い worktree での up に失敗しました: $(cat "$tmp/out")"
+  [ "$(git -C "$wt" log -1 --format=%s)" = newer ] || report_failure "古い worktree が origin/main へ進んでいません"
+  git -C "$wt" switch -q -c wip HEAD~1
+  crew up implementer || report_failure "ブランチを開いた worktree での up に失敗しました"
+  [ "$(git -C "$wt" branch --show-current)" = wip ] || report_failure "開いていたブランチから切り替えました"
+  local launched; launched="$(launches)"
+
+  # worktree を作れなければ起動しない
   mv "$tmp/origin.git" "$tmp/origin.moved"
   crew up reviewer && report_failure "worktree を作れないのに up が成功しました"
-  [ "$(launches)" = 1 ] || report_failure "worktree を作れないのに起動しました"
+  [ "$(launches)" = "$launched" ] || report_failure "worktree を作れないのに起動しました"
 
   crew up nobody && report_failure "存在しない係を受け付けました"
 
@@ -83,9 +99,9 @@ cmd="${1:-}"
 [ $# -gt 0 ] && shift
 case "$cmd" in
   --self-test) run_self_test; exit ;;
-  up) [ $# -gt 0 ] || err "起動する係を指定してください（${ROLES[*]}）" ;;
+  up|wait) [ $# -gt 0 ] || err "係を指定してください（${ROLES[*]}）" ;;
   down|status) [ $# -gt 0 ] || set -- "${ROLES[@]}" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; [ "$cmd" = -h ] || [ "$cmd" = --help ]; exit ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; [ "$cmd" = -h ] || [ "$cmd" = --help ]; exit ;;
 esac
 for role in "$@"; do
   case " ${ROLES[*]} " in *" $role "*) ;; *) err "不明な係: '$role'（${ROLES[*]}）" ;; esac
@@ -107,6 +123,10 @@ up() {
     # 呼び出し元が || で受けるため set -e が効かない。失敗はここで返す
     git fetch --quiet origin main || return 1
     git worktree add --detach "$dir" origin/main || return 1
+  elif [ "$role" != investigator ] && [ -z "$(git -C "$dir" branch --show-current)" ] && [ "$(dirty_count "$dir")" -eq 0 ]; then
+    # 古いままだと、係の定義（.claude/agents/）も古いか、まだ無い
+    git fetch --quiet origin main || return 1
+    git -C "$dir" switch --quiet --detach origin/main || return 1
   fi
   rex window new "befold-$role" -c "$dir" --focus=false --json -- \
     claude --agent "$role" -n "befold-$role" >/dev/null || return 1
@@ -135,6 +155,22 @@ status() {
     echo "$role: ${state:-停止}  worktree なし"
   fi
 }
+
+# 依頼を送った直後の係はまだ idle に見えるので、先に 1 回分待ってから状態を見る
+wait_any() {
+  local deadline=$((SECONDS + ${CREW_WAIT_TIMEOUT:-540})) role state
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    sleep "${CREW_WAIT_INTERVAL:-15}"
+    SESSIONS="$(claude agents --json)" || err "Claude のセッション一覧を取得できません"
+    for role in "$@"; do
+      state="$(session_of "$role")"; state="${state#* }"
+      if [ "$state" != busy ]; then echo "$role: ${state:-停止}"; return; fi
+    done
+  done
+  echo "時間切れ: まだ作業中です（$*）" >&2; return 124
+}
+
+if [ "$cmd" = wait ]; then wait_any "$@"; exit; fi
 
 result=0
 for role in "$@"; do "$cmd" "$role" || result=1; done

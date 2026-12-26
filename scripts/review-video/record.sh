@@ -11,24 +11,19 @@ V="$(cd "$(dirname "$0")" && pwd)"; OUT="$(cd "$V/../.." && pwd)/.tmp/review-vid
 D=com.degino.befold; BACKUP="$OUT/befold-defaults.plist"; DRIVE="$OUT/drive"
 mkdir -p "$OUT"
 if [ -e "$BACKUP" ]; then
-  echo "前回の退避が残っています（設定が戻っていないおそれ）。確かめて片付けてから、やり直してください:" >&2
-  echo "  befold を終了 → defaults import $D '$BACKUP' → rm '$BACKUP'" >&2; exit 1
+  echo "前回の退避が残っています（設定が戻っていないおそれ）。befold を終了し、次を実行してからやり直してください:" >&2
+  echo "  scripts/befold-defaults.sh restore '$BACKUP'" >&2; exit 1
 fi
 swiftc -O -o "$DRIVE" "$V/drive.swift"
 repo="$(LRU_CACHE_DIR="$V" "$V/../make-git-demo-repo.sh")"
 
 was_running=0
 if pgrep -xq befold; then was_running=1; "$DRIVE" quit; fi
-defaults export $D "$OUT/exporting.plist"; mv "$OUT/exporting.plist" "$BACKUP"
+"$V/../befold-defaults.sh" save "$BACKUP"
 restore() {
   status=$?; trap - EXIT; set +e; [ -z "${recording:-}" ] || kill "$recording" 2>/dev/null
   if pgrep -xq befold && ! "$DRIVE" quit; then echo "befold を終了できず、設定を戻していません: $BACKUP" >&2; exit 1; fi
-  defaults import $D "$BACKUP"; sleep 1; defaults export $D "$OUT/after.plist"
-  if cmp -s <(plutil -convert xml1 -o - "$BACKUP") <(plutil -convert xml1 -o - "$OUT/after.plist"); then
-    rm "$BACKUP" "$OUT/after.plist"; echo "befold の設定を戻しました"
-  else
-    echo "設定が元と一致しません。退避を残します: $BACKUP" >&2; status=1
-  fi
+  "$V/../befold-defaults.sh" restore "$BACKUP" || status=1
   [ $was_running = 0 ] || open -a /Applications/befold.app
   exit $status
 }

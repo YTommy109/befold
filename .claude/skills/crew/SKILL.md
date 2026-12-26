@@ -5,7 +5,7 @@ description: /crew — 常駐の担当エージェント（調査・実装・レ
 
 # /crew — 常駐の係の起動と終了
 
-引数: $ARGUMENTS（`up <係>...` | `down [係]...` | `status`。省略時は `status`）
+引数: $ARGUMENTS（`up <係>...` | `down [係]...` | `wait <係>...` | `status`。省略時は `status`）
 
 このセッションが指揮者になる。係の役割と決まりは `.claude/agents/<係>.md` にある。
 
@@ -21,6 +21,7 @@ description: /crew — 常駐の担当エージェント（調査・実装・レ
 ```bash
 scripts/crew.sh up reviewer   # 必要な係だけを起動する
 scripts/crew.sh status
+scripts/crew.sh wait reviewer verifier   # 誰かが作業を終えるまで待つ（最長 9 分）
 scripts/crew.sh down          # 待機中の係を終了する。worktree は残る
 ```
 
@@ -32,7 +33,8 @@ scripts/crew.sh down          # 待機中の係を終了する。worktree は残
 
 1. `SendMessage` で `befold-<係>` へ送る。目的、範囲、完了条件、対象のブランチかコミットを書く。
    係は指揮者の会話を読めないので、必要な前提も書く
-2. `notify_when_idle: true` を付ける。`status` や `ListAgents` を繰り返して待たない
+2. `notify_when_idle: true` を付ける。`status` や `ListAgents` を繰り返して待たない。
+   `/goal` の実行中のようにターンを終えられないときだけ、`crew.sh wait` で待つ（timeout は 600000）
 3. 結果は `SendMessage` で届く。待機の通知だけが届いて結果が無いときは、
    `rex capture` で係の画面を読む
 
