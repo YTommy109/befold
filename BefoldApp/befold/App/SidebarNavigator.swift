@@ -98,7 +98,7 @@ final class SidebarNavigator {
         // アプリで 1 個の共有物なので既定値を付けない(渡し忘れで窓ごとの監視に戻らないように)。
         gitIndexHub: GitIndexWatchHub
     ) {
-        // 窓ごとのライブ値の初期値。CLI の明示指定と起点の窓からの引き継ぎがあれば
+        // 窓ごとのライブ値の初期値。CLI の明示指定があれば
         // それで上書きし、無ければ窓の生成時に読んだ出発点(displayDefaults.initialValue)から始める。
         // 窓の内側(listing)は利用者が変えたキーだけを記録する(ADR 0002「窓の状態の規則」2 / TASK-945.3)。
         self.home = home

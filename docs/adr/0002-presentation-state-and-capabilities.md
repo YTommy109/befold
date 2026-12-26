@@ -372,7 +372,8 @@ cmd+U の戻り先・戻る/進む履歴も同じ分類である。
    定義は、この分類 3 に限る形へ書き換える。
 5. **操作経路はアクティブウィンドウ 1 つへ向ける。** メニュー（`AppDelegate` の
    `@objc` アクションと `validateMenuItem` のチェック状態）、サイドバーヘッダーの
-   アイコンボタン、CLI の `--hidden-files` / `--no-hidden-files` は、
+   アイコンボタン、CLI の `--hidden-files` / `--no-hidden-files` と
+   `--changed-only` / `--no-changed-only` は、
    いずれも対象の窓 1 つを解決してからその窓の値を変える。
 
 #### アプリの好みの規則

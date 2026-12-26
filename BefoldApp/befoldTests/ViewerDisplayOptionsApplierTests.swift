@@ -34,6 +34,37 @@ struct ViewerDisplayOptionsApplierTests {
         #expect(controller.store.showLineNumbers)
     }
 
+    @Test("絞り込みの指定が無ければ現在の値を保ち、一覧も取り直さない")
+    func applyKeepsChangedOnlyWhenUnspecified() throws {
+        let fixture = MockedViewerWindowManager(files: [file], prefix: "ApplierChangedOnlyUnspecified")
+        defer { fixture.closeAll() }
+        let controller = try #require(fixture.manager.openViewer(for: file))
+        controller.fileListModel.display.apply(.toggleChangedFilesOnly)
+        let listings = controller.sidebar.listingRequestCount
+
+        ViewerDisplayOptionsApplier.apply(
+            CLIOpenOptions(showLineNumbers: true), to: controller, forceSidebarVisible: false
+        )
+
+        #expect(controller.fileListModel.display.showChangedFilesOnly)
+        #expect(controller.sidebar.listingRequestCount == listings)
+    }
+
+    @Test("サイドバーの値を複数指定しても、一覧の取り直しは 1 回")
+    func applyRefreshesListingOnce() throws {
+        let fixture = MockedViewerWindowManager(files: [file], prefix: "ApplierListsOnce")
+        defer { fixture.closeAll() }
+        let controller = try #require(fixture.manager.openViewer(for: file))
+        let listings = controller.sidebar.listingRequestCount
+
+        ViewerDisplayOptionsApplier.apply(
+            CLIOpenOptions(showHiddenFiles: true, showChangedFilesOnly: true, sortOrder: .alphabetical),
+            to: controller, forceSidebarVisible: false
+        )
+
+        #expect(controller.sidebar.listingRequestCount == listings + 1)
+    }
+
     @Test("サイドバーは CLI の明示指定がフォルダーオープンの強制表示より優先される")
     func applyPrefersExplicitSidebarOptionOverForcedVisibility() throws {
         let fixture = MockedViewerWindowManager(files: [file], prefix: "ApplierSidebar")

@@ -113,7 +113,9 @@ befold --help                  # 利用可能なオプションを表示
 
 開き方の表示オプションも指定できます（`--line-numbers` / `--no-line-numbers`、
 `--sidebar` / `--no-sidebar`、`--source` / `--preview` / `--diff`、
-`--sort folders-first|alphabetical`、`--hidden-files` / `--no-hidden-files`、`--new-window`（開いているウィンドウを再利用せず新しいウィンドウで開く）。
+`--sort folders-first|alphabetical`、`--hidden-files` / `--no-hidden-files`、`--changed-only` / `--no-changed-only`、`--new-window`（開いているウィンドウを再利用せず新しいウィンドウで開く）。
+`--changed-only` は、サイドバーを変更のあるファイルと、それを含むフォルダーだけに絞ります（変更の有無はウィンドウの比較基準との差で、既定は親ブランチ）。`befold --changed-only .` で、フォルダーを絞り込んだ一覧で開けます。
+働くのは Git リポジトリの中だけで、外では警告を出して全件を表示します。
 `--line N` はソース表示で N 行目へスクロールした状態で開きます（パスは 1 つだけ。末尾を超える行は最終行になります）。
 `--diff` は git 差分表示で開き、そのウィンドウでファイルを切り替えても差分を出し続けます。`--compare parent-branch|default-branch|head` で比較基準を選べます
 （`--compare` は、パスがすべてフォルダーのとき以外は `--diff` とセットで指定します）。これらは開くファイルに

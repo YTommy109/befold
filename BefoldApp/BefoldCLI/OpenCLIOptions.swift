@@ -29,6 +29,26 @@ enum HiddenFilesFlag: EnumerableFlag {
     }
 }
 
+/// サイドバーを変更のあるファイルだけに絞るかを排他的に受ける。詳細は `HiddenFilesFlag` を参照。
+enum ChangedOnlyFlag: EnumerableFlag {
+    case changedOnly
+    case noChangedOnly
+
+    static func name(for value: Self) -> NameSpecification {
+        switch value {
+        case .changedOnly: [.customLong("changed-only")]
+        case .noChangedOnly: [.customLong("no-changed-only")]
+        }
+    }
+
+    static func help(for value: Self) -> ArgumentHelp? {
+        switch value {
+        case .changedOnly: "Show only changed files and their folders in the sidebar (Git repositories only)."
+        case .noChangedOnly: "Show all files in the sidebar, changed or not."
+        }
+    }
+}
+
 /// 行番号表示の ON/OFF を排他的に受ける。詳細は `HiddenFilesFlag` を参照。
 enum LineNumbersFlag: EnumerableFlag {
     case lineNumbers
@@ -117,6 +137,8 @@ extension CLIComparisonTargetOption: ExpressibleByArgument {}
 public struct OpenCLIOptions: ParsableArguments {
     @Flag var hiddenFiles: HiddenFilesFlag?
 
+    @Flag var changedOnly: ChangedOnlyFlag?
+
     @Option(name: .customLong("sort"), help: "Specify the sidebar sort order.")
     var sortOrder: CLISortOrderOption?
 
@@ -146,6 +168,7 @@ public struct OpenCLIOptions: ParsableArguments {
     public var cliOpenOptions: CLIOpenOptions {
         CLIOpenOptions(
             showHiddenFiles: hiddenFiles.map { $0 == .hiddenFiles },
+            showChangedFilesOnly: changedOnly.map { $0 == .changedOnly },
             sortOrder: sortOrder,
             showLineNumbers: lineNumbers.map { $0 == .lineNumbers },
             // --line は行番号のあるソース表示でしか意味を持たないので、表示モード未指定ならソースにする。

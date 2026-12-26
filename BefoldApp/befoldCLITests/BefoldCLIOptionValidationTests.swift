@@ -19,6 +19,7 @@ struct BefoldCLIOptionValidationTests {
         ["--sidebar"], ["--no-sidebar"],
         ["--sort", "alphabetical"],
         ["--hidden-files"], ["--no-hidden-files"],
+        ["--changed-only"], ["--no-changed-only"],
     ]
 
     @Test("パス無しで表示フラグを渡すとエラーになる", arguments: documentScopedFlags)
@@ -121,6 +122,8 @@ struct BefoldCLIOptionValidationTests {
         #expect(!CLIOpenOptions().requiresPaths)
         #expect(CLIOpenOptions(showHiddenFiles: true).requiresPaths)
         #expect(CLIOpenOptions(showHiddenFiles: false).requiresPaths)
+        #expect(CLIOpenOptions(showChangedFilesOnly: true).requiresPaths)
+        #expect(CLIOpenOptions(showChangedFilesOnly: false).requiresPaths)
         #expect(CLIOpenOptions(sortOrder: .alphabetical).requiresPaths)
         #expect(CLIOpenOptions(showLineNumbers: false).requiresPaths)
         #expect(CLIOpenOptions(displayMode: .rendered).requiresPaths)
@@ -138,6 +141,7 @@ struct BefoldCLIOptionValidationTests {
 
         #expect(labels == [
             "showHiddenFiles",
+            "showChangedFilesOnly",
             "sortOrder",
             "showLineNumbers",
             "displayMode",

@@ -4,7 +4,7 @@ import BefoldTestSupport
 import Foundation
 import Testing
 
-/// CLI の上書き(`--sort` / `--hidden-files`)は窓のライブ値だけを変え、保存値へ漏れないこと(TASK-945.3)。
+/// CLI の上書き(`--sort` / `--hidden-files` / `--changed-only`)は窓のライブ値だけを変え、保存値へ漏れないこと(TASK-945.3)。
 ///
 /// 以前は利用者が別の値を変えたとき、記録口へライブ値 4 つをまとめて渡していたため、
 /// 上書きした値まで「次に開く窓の出発点」として保存されていた。
@@ -39,11 +39,25 @@ struct SidebarCLIOverrideRecordingTests {
     func laterOverrideIsNotRecorded() {
         let defaults = SidebarDisplayDefaults(storage: InMemoryKeyValueStorage())
         let navigator = makeNavigator(defaults)
-        navigator.fileListModel.display.applyCLIOverride(sortOrder: .alphabetical)
+        navigator.fileListModel.display.applyCLIOverride(SidebarDisplayOverrides(sortOrder: .alphabetical))
 
         navigator.applyDisplayChange(.toggleHiddenFiles)
 
         #expect(defaults.settings.sortOrder == .foldersFirst)
+        #expect(defaults.settings.showHiddenFiles)
+    }
+
+    @Test("--changed-only で絞り込んだ後に別の値を変えても、絞り込みの保存値は変わらない", arguments: [true, false])
+    func changedOnlyIsNotRecorded(appliesAtCreation: Bool) {
+        let defaults = SidebarDisplayDefaults(storage: InMemoryKeyValueStorage())
+        let overrides = CLIDisplayOverrides(CLIOpenOptions(showChangedFilesOnly: true)).sidebar
+        let navigator = makeNavigator(defaults, overrides: appliesAtCreation ? overrides : .none)
+        if !appliesAtCreation { navigator.fileListModel.display.applyCLIOverride(overrides) }
+        #expect(navigator.fileListModel.display.showChangedFilesOnly)
+
+        navigator.applyDisplayChange(.toggleHiddenFiles)
+
+        #expect(!defaults.settings.showChangedFilesOnly)
         #expect(defaults.settings.showHiddenFiles)
     }
 }

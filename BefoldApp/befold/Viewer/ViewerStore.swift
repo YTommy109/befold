@@ -53,7 +53,8 @@ final class ViewerStore {
     /// (新しい窓は常に `GitComparisonTarget.windowDefault` から始まる / TASK-353)。
     /// ファイル単位の記憶(`WindowPresentationMemory`)にも載せない: 基準は窓の設定であって
     /// ファイルの設定ではない。**書き込み口は `ViewerDocumentPresenter.setComparisonTarget(_:)` だけ**
-    /// (サイドバーの取り直しと差分の降格を対にするため)。
+    /// (サイドバーの取り直しと差分の降格を対にするため)。例外は窓の生成時の `CLIDisplayOverrides.seed(_:)`
+    /// で、まだ何も取っていないので取り直しが要らない。
     var comparisonTarget: GitComparisonTarget = .windowDefault
 
     /// 行番号表示の設定(永続化と CLI の起動限り上書きを含む)。

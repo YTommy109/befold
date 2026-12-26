@@ -41,7 +41,7 @@ struct FileListModelContentsTests {
         model.display.apply(.setSortOrder(.alphabetical))
         #expect(controls.isRaised)
         #expect(!list.isRaised)
-        model.display.applyCLIOverride(sortOrder: .foldersFirst, showHiddenFiles: true)
+        model.display.applyCLIOverride(SidebarDisplayOverrides(sortOrder: .foldersFirst, showHiddenFiles: true))
         #expect(!list.isRaised)
         model.display.apply(.toggleChangedFilesOnly)
         #expect(list.isRaised)

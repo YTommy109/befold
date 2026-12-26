@@ -293,8 +293,7 @@ final class ViewerWindowController: NSWindowController {
             externalOpener: externalOpener, fileReader: self.source.fileReader, gitIndex: gitFileIndex
         )
         store = ViewerStore(lineNumbers: shared.lineNumberDefaults.binding(), contentState: self.source.contentState)
-        if let showLineNumbers = cliOverrides
-            .showLineNumbers { store.lineNumbersSetting.applyOverride(showLineNumbers) }
+        cliOverrides.seed(store)
         presentationIntent = PresentationIntent(opening.initialTarget, hasDocument: self.source.hasRequest)
         let git = sidebarGit ?? SidebarGitReader(fileIndex: gitFileIndex, statusStore: gitStatusStore)
         sidebar = ViewerWindowAssembler.makeSidebarNavigator(

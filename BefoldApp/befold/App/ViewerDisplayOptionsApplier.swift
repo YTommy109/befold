@@ -26,14 +26,11 @@ enum ViewerDisplayOptionsApplier {
             controller.store.lineNumbersSetting.applyOverride(showLineNumbers)
         }
         controller.applyCLIDisplay(overrides)
-        // 並び順は「指定があったときだけ」触り、指定されれば取り直す。
-        if let sortOrder = overrides.sortOrder {
-            controller.fileListModel.display.applyCLIOverride(sortOrder: sortOrder)
-            controller.sidebar.refreshFileList()
-        }
-        let display = controller.fileListModel.display
-        if let hiddenFiles = overrides.showHiddenFiles, hiddenFiles != display.showHiddenFiles {
-            display.applyCLIOverride(showHiddenFiles: hiddenFiles)
+        // サイドバーの値は「指定があったときだけ」まとめて当て、一覧を 1 回取り直す。絞り込みが要る
+        // git の状態も一覧と一緒に取られる。比較基準を先に当てるのは、その取得が新しい基準を読むように
+        // するため(CLIComparisonTargetOrderTests が落とす)。
+        if overrides.sidebar != .none {
+            controller.fileListModel.display.applyCLIOverride(overrides.sidebar)
             controller.sidebar.refreshFileList()
         }
         // 開閉の解決順は新しい窓と同じ関数が持つ(CLI の明示指定 > フォルダーオープンの強制表示)。

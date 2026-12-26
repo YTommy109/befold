@@ -108,7 +108,7 @@ File > New Window（⌘N）は、手前の窓のタブに入らない独立し�
 - 同じディレクトリの一覧を本文に出している窓があれば、文書を開いた窓も含めて、文書の窓と同じ表
   （`ViewerWindowOpenPolicy.reusableWindow`）で再利用して前面に出す。`--new-window` なら
   常に新しく開く（TASK-930.8）
-- CLI の表示オプションのうち効くのは `--sort`・`--hidden-files`・`--sidebar`・`--compare` で、
+- CLI の表示オプションのうち効くのは `--sort`・`--hidden-files`・`--changed-only`・`--sidebar`・`--compare` で、
   文書タブと同じくこの窓限りの上書き。再利用した窓にも当てる。サイドバーは `--no-sidebar` が
   無ければ開いて始める。文書向けの指定（表示モード・行番号・`--line`）をディレクトリだけに
   付けると、CLI が標準エラーへ警告して窓は開く
@@ -650,9 +650,11 @@ SwiftUI の `List` は同じクリックで行の選択を変えて書き戻し�
 ### 表示 4 値
 
 表示 4 値（表示形式 / 不可視ファイル / 変更ファイルのみ / 並び順）は**窓ごとのライブ値**で、
-真実の源は各窓の `FileListModel`。変更の唯一の入口は
-`SidebarListingCoordinator.applyDisplayChange(_:)` で、メニュー（⌃⌘H / ⌘⌃G / ⌃⌘T）・
-サイドバーヘッダーのボタン・CLI はすべてそこへ合流する。
+真実の源は各窓の `FileListModel`。利用者の操作の唯一の入口は
+`SidebarListingCoordinator.applyDisplayChange(_:)` で、メニュー（⌃⌘H / ⌘⌃G / ⌃⌘T）と
+サイドバーヘッダーのボタンはそこへ合流し、変えた値が保存される。CLI の `--sort`・
+`--hidden-files`・`--changed-only` はここを通らない。新しい窓では生成時の初期値へ混ぜ、開いている
+窓では `SidebarDisplayState.applyCLIOverride(_:)` で当てる。どちらも保存値は変えない。
 
 - **「変更ファイルのみ」の出し分け**: git 管理下でしか意味を持たないため、
   `SidebarPathBase.canFilterChangedFiles`（実体は `BaseDirectoryDescriptor.allowsGitFeatures(_:)`）

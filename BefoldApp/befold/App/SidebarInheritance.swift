@@ -32,8 +32,8 @@ extension ViewerWindowController: SidebarInheritanceSource {
 /// 開閉は窓の現在値をそのまま読むだけで、引き継ぐのは開き先がタブのときだけ
 /// (別の窓は保存値から始まる。ADR 0002「窓の状態」)。
 ///
-/// 表示 4 値(並び順・不可視・変更のみ・レイアウト)は**ここを通らない**。あちらは
-/// `SidebarDisplayOverrides` が既に持つ器で、CLI の上書きと同じ経路で窓へ届く。
+/// 表示 4 値(並び順・不可視・変更のみ・レイアウト)は**引き継がない**。新しい窓は
+/// 保存値(と CLI の上書き)から始まる。
 @MainActor
 enum SidebarInheritance {
     /// 1 回の「窓を開く」で引き継ぐものの束。**別々に持ち回らない**——引数で

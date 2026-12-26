@@ -70,9 +70,9 @@ extension ViewerWindowController {
 
     /// 窓の最初の文書の提示を始める(オープン契機)。init が生成手順の最後に 1 回だけ呼ぶ。
     /// もう 1 つの提示開始の契機であるファイル切替(`performFileSwitch`)と並べてここに置く。
-    /// 文書無しの窓は最初の切替で提示を始めるので、比較基準(git 状態にも効く)だけを当てる。
+    /// 文書無しの窓は最初の切替で提示を始める。CLI の比較基準は `CLIDisplayOverrides.seed(_:)` が当てている。
     func beginInitialPresentation(at fileURL: URL?, overrides cliOverrides: CLIDisplayOverrides) {
-        guard let fileURL else { return applyCLIDisplay(cliOverrides) }
+        guard let fileURL else { return }
         // クリック時解決(pathResolver)の git 追跡ファイル索引を先読みしておく。
         references.warm(forFileAt: fileURL)
         // 直接開いた場合も、切替と同じく保存済みのソース表示モードを復元する。CLI から
