@@ -35,10 +35,20 @@ open -a BefoldApp/.build/xcode/Build/Products/Debug/befold.app <ファイルパ�
 NSLog を捕捉したい場合は `open` ではなく実行ファイルを直接起動する。
 シェル終了時の SIGHUP でアプリが死ぬため **nohup + disown が必須**。
 
+起動の前に、動作中の befold を調べる。
+
 ```bash
-pkill -x befold 2>/dev/null
+ps -axo pid=,comm= | grep 'befold.app/Contents/MacOS/befold$'
+```
+
+自分が起動したものが残っていれば、その PID を `kill <PID>` で止める。それ以外の befold は
+自分では終了させず、ユーザーへ終了を頼む。**`pkill` や `killall` は使わない。** 名前で止めると、
+ユーザーが使っているインストール版まで終了する。
+
+```bash
 nohup BefoldApp/.build/xcode/Build/Products/Debug/befold.app/Contents/MacOS/befold \
   > /tmp/befold.log 2>&1 &
+echo "PID: $!"   # 止めるときに使うので控える
 disown
 # ファイルを開く(起動済みインスタンスに open イベントが届く)
 open -a BefoldApp/.build/xcode/Build/Products/Debug/befold.app <ファイルパス>

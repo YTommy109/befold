@@ -6,7 +6,6 @@
   "permissions": {
     "allow": [
       "Bash(open:*)",
-      "Bash(pkill -x befold)",
       "Bash(log show:*)",
       "Bash(xcodegen generate)",
       "Bash(xcodebuild:*)",
