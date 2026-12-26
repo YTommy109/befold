@@ -13,15 +13,28 @@ struct CLIDisplayOverrides: Equatable {
     var line: Int?
     var sortOrder: SortOrder?
     var showHiddenFiles: Bool?
+    var showChangedFilesOnly: Bool?
     var showLineNumbers: Bool?
     /// `--sidebar` / `--no-sidebar`。
     var showSidebar: Bool?
 
     static let none = CLIDisplayOverrides()
 
-    /// サイドバー表示 4 値への上書き(窓の生成時に出発点へ重ねる)。
+    /// サイドバー表示 4 値への上書き。新しい窓も既存の窓もこの値を当てる。
     var sidebar: SidebarDisplayOverrides {
-        SidebarDisplayOverrides(sortOrder: sortOrder, showHiddenFiles: showHiddenFiles)
+        SidebarDisplayOverrides(
+            sortOrder: sortOrder, showHiddenFiles: showHiddenFiles, showChangedFilesOnly: showChangedFilesOnly
+        )
+    }
+
+    /// 窓の生成時に、最初の一覧を取る前にストアへ入れておく値(行番号と比較基準)。
+    ///
+    /// 比較基準を後から当てると、最初に取った git の状態が基準違いで捨てられ、`--changed-only` の
+    /// 一覧に絞り込む前の全件が見える(TASK-968)。
+    @MainActor
+    func seed(_ store: ViewerStore) {
+        if let showLineNumbers { store.lineNumbersSetting.applyOverride(showLineNumbers) }
+        if let comparisonTarget { store.comparisonTarget = comparisonTarget }
     }
 }
 
@@ -30,8 +43,8 @@ extension CLIDisplayOverrides {
         self.init(
             mode: options.viewerDisplayMode, comparisonTarget: options.viewerComparisonTarget,
             line: options.line, sortOrder: options.sortOrder != nil ? options.viewerSortOrder : nil,
-            showHiddenFiles: options.showHiddenFiles, showLineNumbers: options.showLineNumbers,
-            showSidebar: options.showSidebar
+            showHiddenFiles: options.showHiddenFiles, showChangedFilesOnly: options.showChangedFilesOnly,
+            showLineNumbers: options.showLineNumbers, showSidebar: options.showSidebar
         )
     }
 }

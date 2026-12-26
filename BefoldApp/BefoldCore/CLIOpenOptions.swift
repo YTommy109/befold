@@ -25,6 +25,8 @@ public enum CLIComparisonTargetOption: String, CaseIterable, Equatable, Codable,
 /// `-h`/`--help`・`--check`/`--bookmark` 以外の起動オプション。未指定の項目は既存の保存済み設定・既定値を維持する。
 public struct CLIOpenOptions: Equatable, Codable, Sendable {
     public var showHiddenFiles: Bool?
+    /// サイドバーを変更のあるファイルだけに絞るか(`--changed-only` / `--no-changed-only`)。
+    public var showChangedFilesOnly: Bool?
     public var sortOrder: CLISortOrderOption?
     public var showLineNumbers: Bool?
     public var displayMode: CLIDisplayModeOption?
@@ -39,6 +41,7 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
 
     public init(
         showHiddenFiles: Bool? = nil,
+        showChangedFilesOnly: Bool? = nil,
         sortOrder: CLISortOrderOption? = nil,
         showLineNumbers: Bool? = nil,
         displayMode: CLIDisplayModeOption? = nil,
@@ -48,6 +51,7 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
         opensInNewWindow: Bool = false
     ) {
         self.showHiddenFiles = showHiddenFiles
+        self.showChangedFilesOnly = showChangedFilesOnly
         self.sortOrder = sortOrder
         self.showLineNumbers = showLineNumbers
         self.displayMode = displayMode
@@ -59,7 +63,7 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
 
     /// 文書の窓にしか効かない指定(表示モード・行番号・`--line`)があるか。ディレクトリだけを
     /// 開くときに警告するために使う(TASK-930.8)。フォルダーの一覧の窓が受けるのは並び順・
-    /// 不可視ファイル・開閉・比較基準・`--new-window` で、適用は新しい窓なら窓の生成時、
+    /// 不可視ファイル・変更のみ・開閉・比較基準・`--new-window` で、適用は新しい窓なら窓の生成時、
     /// 既存の窓なら `ViewerDisplayOptionsApplier`(アプリ側)。
     public var hasDocumentOnlyOptions: Bool {
         showLineNumbers != nil || line != nil || displayMode != nil
@@ -75,8 +79,8 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case showHiddenFiles, sortOrder, showLineNumbers, displayMode, comparisonTarget, showSidebar, line,
-             opensInNewWindow
+        case showHiddenFiles, showChangedFilesOnly, sortOrder, showLineNumbers, displayMode, comparisonTarget,
+             showSidebar, line, opensInNewWindow
         /// 旧 CLI が送っていた `--source`(true)/`--preview`(false)。読み取り専用で、送信はしない。
         case legacySourceMode = "sourceMode"
     }
@@ -87,6 +91,7 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         showHiddenFiles = try container.decodeIfPresent(Bool.self, forKey: .showHiddenFiles)
+        showChangedFilesOnly = try container.decodeIfPresent(Bool.self, forKey: .showChangedFilesOnly)
         sortOrder = try container.decodeIfPresent(CLISortOrderOption.self, forKey: .sortOrder)
         showLineNumbers = try container.decodeIfPresent(Bool.self, forKey: .showLineNumbers)
         comparisonTarget = try container.decodeIfPresent(CLIComparisonTargetOption.self, forKey: .comparisonTarget)
@@ -101,6 +106,7 @@ public struct CLIOpenOptions: Equatable, Codable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(showHiddenFiles, forKey: .showHiddenFiles)
+        try container.encodeIfPresent(showChangedFilesOnly, forKey: .showChangedFilesOnly)
         try container.encodeIfPresent(sortOrder, forKey: .sortOrder)
         try container.encodeIfPresent(showLineNumbers, forKey: .showLineNumbers)
         try container.encodeIfPresent(displayMode, forKey: .displayMode)

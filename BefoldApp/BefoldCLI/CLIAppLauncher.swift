@@ -46,11 +46,46 @@ public enum CLIAppLauncher {
         "warning: --source/--preview/--diff, --line-numbers/--no-line-numbers and --line apply to files only; "
             + "ignored for folders.\n"
 
+    /// `--changed-only` を git 管理外のパスに付けたときの知らせ。絞り込む材料が無いので全件が並ぶ
+    /// (窓は開く)。本体は理由を返せないため、CLI が調べて出す(TASK-968)。
+    static let changedOnlyNeedsRepositoryWarning =
+        "warning: --changed-only needs a Git repository; all files are shown for paths outside one.\n"
+
     /// パスがあり、すべてディレクトリか。ディレクトリはその一覧の窓で開く(ADR 0013 決定 5)。
     /// ファイルが 1 つでも混じれば、文書向けの指定はそちらに効く。
     static func opensOnlyFolders(_ paths: [String]) -> Bool {
         let reader = DefaultFileReader()
         return !paths.isEmpty && paths.allSatisfy { reader.isDirectory(at: URL(fileURLWithPath: $0)) }
+    }
+
+    /// パスを開いた窓の一覧が git リポジトリの中か。**警告の要否にだけ使う。** 絞り込みが働くかは
+    /// 本体が libgit2 で決めるので、扱えないリポジトリや bare を指す `.git` では答えが食い違う。
+    ///
+    /// ファイルは親フォルダーを取ってから symlink を解決する。一覧に出るのはリンクのある側の
+    /// フォルダーで、先に解決するとリンク先のフォルダーを調べてしまう。
+    private static func isInsideRepository(_ path: String) -> Bool {
+        let reader = DefaultFileReader()
+        let url = URL(fileURLWithPath: path)
+        let folder = reader.isDirectory(at: url) ? url : url.deletingLastPathComponent()
+        var directory = folder.resolvingSymlinksInPath()
+        // worktree とサブモジュールの `.git` はファイルなので、種別は問わない。
+        while !reader.fileExists(at: directory.appendingPathComponent(".git")) {
+            guard directory.path != "/" else { return false }
+            directory.deleteLastPathComponent()
+        }
+        return true
+    }
+
+    /// 指定の一部が効かないことの知らせ。黙って捨てない。窓は開くので、終了コードには影響しない。
+    private static func warnings(paths: [String], options: CLIOpenOptions) -> [String] {
+        var warnings: [String] = []
+        if options.hasDocumentOnlyOptions, opensOnlyFolders(paths) {
+            warnings.append(documentOnlyOptionsIgnoredWarning)
+        }
+        if options.showChangedFilesOnly == true, !paths.allSatisfy(isInsideRepository) {
+            warnings.append(changedOnlyNeedsRepositoryWarning)
+        }
+        return warnings
     }
 
     @MainActor
@@ -77,11 +112,8 @@ public enum CLIAppLauncher {
         let paths = paths.map {
             URL(fileURLWithPath: $0).standardizedFileURL.path
         }
-        // ディレクトリはその一覧の窓で開くので、文書向けの指定は効かない。黙って捨てずに知らせる
-        // (窓は開く)。アプリの stderr は端末につながらないため、ここで出す(TASK-930.8)。
-        if options.hasDocumentOnlyOptions, opensOnlyFolders(paths) {
-            writeError(documentOnlyOptionsIgnoredWarning)
-        }
+        // アプリの stderr は端末につながらないため、ここで出す(TASK-930.8)。
+        warnings(paths: paths, options: options).forEach(writeError)
 
         if let running = findRunningInstance() {
             if paths.isEmpty, options == CLIOpenOptions() {

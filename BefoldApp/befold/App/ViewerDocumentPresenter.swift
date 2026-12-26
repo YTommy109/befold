@@ -259,7 +259,8 @@ final class ViewerDocumentPresenter {
         refreshToolbar()
     }
 
-    /// 差分の比較基準を変える**唯一の入口**(TASK-353.2)。
+    /// 生きている窓の比較基準を変える**唯一の入口**(TASK-353.2)。窓の生成時の初期値だけは
+    /// `CLIDisplayOverrides.seed(_:)` が入れる。
     ///
     /// やることは「store へ書く」「旧基準の差分を `.pending` に落とす」「サイドバーの git 状態を
     /// 新基準で取り直す」の 3 つだけ。再描画・差分の取り直し・ツールバーの再同期は、取り直した
@@ -273,8 +274,9 @@ final class ViewerDocumentPresenter {
         refreshGitStatuses()
     }
 
-    /// CLI の `--source` / `--preview` / `--diff` / `--compare` を適用する。オープン時（init）と、
-    /// 既に開いているウィンドウを指定して開き直したときの両方がここを通る唯一の入口。
+    /// CLI の `--source` / `--preview` / `--diff` / `--compare` を適用する。文書を開く新しい窓（init）と、
+    /// 既に開いているウィンドウを指定して開き直したときがここを通る。新しい窓の比較基準は
+    /// `CLIDisplayOverrides.seed(_:)` が先に入れてあり、文書の無い新しい窓はここを通らない。
     ///
     /// 表示の側の保存値は書き換えない（この起動限りの上書き。ADR 0002「保存値の書き込み規則」）。
     /// 差分の有無だけは窓の値として書く（TASK-941）。
@@ -285,7 +287,7 @@ final class ViewerDocumentPresenter {
     /// 行の指定(`--line`)は要求として store に置くだけで、スクロールは描画面側が満たす。
     /// モードを降格した結果ソース表示にならない種別(画像・PDF)では JS が要求を捨てる。
     ///
-    /// 文書を持たない窓に当てるのは比較基準だけ(表示モードも行も文書の状態)。
+    /// 既に開いている、文書を持たない窓に当てるのは比較基準だけ(表示モードも行も文書の状態)。
     func applyCLIDisplay(_ overrides: CLIDisplayOverrides) {
         // 比較基準はサイドバーの git 状態にも効くので、文書の無い窓(フォルダーの一覧)にも当てる。
         if let target = overrides.comparisonTarget { setComparisonTarget(target) }

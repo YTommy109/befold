@@ -5,7 +5,7 @@ import BefoldTestSupport
 import Foundation
 import Testing
 
-/// CLI 由来の表示オプション(`--line-numbers` / `--source` / `--sort` / `--sidebar`)が
+/// CLI 由来の表示オプション(`--line-numbers` / `--source` / `--sort` / `--changed-only` など)が
 /// openViewer の単一経路で適用されることを検証する。
 ///
 /// 新規ウィンドウは init の override 引数、既に開いているウィンドウは重複抑止枝での適用と
@@ -20,11 +20,44 @@ struct ViewerWindowManagerDisplayOverridesTests {
     private let file = URL(fileURLWithPath: "/mock/first.mmd")
     private let imageFile = URL(fileURLWithPath: "/mock/shot.png")
 
-    /// 全フィールドを指定した表示オプション。CLIOpenOptions にフィールドが増えたら
-    /// befoldCLITests の optionFieldsAreEnumeratedExhaustively が落ちるので、
-    /// ここへ足し忘れたまま気付かない形にはならない。
+    /// 表示にかかわる全フィールドを、窓の既定と違う値で指定したもの。足し忘れは
+    /// `allOptionsReachOverrides` が落とす。`opensInNewWindow` は開き方の指定なので含めない。
     private var allOptions: CLIOpenOptions {
-        CLIOpenOptions(sortOrder: .alphabetical, showLineNumbers: true, displayMode: .source, showSidebar: true)
+        CLIOpenOptions(
+            showHiddenFiles: true, showChangedFilesOnly: true, sortOrder: .alphabetical, showLineNumbers: true,
+            displayMode: .source, comparisonTarget: .head, showSidebar: true, line: 3
+        )
+    }
+
+    /// `allOptions` を当てた窓の期待値。新旧の窓を互いに比べると、写し忘れても両方が
+    /// 保存値のままで一致するため、リテラルと比べる。
+    private func expectAllOptionsApplied(to controller: ViewerWindowController) {
+        #expect(controller.fileListModel.display.settings == SidebarDisplaySettings(
+            showHiddenFiles: true, showChangedFilesOnly: true, layoutMode: .drillDown, sortOrder: .alphabetical
+        ))
+        #expect(controller.store.showLineNumbers)
+        #expect(controller.isSourceMode)
+        #expect(controller.store.comparisonTarget == .head)
+        #expect(controller.store.revealLineRequest?.line == 3)
+    }
+
+    @Test("CLIOpenOptions の全フィールドが CLIDisplayOverrides へ写る")
+    func allOptionsReachOverrides() {
+        #expect(unsetFieldNames(of: allOptions).isEmpty)
+        #expect(unsetFieldNames(of: CLIDisplayOverrides(allOptions)).isEmpty)
+    }
+
+    @Test("新しい窓へ、全ての表示オプションが適用される")
+    func openViewerAppliesOptionsToNewWindow() throws {
+        let fixture = MockedViewerWindowManager(files: [file], prefix: "OptionsOnNewWindow")
+        defer { fixture.closeAll() }
+
+        let controller = try #require(fixture.manager.openViewer(for: file, options: allOptions))
+
+        expectAllOptionsApplied(to: controller)
+        #expect(!controller.initialSidebarCollapsed)
+        // どの値も保存値(次に開く窓の出発点)へは書かない。
+        #expect(fixture.displayDefaults.settings == .initial)
     }
 
     @Test("既に開いているファイルを指定すると、そのウィンドウへ表示オプションが適用される")
@@ -44,10 +77,9 @@ struct ViewerWindowManagerDisplayOverridesTests {
 
         // 新しいウィンドウは作らず、開いているウィンドウへ届く。
         #expect(fixture.manager.controllers(showing: file).count == 1)
-        #expect(controller.store.showLineNumbers)
-        #expect(controller.isSourceMode)
-        #expect(controller.fileListModel.display.sortOrder == .alphabetical)
+        expectAllOptionsApplied(to: controller)
         #expect(sidebar.requests == [false])
+        #expect(fixture.displayDefaults.settings == .initial)
     }
 
     @Test("既存ウィンドウへの表示オプション適用でもツールバーが再同期される")

@@ -111,7 +111,9 @@ befold --help                  # list available options
 
 Display options can be passed alongside the paths: `--line-numbers` / `--no-line-numbers`,
 `--sidebar` / `--no-sidebar`, `--source` / `--preview` / `--diff`,
-`--sort folders-first|alphabetical`, `--hidden-files` / `--no-hidden-files`, and `--new-window` (don't reuse an already open window).
+`--sort folders-first|alphabetical`, `--hidden-files` / `--no-hidden-files`, `--changed-only` / `--no-changed-only`, and `--new-window` (don't reuse an already open window).
+`--changed-only` limits the sidebar to files that differ from the window's comparison base (the parent branch by default) and the
+folders containing them; `befold --changed-only .` opens a folder that way. It works only inside a Git repository; elsewhere it prints a warning and lists all files.
 `--line N` opens the file in source view scrolled to line N (one path only; lines past the end
 land on the last line). `--diff` opens the git diff view, and the diff stays on as you switch files in that window; add `--compare parent-branch|default-branch|head` to pick
 what it compares against (`--compare` requires `--diff` unless every path is a folder). They apply to the

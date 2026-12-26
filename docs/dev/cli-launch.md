@@ -152,7 +152,7 @@ enum CLIRequest: Equatable, Codable, Sendable {
 }
 ```
 
-`CLIOpenOptions`（`showHiddenFiles` / `sortOrder` / `showLineNumbers` /
+`CLIOpenOptions`（`showHiddenFiles` / `showChangedFilesOnly` / `sortOrder` / `showLineNumbers` /
 `displayMode` / `comparisonTarget` / `showSidebar` / `line` と、非 Optional の `opensInNewWindow`）の
 Codable 適合がワイヤ表現の唯一の情報源。
 
@@ -169,8 +169,21 @@ Codable 適合がワイヤ表現の唯一の情報源。
   一覧の窓の比較基準（サイドバーの git バッジ）として単独で効く（TASK-930.8）。逆に
   文書向けの指定（表示モード・行番号・`--line`）をディレクトリだけに付けると、
   `CLIAppLauncher` が標準エラーへ警告して窓は開く（アプリの stderr は端末につながらないため CLI 側で出す）。比較基準は窓ごとのライブ値で、
-  `--diff` だけなら窓の現在値を保つ。適用は `ViewerDocumentPresenter.applyCLIDisplay` の
-  1 箇所（新規窓の init も既存窓への適用もここを通る）。
+  `--diff` だけなら窓の現在値を保つ。既存窓へは `ViewerDocumentPresenter.applyCLIDisplay` が
+  当て、新規窓では最初の一覧を取る前に `CLIDisplayOverrides.seed(_:)` がストアへ入れる。一覧を
+  取った後に基準が変わると、先に取った git の状態が捨てられ、`--changed-only` の窓に絞り込む前の
+  全件が見えるため（TASK-968）。
+- `--changed-only` / `--no-changed-only` は、サイドバーの「変更ファイルのみ」をその窓だけで
+  切り替える（`showChangedFilesOnly`。TASK-968）。何を変更とみなすかは窓の比較基準で決まり、
+  既定は親ブランチである。未コミットの変更だけに絞るなら `--compare head` を添える。フォルダー
+  だけを開くときは `--compare` を単独で添えられ、ファイルを開くときは `--diff` も要る。
+  `showChangedFilesOnly` は旧 JSON にキーが無く、未指定（窓の値を保つ）として読む。旧本体は
+  このキーを読まずに指定を無視する。新しい窓は保存値のまま、開いている窓は今の値のまま開く。
+- `--changed-only` を git 管理外のパスに付けると、`CLIAppLauncher` が標準エラーへ 1 行警告し、
+  窓は全件の一覧で開く（終了コードは 0）。判定は、フォルダーならそれ自身、ファイルなら親
+  フォルダーから上へ `.git` を探すだけである。CLI は libgit2 をリンクしないため、本体の判定と
+  食い違うことがある。`.git` ファイルが bare リポジトリを指すフォルダーの直下と、本体が一度
+  開いたフォルダーを起動中に `git init` した場合は、全件が並んでも警告が出ない。
 - 表示モードの指定のうち差分の有無は窓の値（`WindowPresentationMemory.showsDiff`）として書く。
   `--diff` は窓の差分オン、`--source` / `--preview` は窓の差分オフになり、その窓で別の
   ファイルへ切り替えても保たれる（TASK-941）。表示の側（レンダリング / ソース）はこの起動限りの上書きとして

@@ -56,12 +56,20 @@ final class SidebarDisplayState {
         }
     }
 
-    /// CLI の `--sort` / `--hidden-files` によるこの起動限りの上書き
+    /// CLI の `--sort` / `--hidden-files` / `--changed-only` によるこの起動限りの上書き
     /// (`ViewerDisplayOptionsApplier`)。**既定値を書き換えない**のが `apply` との違いで、
     /// 利用者が設定を変えたわけではないため次に開く窓へ持ち越さない。
     /// メソッドを分けてあるのがその区別の担保(以前は同じ直接代入で見分けが付かなかった)。
-    func applyCLIOverride(sortOrder: SortOrder? = nil, showHiddenFiles: Bool? = nil) {
-        if let sortOrder { self.sortOrder = sortOrder }
-        if let showHiddenFiles { self.showHiddenFiles = showHiddenFiles }
+    ///
+    /// 値の混ぜ方は窓の生成時と同じ `SidebarDisplayOverrides.applied(to:)` に任せる。変わらない値へは
+    /// 代入しない。同値の代入で読み手が再評価されるかは、ツールチェーンの版で変わりうるため。
+    /// 表示形式だけは、CLI から指定できるようにするならここでは足りない。切り替えの前後処理を
+    /// `SidebarLayoutTransition` が持つため。
+    func applyCLIOverride(_ overrides: SidebarDisplayOverrides) {
+        let next = overrides.applied(to: settings)
+        if next.showHiddenFiles != showHiddenFiles { showHiddenFiles = next.showHiddenFiles }
+        if next.showChangedFilesOnly != showChangedFilesOnly { showChangedFilesOnly = next.showChangedFilesOnly }
+        if next.layoutMode != layoutMode { layoutMode = next.layoutMode }
+        if next.sortOrder != sortOrder { sortOrder = next.sortOrder }
     }
 }

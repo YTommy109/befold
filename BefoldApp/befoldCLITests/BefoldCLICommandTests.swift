@@ -102,6 +102,8 @@ struct BefoldCLICommandTests {
         arguments: [
             (["--hidden-files"], CLIOpenOptions(showHiddenFiles: true)),
             (["--no-hidden-files"], CLIOpenOptions(showHiddenFiles: false)),
+            (["--changed-only"], CLIOpenOptions(showChangedFilesOnly: true)),
+            (["--no-changed-only"], CLIOpenOptions(showChangedFilesOnly: false)),
             (["--line-numbers"], CLIOpenOptions(showLineNumbers: true)),
             (["--no-line-numbers"], CLIOpenOptions(showLineNumbers: false)),
             (["--source"], CLIOpenOptions(displayMode: .source)),
@@ -132,6 +134,7 @@ struct BefoldCLICommandTests {
             ["--check"],
             ["--bookmark"],
             ["--hidden-files", "--no-hidden-files"],
+            ["--changed-only", "--no-changed-only"],
             ["--line-numbers", "--no-line-numbers"],
             ["--source", "--preview"],
             ["--sidebar", "--no-sidebar"],
@@ -170,7 +173,7 @@ struct BefoldCLICommandTests {
     @Test(
         "トップレベル --help に全オプションが表示される",
         arguments: [
-            "--check", "--bookmark", "--hidden-files",
+            "--check", "--bookmark", "--hidden-files", "--changed-only", "--no-changed-only",
             "--sort", "--line-numbers", "--source", "--preview",
             "--sidebar", "--no-sidebar",
         ]

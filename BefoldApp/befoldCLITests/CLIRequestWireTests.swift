@@ -1,5 +1,6 @@
 @testable import BefoldCLI
 import BefoldKit
+import BefoldTestSupport
 import Foundation
 import Testing
 
@@ -19,9 +20,12 @@ struct CLIRequestWireTests {
     @Test("全オプションを埋めたオープン要求が往復する")
     func roundTripsOpenRequestWithAllOptions() {
         let options = CLIOpenOptions(
-            showHiddenFiles: true, sortOrder: .alphabetical, showLineNumbers: false,
-            displayMode: .source, showSidebar: false
+            showHiddenFiles: true, showChangedFilesOnly: true, sortOrder: .alphabetical, showLineNumbers: false,
+            displayMode: .source, comparisonTarget: .head, showSidebar: false, line: 3, opensInNewWindow: true
         )
+        // 手書きの Codable への足し忘れは往復で落ちる。その前提として、全フィールドの指定を確かめる。
+        #expect(unsetFieldNames(of: options).isEmpty)
+        #expect(options.opensInNewWindow)
         let request = CLIRequest.open(paths: ["/tmp/a.mmd", "/tmp/b.md"], options: options)
 
         let userInfo = CLIRequestWire.userInfo(for: request, requestID: "test-id")
@@ -30,6 +34,15 @@ struct CLIRequestWireTests {
         // == 比較なので、CLIOpenOptions にフィールドが増えてもこのテストが追従する。
         #expect(decoded == request)
         #expect(CLIRequestWire.requestID(from: userInfo) == "test-id")
+    }
+
+    /// false は「この窓では絞り込まない」の指定で、未指定(窓の値を保つ)とは意味が違う。
+    @Test("--no-changed-only の false は、未指定に化けずに往復する")
+    func changedOnlyFalseRoundTrips() throws {
+        let request = CLIRequest.open(paths: ["/a.md"], options: CLIOpenOptions(showChangedFilesOnly: false))
+        let info = try #require(CLIRequestWire.userInfo(for: request, requestID: "id"))
+
+        #expect(CLIRequestWire.decode(userInfo: info) == request)
     }
 
     @Test("オプション未指定のオープン要求は既定値のまま往復する")

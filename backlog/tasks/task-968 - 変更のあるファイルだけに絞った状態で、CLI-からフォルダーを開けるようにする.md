@@ -1,13 +1,13 @@
 ---
 id: TASK-968
 title: 変更のあるファイルだけに絞った状態で、CLI からフォルダーを開けるようにする
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-25T15:30:59Z'
-updated_date: '2026-12-26T04:44:04Z'
+updated_date: '2026-12-26T05:28:12Z'
 field_updated_at:
-  status: '2026-12-26T04:42:38.482Z'
-  content: '2026-12-26T04:44:04.441Z'
+  status: '2026-12-26T05:28:12.347Z'
+  content: '2026-12-26T05:28:12.347Z'
 labels:
   - cli
 milestone: m-10
@@ -28,6 +28,12 @@ workflow_history:
   - at: '2026-12-26T04:42:38Z'
     from: To Do
     status: In Progress
+  - at: '2026-12-26T05:08:27Z'
+    checked: {ac: [2, 3, 4, 5, 6]}
+  - at: '2026-12-26T05:28:12Z'
+    from: In Progress
+    status: Done
+    checked: {ac: [1]}
 ---
 
 ## Description
@@ -53,12 +59,12 @@ TASK-540（アーカイブ済み）が `--diff` と `--changed-files-only` を�
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `befold --changed-only .` で、変更のあるファイルだけが並んだ窓が開く
-- [ ] #2 すでに開いている窓に対しても効き、保存値（次に開く窓の設定）は変わらない。どちらもテストがある
-- [ ] #3 git 管理外のフォルダーに指定したときの振る舞いを決め、テストで固定している
-- [ ] #4 `--no-changed-only` との同時指定がパース段階で弾かれる
-- [ ] #5 README の日英、配布サイトの CLI の説明、docs/dev/cli-launch.md と viewer-ui.md に載っている
-- [ ] #6 着手前に /review-design を回し、結果を Implementation Plan に反映している
+- [x] #1 `befold --changed-only .` で、変更のあるファイルだけが並んだ窓が開く
+- [x] #2 すでに開いている窓に対しても効き、保存値（次に開く窓の設定）は変わらない。どちらもテストがある
+- [x] #3 git 管理外のフォルダーに指定したときの振る舞いを決め、テストで固定している
+- [x] #4 `--no-changed-only` との同時指定がパース段階で弾かれる
+- [x] #5 README の日英、配布サイトの CLI の説明、docs/dev/cli-launch.md と viewer-ui.md に載っている
+- [x] #6 着手前に /review-design を回し、結果を Implementation Plan に反映している
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -73,21 +79,21 @@ TASK-540（アーカイブ済み）が `--diff` と `--changed-files-only` を�
 - 値は `CLIOpenOptions.showChangedFilesOnly: Bool?` として運び、窓のライブ値だけを変える。新しい状態は作らない。
 - 既存の窓への適用は、並び順・不可視ファイル・変更のみの 3 値を 1 回の代入と 1 回の一覧取得にまとめる。値ごとの分岐は増やさず、今ある 2 つを 1 つに減らす。
 - git 管理外では GUI と同じく全件を表示する。加えて CLI が標準エラーへ警告し、終了コードは 0 とする。
-- 新しい窓で `--compare` と併用すると、全件が一瞬見える不具合がある。これも同じタスクで直す案を推奨する。
+- 新しい窓で `--compare` と併用すると、全件が一瞬見える不具合がある。これも同じタスクで直す。
 
-## 指揮者に決めてほしい点
+## 決定事項
 
-| 番号 | 論点 | 推奨 |
+設計レビューと指揮者の判断により、次のとおり決めた。
+
+| 番号 | 論点 | 決定 |
 |---|---|---|
-| 1 | git 管理外に指定したとき | 全件を表示し、CLI が警告する |
-| 2 | `--compare` 併用時に全件が一瞬見える不具合 | このタスクで直す |
-| 3 | 動画で変更ファイルを一覧に並べる方法 | 撮影前にツリー表示を保存しておく |
+| 1 | git 管理外に指定したとき | 全件を表示し、CLI が警告する。終了コードは 0 |
+| 2 | `--compare` 併用時に全件が一瞬見える不具合 | このタスクで直す。行数の上限は上げない |
+| 3 | 動画で変更ファイルを一覧に並べる方法 | このタスクでは扱わず、TASK-964 で決める |
 
-論点 1 には警告を出さない案とエラーにする案もある。警告を出さないと「指定したのに黙って効かない」が残る。エラーにすると、CLI の近似判定が誤ったときに窓を開けなくなる。
+論点 1 で警告を出さないと、「指定したのに黙って効かない」が残る。エラーにすると、CLI の近似判定が誤ったときに窓を開けなくなる。
 
-論点 2 は、絞り込みの保存値がオンなら今でも `--compare` で起きうる。直すには `ViewerWindowController` に 1 行が要る。この型グループは 904 行で恒久例外の上限と同じため、上限を 905 へ上げる。
-
-論点 3 の理由は表示形式にある。リスト表示では、開いたフォルダー直下の変更ファイルと、変更を含むフォルダーだけが並ぶ。深い階層の変更ファイルまで開いて見せるのはツリー表示である。表示形式を選ぶ CLI オプションは無く、このタスクでも足さない。
+論点 3 の背景は表示形式にある。リスト表示では、開いたフォルダー直下の変更ファイルと、変更を含むフォルダーだけが並ぶ。深い階層の変更ファイルまで開いて見せるのはツリー表示である。
 
 ## 値が通る経路
 
@@ -124,7 +130,8 @@ TASK-540（アーカイブ済み）が `--diff` と `--changed-files-only` を�
 | `SidebarDisplayState.swift` | `applyCLIOverride` の引数を差し替える |
 | `ViewerDisplayOptionsApplier.swift` | 2 つの分岐を 1 つにまとめる |
 | `CLIAppLauncher.swift` | git 管理外の警告 |
-| `ViewerWindowController.swift` | 論点 2 の 1 行 |
+| `ViewerWindowController.swift` | 行番号を当てる 2 行を `seed(_:)` の呼び出し 1 行へ替える |
+| `ViewerWindowController+FileNavigation.swift` | 文書無しの窓で空振りになる適用を消す |
 
 `CLIOpenOptions` の Codable は手書きなので、1 か所でも足し忘れるとワイヤで値が消える。encode は `encodeIfPresent` を使い、`false` も送る。`opensInNewWindow` の書き方に倣うと、`--no-changed-only` が届かない。
 
@@ -174,9 +181,13 @@ TASK-540 は「指定したのに効かない」を理由に取りやめた。�
 | git 管理外 | 全件 | CLI の警告 |
 | git はあるが befold で扱えない | 全件 | なし |
 | git の状態の取得に失敗 | 全件 | なし |
+| `.git` ファイルが bare を指すフォルダーの直下 | 全件 | なし |
+| 本体が一度開いたフォルダーを起動中に `git init` | 全件 | なし |
 | 起動中の本体が旧版 | 保存値のまま | なし |
 | 変更が 0 件 | 空の一覧 | 空状態の文言 |
 | サイドバーが閉じている | 開くと絞り込み済み | なし |
+
+知らせが無い場合は、起きる条件が限られるので許容する。
 
 窓の値は git 管理外でもオンのまま残す。その窓でリポジトリの中へ移ると、絞り込みが始まる。`--diff` と同じく、CLI は窓の値を立て、効くかどうかは窓が決める（文書参照: TASK-941）。
 
@@ -193,7 +204,7 @@ warning: --changed-only needs a Git repository; all files are shown for paths ou
 ```
 
 - `.git` はディレクトリとファイルの両方を認める。worktree では `.git` がファイルになる。
-- 探す前に、フォルダーのシンボリックリンクを解決する。
+- 親フォルダーを取ってから、シンボリックリンクを解決する。逆の順だと、リポジトリ内にある外向きリンクのファイルで誤って警告する。
 - `--no-changed-only` では警告しない。
 - 判定は警告にだけ使い、送る値は変えない。本体の判定と食い違っても、窓の表示には影響しない。
 
@@ -203,7 +214,7 @@ warning: --changed-only needs a Git repository; all files are shown for paths ou
 
 サイドバーも本文の一覧も「変更されたファイルはありません」と解除方法を示す（コード参照: `SidebarEmptyState`、`FolderListingView`）。git 管理外とは区別される（実測: `SidebarChangedFilesOnlyIntegrationTests.filterAppliesInCleanRepository`）。新しい文言は要らない。
 
-「変更」は窓の比較基準に対する差である。既定は親ブランチなので、ブランチでコミット済みの変更も残る。未コミットの変更だけなら `--compare head` を併用する。
+「変更」は窓の比較基準に対する差である。既定は親ブランチなので、ブランチでコミット済みの変更も残る。未コミットの変更だけなら `--compare head` を併用する。単独で併用できるのはフォルダーだけを開くときで、ファイルでは `--diff` も要る。このパースの規則は変えない。
 
 ## `--compare` 併用時の不具合
 
@@ -211,7 +222,7 @@ warning: --changed-only needs a Git repository; all files are shown for paths ou
 
 `.head` の取得を 500 ミリ秒遅らせた複製で確かめた（実測）。`--compare head` では一覧が届いた時点で全 2 件が見え、取得が済むと 1 件になった。`--compare` 無しでは最初から 1 件だった。遅延を入れない実機で見えるかは未確認である。
 
-直し方は `ViewerStore` を作った直後に比較基準を代入することである。後の `setComparisonTarget` は同じ値なので何もせず、最初の取得が正しい基準を使う。複製にこの 1 行を足すと、一覧が届いた時点で 1 件になり、関連する 45 件のテストも通った（実測）。
+直し方は `ViewerStore` を作った直後に比較基準を代入することである。行番号の上書きとまとめて `CLIDisplayOverrides.seed(_:)` に置き、窓の `init` からは 1 行で呼ぶ。後の `setComparisonTarget` は同じ値なので何もせず、最初の取得が正しい基準を使う。複製にこの 1 行を足すと、一覧が届いた時点で 1 件になり、関連する 45 件のテストも通った（実測）。
 
 `ViewerStore.comparisonTarget` のコメントは、書き込み口を `setComparisonTarget` だけとしている。窓の生成時の代入を例外として書き足す。
 
@@ -232,8 +243,9 @@ CLI で絞り込んだ窓から後で開く窓やタブは、保存値から始�
 
 ## 足し忘れで落ちる仕組み
 
-- 全オプションを指定した値に nil が無いことを `Mirror` で確かめ、その値をワイヤで往復させる。今の往復テストは `comparisonTarget` と `line` を含まない。
-- サイドバーの 3 値を当てた新しい窓と既存の窓で、`display.settings` が一致することを確かめる。保存値の側は 3 値とも指定と逆にしておく。
+- 全オプションを指定した値に nil が無いことを `Mirror` で確かめ、その値をワイヤで往復させる。判定は `displayStyle == .optional` かつ `children` が空であること。`opensInNewWindow` は Optional でないので別に確かめる。
+- 全オプションから作った `CLIDisplayOverrides` にも nil が無いことを同じ方法で確かめる。
+- 新しい窓と既存の窓を、それぞれ期待値のリテラルと比べる。互いに比べるだけだと、写し忘れても両方が保存値のままで一致する。
 - 今ある `optionFieldsAreEnumeratedExhaustively` に新しいフィールドを足す。
 
 ## 先に書くテスト
@@ -243,16 +255,16 @@ CLI で絞り込んだ窓から後で開く窓やタブは、保存値から始�
 | `BefoldCLICommandTests` | 2 つのフラグの変換と同時指定のエラー |
 | `BefoldCLIOptionValidationTests` | パス必須とフィールドの一覧 |
 | `CLIRequestWireTests` | 全フィールドと `false` の往復、旧 JSON は nil |
-| `CLIAppLauncherTests` | 警告の有無と終了コード 0 |
-| `ViewerWindowManagerDisplayOverridesTests` | 新旧の窓で同じ値になる |
+| `ChangedOnlyWarningIntegrationTests`（新設） | 警告の有無と終了コード 0 |
+| `ViewerWindowManagerDisplayOverridesTests` | 新旧の窓がそれぞれ期待値になる |
 | `ViewerDisplayOptionsApplierTests` | 未指定なら変えず、一覧の取得は 1 回 |
 | `SidebarCLIOverrideRecordingTests` | 絞り込みの値が保存されない |
-| `FolderWindowCLIOptionsTests` | フォルダーの新旧の窓が実 git で絞られる |
+| `ChangedOnlyFolderWindowIntegrationTests`（新設） | フォルダーの新旧の窓が実 git で絞られる |
 | 同上 | git 管理外では全件が残る |
 | 同上 | ツリー表示の既存の窓で変更フォルダーが開く |
-| 同上 | `--compare` 併用でも全件を見せない |
+| `CLIComparisonTargetOrderTests`（新設） | git の状態を指定の基準でだけ取る |
 
-警告のテストにはリポジトリ直下、下位フォルダー、`.git` がファイルの worktree、シンボリックリンク、管理外を含める。
+警告のテストにはリポジトリ直下、下位フォルダー、`.git` がファイルの worktree、シンボリックリンク（リポジトリへ入る・外へ出る）、管理外を含める。
 
 ## 型グループの行数
 
@@ -266,7 +278,7 @@ CLI で絞り込んだ窓から後で開く窓やタブは、保存値から始�
 | `CLIDisplayOverrides` | 37 | 約 41 |
 | `ViewerDisplayOptionsApplier` | 48 | 約 43 |
 | `SidebarDisplayState` | 67 | 約 70 |
-| `ViewerWindowController` | 904 | 905 |
+| `ViewerWindowController` | 904 | 903 |
 
 プロトコル準拠と注入クロージャは増えない。stored property は値型の 2 つに 1 つずつ増え、どちらも既存の関心に属する。
 
@@ -279,11 +291,11 @@ CLI で絞り込んだ窓から後で開く窓やタブは、保存値から始�
 - 同じ文書の「表示 4 値」: CLI も `applyDisplayChange` を通るという記述が実装と違うので直す
 - `docs/dev/native-app-design.md`: `CLIDisplayOverrides`、`SidebarDisplayOverrides`、`SidebarDisplayState` の行
 - `docs/adr/0002-presentation-state-and-capabilities.md`: CLI のオプションを挙げた箇所
-- `scripts/type-group-exceptions.txt`: 論点 2 を採るときの上限と理由
+- `scripts/type-group-exceptions.txt`: 上限を 903 へ下げ、理由を足す
 
 ## 設計レビューの観点との対応
 
-`/review-design` の項目に沿って自分で点検した。レビュー担当の確認は未実施である。
+`/review-design` の項目に沿って自分で点検した。レビュー担当の指摘 7 件はすべて採用し、この文書へ反映した。
 
 | 項目 | 結果 |
 |---|---|
@@ -302,13 +314,59 @@ CLI で絞り込んだ窓から後で開く窓やタブは、保存値から始�
 
 - 今のコードで関連テスト 78 件が通った。内訳は本体 62 件と CLI 16 件である。
 - 複製での実測は作業ツリーの外へ写したパッケージで行った。SwiftLint プラグインは複製でだけ外した。作業ツリーのコードは変えていない。
-- 既存の窓の実測は `apply(.toggleChangedFilesOnly)` で値を変えて代用した。新しい `applyCLIOverride` そのものは未実装で、実装時のテストで確かめる。
+- 既存の窓の実測は `apply(.toggleChangedFilesOnly)` で値を変えて代用した。新しい `applyCLIOverride` は実装時のテストで確かめる。
 - 実機での見え方は未確認である。未起動からの起動、起動済み、フォルダーの窓の再利用を動作確認で見る。
-- libgit2 がシンボリックリンクを解決してから探すことは未確認である。警告のテストで本体の判定と並べて確かめる。
+- libgit2 1.9.2 も探す前に実パスへ直す（レビュー担当がソースで確認）。
 <!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
 設計を Implementation Plan に記録した(コード未変更)。befold-reviewer の設計レビューと、指揮者の判断 3 点(git 管理外の警告、--compare 併用時の不具合を含めるか、動画のツリー表示)が済めば実装に着手できる。
+
+## 実装（2026-12-26）
+方針: Implementation Plan のとおり。新しい状態は作らず、窓のライブ値 showChangedFilesOnly だけを変える。既存の窓への適用は、並び順・不可視・変更のみを 1 回の代入と 1 回の一覧取得へまとめた。
+
+設計から変えた点:
+- 比較基準を CLIDisplayOverrides.seed(_:) で先に入れたため、文書無しの窓の applyCLIDisplay が空振りになった。beginInitialPresentation から消した（responsibility-reviewer の Low 1）
+- CLIAppLauncher の警告 2 種を warnings(paths:options:) へまとめた（run の行数と複雑度で swiftlint の新規警告が出たため）
+- SidebarDisplayState.applyCLIOverride は変わらない値へ代入しない。手元（Xcode 27.3）では比較を外してもテストが落ちず、同値の代入は通知されなかった。CI は 26.6 で同じとは確かめられないため残した
+
+AC の証拠:
+- #2: ChangedOnlyFolderWindowIntegrationTests.existingWindowFollowsBothFlags / existingTreeWindowRevealsChangedFolders、ViewerWindowManagerDisplayOverridesTests（新旧の窓を期待値のリテラルと比較し、保存値が初期値のままであること）、SidebarCLIOverrideRecordingTests.changedOnlyIsNotRecorded
+- #3: 全件を表示し CLI が警告、終了コード 0。outsideRepositoryShowsEverything と ChangedOnlyWarningIntegrationTests
+- #4: BefoldCLICommandTests.invalidArgumentsThrow
+- #5: README.md / README.ja.md / site/src/views/feature-sections.ts / docs/dev/cli-launch.md / viewer-ui.md（native-app-design.md と ADR 0002 も更新）
+- #6: 設計レビューの指摘 7 件をすべて採用し、Implementation Plan へ反映
+- #1: 未チェック。新しい窓が実 git で絞られることは newWindowShowsOnlyChanges で確かめたが、実機の確認が残る
+
+検証:
+- 実装前に落ちることを確認（本体 33 件中 11 issues、CLI 59 件中 12 issues。落ちたのは新しいテストと拡張したテスト）
+- 修正を戻す変異 9 種（sidebar と init(_:) の写し忘れ、seed の比較基準、取り直し無し、比較基準の順序、encode / decode の書き忘れ、symlink の解決順・解決無し）は、どれもテストが落ちた
+- befoldTests 2164 件（既知の issue 1 件は BlockingGateTests が意図して記録するもの）/ befoldWebKitTests 9 件 / befoldPDFTests 92 件 / befoldCLITests 85 件が通過。xcodebuild 成功
+- swiftlint の新規警告ゼロ（ViewerWindowController の init が 48 → 47 行）。swiftformat 0 件。型グループ 904 → 903 行で上限も 903 へ下げた
+- site: lint / format:check / typecheck / test（443 件）通過
+- responsibility-reviewer: High / Medium なし。Low 2（警告の別ファイル化）は 3 つ目の警告を足すときでよいとの判断で見送り
+
+差分レビュー（7de4001b、2026-12-26）: コードとテストに不具合なし。軽微 2 件（cli-launch.md の旧本体の説明、applyCLIDisplay のコメント）と任意 2 件（README・サイト・CLI ヘルプに「変更のあるファイルを含むフォルダー」を明記、ChangedOnlyWarningIntegrationTests に testTimeLimit）を修正した。
+
+## 実機確認（2026-12-26、befold-verifier、7de4001b の Debug ビルド）
+不合格 0 件。7de4001b より後に変えた製品コードは、コメントと CLI ヘルプの文言だけ。
+- 合格: 未起動・起動済み × リスト・ツリーでの絞り込み（AC #1）、開いている窓での on / off（窓は増えない）、--compare head 併用の最終状態、git 管理外（警告 1 行・終了コード 0・全件）、ファイルを渡したとき、ツリーで変更フォルダーが開くこと、別の窓と保存値への影響なし、変更 0 件の文言、--diff --compare / --sort / --hidden-files の回帰、同時指定のエラー（64）と --help
+- 確認できず: --compare 併用で全件が一瞬出ないこと。録画では修正前の版でも全件が写らず、見分けられなかった。根拠は自動テスト
+- 見ていない: ダーク表示と日本語表示（新しい画面や文言は足していない）
+
+比較基準の順序の変異試験: 修正前の順序（seed で入れず、init の後の applyCLIDisplay で当てる）へ戻すと、CLIComparisonTargetOrderTests の「新しい窓は、最初から指定の基準で 1 回だけ取る」が落ちた。取得した基準は [.parentBranch, .head]（期待は [.head]）。
+
+最終状態の検査: befoldTests 2164 件 / befoldWebKitTests 9 件 / befoldPDFTests 92 件 / befoldCLITests 85 件が通過、xcodebuild 成功。
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+befold --changed-only / --no-changed-only を追加した。サイドバーを、変更のあるファイルとそれを含むフォルダーだけに絞って開く。新しい窓にも開いている窓にも効き、保存値は変えない。git 管理外では全件を表示し、CLI が標準エラーへ警告する（終了コード 0）。
+
+あわせて、新しい窓で --compare を併用すると絞り込む前の全件が見えうる不具合を、比較基準を最初の一覧取得より先に入れる形（CLIDisplayOverrides.seed）で直した。この修正の根拠は自動テストで、実機では修正前後の差を見分けられなかった。
+
+README の日英、配布サイト、docs/dev、ADR 0002 を更新した。
+<!-- SECTION:FINAL_SUMMARY:END -->
