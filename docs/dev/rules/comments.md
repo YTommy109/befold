@@ -100,7 +100,7 @@ guard let jsonData = try? JSONEncoder().encode(content) else { return }
 - **テスト内のブロックコメント**: Arrange / Act / Assert や前提条件を日本語コメントで区切る
 
 ```swift
-@Test(.timeLimit(.minutes(1)))
+@Test(testTimeLimit())
 func detectsAtomicSave() async throws {
     let tmp = try TempDir()
     defer { withExtendedLifetime(tmp) {} }

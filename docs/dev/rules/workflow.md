@@ -10,11 +10,11 @@
 ```bash
 cd BefoldApp
 swift build                  # ビルド（SwiftLint も実行される）
-swift test                   # テスト（要 Xcode.app）
+swift test                   # テスト（要 Xcode.app。完了前の確認は「品質チェック手順」に従う）
 xcodegen generate            # .xcodeproj を再生成
 xcodebuild build -scheme befold  # Xcode ビルド（要 Xcode.app）
 npx jest                     # viewer 用 JS（viewer-src/）のテスト
-npm run lint:viewer          # viewer-src/ の ESLint（未定義参照の検出）
+npm run lint                 # viewer-src/ とテストの Oxlint（type-aware）
 npm run typecheck:viewer     # viewer-src/ の型検査（tsc --noEmit、対象は .ts のみ）
 npm run build:viewer         # viewer-src/ → BefoldKit/Resources/viewer-bundle.js
 npm run check:viewer-bundle  # コミット済みバンドルとソースのズレを検出
@@ -50,7 +50,8 @@ type の選択:
 
 1. **SwiftFormat**: `swift package plugin --allow-writing-to-package-directory swiftformat`
 2. **Swift ビルド + SwiftLint**: `swift build`（SwiftLint はビルド時に自動実行）
-3. **Swift テスト**: `swift test`
+3. **Swift テスト**: `swift test --filter` で、テストターゲットごとに別プロセスで回す
+   （コマンドは `.claude/commands/check.md`、理由は `.claude/CLAUDE.md` のテスト規約）
 4. **JS テスト**: `npx jest`
 
 - **テスト結果をパイプ越しに判定しない**。`swift test | tail -80` の終了コードは `tail` のもので、

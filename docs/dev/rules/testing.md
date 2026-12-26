@@ -2,7 +2,7 @@
 
 <!-- derived-from ../coding_rule.md -->
 
-Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-src/` の viewer 用 TypeScript）のテスト規約。
+Swift Testing（`befoldTests` / `befoldWebKitTests` / `befoldPDFTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-src/` の viewer 用 TypeScript）のテスト規約。
 コメント規約は [`./comments.md`](./comments.md) を参照（プロダクト/テスト共通）。
 全体の位置づけは [`../coding_rule.md`](../coding_rule.md) を参照。
 
@@ -70,7 +70,7 @@ Swift Testing（`befoldTests` / `befoldCLITests`）と Jest（`BefoldApp/viewer-
 以下の関心は必ず `BefoldTestSupport` ターゲットの共有ヘルパーで満たす。テストファイル内での自作は違反:
 
 `BefoldTestSupport` はすべてのテストターゲットから参照する単一情報源で、
-依存は Foundation・Testing・BefoldKit（プラットフォーム非依存）に限る（GUI 本体 `befold` や
+依存は Foundation・Testing・BefoldCore（プラットフォーム非依存）に限る（GUI 本体 `befold` や
 `BefoldRenderKit` を引き込まないため）。`befold` を要る補助（窓のフィクスチャなど）は
 SPM の制約でここに置けず、`befoldTests` の中だけで使う（TASK-948.3）。
 使う側のファイルには `import BefoldTestSupport` を書く。
@@ -124,7 +124,7 @@ SPM の制約でここに置けず、`befoldTests` の中だけで使う（TASK-
   置き場は `RealViewPlacementGuardTests` が見る。名前に Integration を付ける規則とは別の軸で、
   実 FS を使う `〜IntegrationTests` は `befoldTests` に置いてよい
 - **実ネットワークに到達するテストは書かない**。HTTP は `URLProtocol` スタブか
-  モック Fetcher（`ReleaseFetching` 実装）を使う
+  注入したモックを使う
 - **モデル状態しか見ないテストで `NSWindow` + `WKWebView` をフル構築しない**。検証したいのが
   値として観測できるモデル状態の変化であれば、注入シーム（ビュー生成クロージャ、
   `directoryLister` のような列挙クロージャ等）がある限りそれ経由で unit 化する。
@@ -291,7 +291,6 @@ func togglePersistsAcrossInstances(_ property: BoolProperty) {
 検証できない部分」であって、**型やファイル単位で免除されるわけではない**。
 
 - WebView / GUI 層のうち、描画・レイアウト・ジェスチャ配線・WKWebView 統合など: 手動チェック
-- `viewer.html` 内の DOM 操作ロジック: 手動チェック
 
 ### SwiftUI View に純粋ロジックが同居する場合の判断基準
 
@@ -318,7 +317,7 @@ SwiftUI View（`FileListView` 等）でも、次の性質をすべて満たす�
 
 - `.serialized` を付ける理由をスイート直前にコメントで書く。「たまたま同じファイルにある」
   ではなく「プロセス全体の基準線（fd 数・スレッド数など）を汚しうるから」のように、
-  何を守るための直列化かを説明する（実例: `GitCommandRunnerTests`）
+  何を守るための直列化かを説明する
 - **落とし穴**: `.serialized` はそのスイート内しか直列化しない。「基準線を計測するテスト」と
   「基準線に影響する資源を生成するテスト」を別スイートへ分けると、後者は並列実行される
   ラウンドに乗り、前者が偽陰性（本来落ちるべきが通る）になる。スイートを分割するときは
@@ -330,7 +329,7 @@ SwiftUI View（`FileListView` 等）でも、次の性質をすべて満たす�
 ### 待機ループは必ず上限つきにし、超過時に `Issue.record` で失敗させる
 
 - `while` + `Task.yield()` の自作 busy-yield は、対象のフラグが回帰で降りなくなったとき
-  上限なしでは CI のタイムリミット（現行 120 秒）まで実行を占有し続ける
+  上限なしでは `.timeLimit` やジョブの制限時間で打ち切られるまで実行を占有し続ける
 - 上限つきの待機は共有ヘルパー `waitUntil(timeout:_:)` を使う（既出、[共有テストヘルパー](#共有テストヘルパーbefoldtestsupport)節）。
   自作する場合も同じ扱い（タイムアウト時に `Issue.record` で失敗させる）にする
 - 非同期スイートには `.timeLimit` を付ける（既出）

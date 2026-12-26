@@ -98,7 +98,6 @@ backlog task edit $ARGUMENTS --final-summary "..." -s Done
 - 構成図・モジュールツリー・コンポーネント一覧に出てくる型を追加・削除・改名した
 - 型の責務や、型どうしの依存の向きを変えた
 - 永続化キー・表示モード・ウィンドウ状態など、文書に列挙されている値の集合を変えた
-- FeatureGate を新設・撤去した
 
 ```bash
 # 触った型が現在仕様に載っているかを確認する
@@ -110,7 +109,7 @@ rg -n '<型名>' docs/dev/native-app-design.md docs/dev/file-type-display.md doc
 黙って飛ばすと、次に読む人には「反映漏れ」と区別が付かない。
 
 不可逆な設計判断（他の選択肢を潰す判断）を下したなら、あわせて
-`backlog decision create` で ADR に残す。
+ADR の本文を `docs/adr/` に書き、`backlog decision create` で要約を残す。
 
 文書を更新したら、書いた文と変えた文を `yomiyasu:yomiyasu` スキルで推敲する
 （範囲と結果の扱いは `.claude/rules/docs.md`）。

@@ -17,11 +17,10 @@ paths:
 - **ルールを個別に無効化するときは必ず理由を書く。** 理由の無い無効化は、次に
   そのルールが必要になったときに「意図して外したのか、たまたま鳴って外したのか」を
   区別できなくする。設定ファイル内の既存の無効化はすべて理由つきになっている
-- **`viewer-src/` は全モジュールが TypeScript（TASK-499）。** TASK-498 で入れていた
-  暫定緩和の override は撤去済みで、`BefoldApp/.oxlintrc.json` に残る**緩和**は
+- **`viewer-src/` は全モジュールが TypeScript。** `BefoldApp/.oxlintrc.json` の**緩和**は
   `no-underscore-dangle`（`_mmd` 接頭辞が Swift との契約）と
   `prefer-query-selector`（`getElementById` は意図した選択）の 2 つだけ。
-  どちらも移行と無関係な恒久的な選択で、TS 化しても消えない。
+  どちらも恒久的な選択である。
   `viewer-src/**` にはもう 1 つ override があるが、そちらは緩和ではなく
   **type-aware ルールの再有効化**（TASK-508。下の `no-unsafe-*` の項を参照）
 - **`site/` と `BefoldApp/` の両方で型情報を使う lint（`oxlint --type-aware`）を回している。**
