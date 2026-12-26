@@ -21,7 +21,7 @@ tools: Read, Grep, Glob, Bash
 
 ## レビュー対象
 
-引数がなければ `git diff --name-only main...HEAD` の差分のうち、以下に該当するものを対象にする。
+引数がなければ `git diff --name-only origin/main...HEAD` の差分のうち、以下に該当するものを対象にする。
 差分が UI に無関係なら「対象なし」と報告して終える。
 
 - `BefoldApp/befold/Viewer/` 配下の SwiftUI View

@@ -27,7 +27,7 @@ tools: Read, Grep, Glob, Bash
 
 ## レビュー対象
 
-引数がなければ `git diff --name-only main...HEAD` の Swift ファイルを対象にします。
+引数がなければ `git diff --name-only origin/main...HEAD` の Swift ファイルを対象にします。
 Swift の型定義に触れていない差分なら「対象なし」と報告して終えます。
 
 対象ファイルごとに、まず所属する型グループの現状を測ってください。
