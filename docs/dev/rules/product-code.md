@@ -16,10 +16,10 @@ SPM Build Tool Plugin として組み込み済み。`swift build` 時に自動�
 
 | ルール | warning | error | 用途 |
 |--------|---------|-------|------|
-| `cyclomatic_complexity` | 10 | 20 | 循環的複雑度 |
-| `function_body_length` | 50行 | 100行 | 関数の行数制限 |
+| `cyclomatic_complexity` | 8 | 10 | 循環的複雑度 |
+| `function_body_length` | 40行 | 60行 | 関数の行数制限 |
 | `file_length` | 350行（テストは 400 行） | 1000行 | ファイルの行数制限 |
-| `type_body_length` | 250行 | 350行 | クラス/構造体の行数制限 |
+| `type_body_length` | 200行 | 250行 | クラス/構造体の行数制限 |
 | `line_length` | 120文字 | 200文字 | 行長制限 |
 
 設定ファイル: `.swiftlint.yml`
@@ -84,7 +84,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
   - `final` / `private(set)` / 値型 enum の `Sendable`
   - イニシャライザの依存注入方針（共有インスタンスはデフォルトなし必須パラメータ）
   「新規型だから規約を思い出しながら書く」のではなく「姉妹型の準拠状況を写経して差分ゼロに
-  する」ことで、`///` 完備の姉妹型（`SourceModeStore`）がありながら新規型（`ScrollPositionStore`）で
+  する」ことで、`///` 完備の姉妹型（旧 `SourceModeStore`）がありながら新規型（旧 `ScrollPositionStore`）で
   `///` が丸ごと欠落する、といった逸脱を防ぐ
 
 ### 命名規約
@@ -103,8 +103,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 - **純粋関数抽出**: メソッドが「状態の計算」と「状態の適用（副作用）」を混在させている場合、
   計算部分を戻り値を返す純粋関数に切り出し、呼び出し元で結果を適用する。
   テスタビリティが向上し、同じ計算ロジックを複数の経路で再利用できる
-  （例: `OneShotRenderer.render(from:url:fileType:)` → `OneShotRender` を返す純粋関数、
-  `performZoom(directHTML:script:)` → 変換関数を引数で受け取り 3 アクションの重複を解消）
+  （例: `OneShotRenderer.render(from:url:fileType:)` → `OneShotRender` を返す純粋関数）
 - **既存経路が守っていた不変条件を跨ぐ最適化・ショートカット・強制分割を足すときは、
   その経路が保証していた不変条件を全部列挙し、新経路が全部を保存することを確認する**。
   「今回の動機になった 1 つの不変条件」だけを見て入れたショートカットが、同時に成り立って
@@ -164,7 +163,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
     いずれも 0 個。上に挙げた「関心の同居」を測る指標がそもそも存在せず、残る軸は
     「どのメニューか」という並列分類だけ
   - `Foo+Bar.swift` は `Foo` グループへ畳まれるので、`+EditMenu.swift` 等へ切っても合算は
-    1 行も減らない。緩むのは SwiftLint の `type_body_length` の方であって、グループ 400 ではない
+    1 行も減らない。緩むのは SwiftLint の `type_body_length` の方であって、型グループの上限ではない
   - 別の型名へ出すと、配布サイトのショートカット検証が読む `MainMenuBuilder*.swift` の glob
     （`site/vitest.config.ts` と `.github/workflows/site.yml` の paths）から外れる。同時に
     site 側も作り直さない限り、実装とページの突き合わせが片側だけ欠ける
@@ -215,7 +214,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
 | JS → Swift のメッセージ名・ペイロードキー | `ViewerBridgeMessage`（ハンドラ登録とルーティングの双方をここから導出する） |
 | シェルのシングルクォートエスケープ | `String.shellQuoted`（`ShellQuoting.swift`） |
 | ズーム上下限・ステップ | `ZoomStore.minZoom` / `maxZoom` / `zoomStep` |
-| 不可視ファイル表示の共有状態 | `HiddenFilesPreference` インスタンス（AppDelegate が生成した 1 個を全ウィンドウで共有） |
+| 不可視ファイル表示など、サイドバー表示の既定値 | `SidebarDisplayDefaults`（`AppStores` が 1 個持つ。次に開く窓の出発点であり、開いている窓の現在値は窓ごとの `FileListModel` が持つ） |
 | 拡張子→FileType のマッピング | `FileType.typeByExtension`（`init(url:)` と `allExtensions` の双方がここから導出。拡張子追加は辞書への 1 行追加で完結する） |
 | BOM 検出（バイトパターン→エンコーディング） | `TextEncoding.detectBOM(_:)`（`decodeText` / `detectEncoding`（内部の `detectEncodingAndDecode` 経由）と `DefaultFileReader.isBinary` の双方がここに委譲） |
 | テキスト復号（BOM / UTF-16 / UTF-8 / レガシーエンコーディング） | `TextEncoding.decodeText(_:)` / `detectAndDecodeText(_:)`（`DefaultFileReader.readString` と `NormalizedTextCache.init(data:)` の双方がここに委譲。行チャンク読み込みを担う `StringChunkReader` は `NormalizedTextCache` が復号済みの文字列を読むだけで、自前のエンコーディング判定は行わない） |
@@ -243,8 +242,8 @@ swift package plugin --allow-writing-to-package-directory swiftformat
     たとえば「`AppVersion.current` == `AppVersion.current`」や、Swift 側の定数同士を比較する
     テストは、相手（`project.yml` の `MARKETING_VERSION`）が食い違ってもグリーンのままで、
     ドリフトを一切検知できない。テストは**必ず相手側ファイルをパース・読み取りして比較する**
-    こと（`viewer-bundle.js` のソースを読んで数値リテラルを照合する `ViewerBridgeTests.zoomRangeMatchesZoomStore`
-    の流儀）。
+    こと（`viewer-bundle.js` を読んで `HEADING_LEVELS` を照合する
+    `ViewerJumpLevelContractTests` の流儀）。
   - セルフチェック指標: 「相手側の値を書き換えたらこのテストは落ちるか？」を自問する。
     落ちないならトートロジーであり、検証になっていない。
   （`AppVersion.current` と `MARKETING_VERSION` の二重定義で、project.yml 側の相互参照コメントが
@@ -288,18 +287,18 @@ swift package plugin --allow-writing-to-package-directory swiftformat
   どの具象インスタンスでも観測結果が等価な（＝呼び出し側が横断的に状態を共有しない）依存なので、
   デフォルトに具象を置いてよい
 - **単一の共有インスタンスであることが不変条件の依存には、値を生成するデフォルトを付けない**。
-  複数の所有者がその状態を横断的に観測する依存（例: `ZoomStore`、`HiddenFilesPreference` の
-  ように「全ウィンドウが同じ 1 個を共有する」もの）は、デフォルトで `HiddenFilesPreference()` のような
+  複数の所有者がその状態を横断的に観測する依存（例: `ZoomStore`、`DiffDisplayPreference` の
+  ように「全ウィンドウが同じ 1 個を共有する」もの）は、デフォルトで `DiffDisplayPreference(...)` のような
   新規インスタンスを生成すると、本番で注入を書き忘れたときに「共有されていない別個体」が
   静かに生まれ、単一情報源の不変条件を破る。この種の依存は **`ZoomStore` の流儀に倣い、
   デフォルトなしの必須パラメータ**にして注入を強制するのが原則
-  - NG: `hiddenFilesPreference: HiddenFilesPreference = HiddenFilesPreference()`（共有前提なのに
+  - NG: `diffDisplayPreference: DiffDisplayPreference = DiffDisplayPreference(...)`（共有前提なのに
     新規個体を生成するデフォルト）
   - OK: `zoomStore: ZoomStore`（必須パラメータ。AppDelegate が生成した 1 個を全経路へ注入）
 - テスト簡便化のためどうしても共有依存にデフォルトを残す場合は、**必須ではなく例外**と位置づけ、
   イニシャライザの `///` に「本番では必ず共有インスタンスを注入すること／このデフォルトは
-  当該依存に無関心なテスト専用」を明記する（`ViewerWindowController` / `ViewerWindowManager` の
-  `hiddenFilesPreference` の注記が現行の実例）。この注記は任意のドキュメントではなく**必須**とする
+  当該依存に無関心なテスト専用」を明記する。
+  この注記は任意のドキュメントではなく**必須**とする
 
 ### AppKit / SwiftUI 混在ルール
 
@@ -324,7 +323,7 @@ swift package plugin --allow-writing-to-package-directory swiftformat
     スクリプト定数の追加とテスト行の追加をワンセットにする（新スクリプトが参照する
     `_mmdScrollTarget` の存在チェックがテストから漏れていた実例）
 - JS に渡す文字列は `JSONEncoder` でエスケープする（XSS 防止）
-- コンテンツ差分チェック（`lastRenderedContentRevision`）で不要な再描画を防ぐ
+- コンテンツ差分チェック（`RenderedStateMirror` の `contentRevision`）で不要な再描画を防ぐ
 - 複数のフラグを必ずセットで倒す状態遷移（例: 直接 HTML モード解除）は専用メソッドに
   集約し、不変条件を `///` に明記する（呼び出し側での部分リセットを禁じる）
 

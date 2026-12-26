@@ -4,7 +4,7 @@ import Foundation
 ///
 /// 値は highlight.js の言語名（`FileType.codeLanguage` が返すもの）。
 /// **この集合は Swift 側でメニューを塞ぐためだけに持つ**。実際にどの行を定義と
-/// みなすかは viewer 側の `DEFINITION_PATTERNS`（viewer-src/jump-providers.ts）が
+/// みなすかは viewer 側の `DEFINITION_PATTERNS`（viewer-src/jump-function-provider.ts）が
 /// 持っており、Swift はその中身を知らない。
 ///
 /// 同じ集合が Swift と JS の 2 箇所に存在するため、片方だけ増やしても何も

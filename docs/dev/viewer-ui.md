@@ -304,14 +304,16 @@ stable ビルドを含むすべてのビルドで使える（開発中機能の�
   変更ブロックは全数そろっている（差分の表は `setDiff` で渡った全文から組み、
   `appendChunk` は追記をスキップする）
 
-### 定義（TASK-485.4 / backlog decision-12）
+### 定義（TASK-485.4）
+
+<!-- constrained-by ../adr/0015-definition-jump-detection.md -->
 
 ソースコード表示で関数・型の定義行を拾う。対応言語は swift / python / javascript /
 typescript / go / rust / java / kotlin の 8 つで（TASK-485.24）、**非対応言語ではメニュー項目が押す前からグレーアウトする**。
 
-判定は 2 つの役に分けてある。
+判定は 2 つの役に分けてある（[ADR 0015](../adr/0015-definition-jump-detection.md)）。
 
-- **「この行は定義か」**: 言語別の行テキスト正規表現（`viewer-src/jump-providers.ts` の
+- **「この行は定義か」**: 言語別の行テキスト正規表現（`viewer-src/jump-function-provider.ts` の
   `DEFINITION_PATTERNS`、行あたり 1 本へ結合）
 - **「その行は本当にコードか」**: highlight.js のスパン（`.hljs-comment` /
   `.hljs-string`）が決める
@@ -551,7 +553,7 @@ CSV/TSV・HTML・SVG・定義ジャンプ未対応の言語など）には、目
 - **対応付け**: 「どの削除行とどの追加行が同じ行の変更か」は `pairDiffLines` だけが決める。
   インラインと左右分割がこの 1 本を共有するので、**レイアウトを切り替えても強調は変わらない**
 - **構文ハイライトとの重なり**: 強調はテキストの実行部だけを包み、hljs が出した `<span>` は
-  1 つも分割しない。`jump-providers.ts` が「その行はコメント・文字列の中か」を
+  1 つも分割しない。`jump-function-provider.ts` が「その行はコメント・文字列の中か」を
   `hljs-comment` / `hljs-string` の**存在**で決めているため、分割すると誤判定になる
 - **計算する場所**: Swift ではなく `viewer-src/diff-words.ts`。ブリッジは生の unified diff
   文字列を渡す契約（`BefoldKit/ViewerRenderOptions.swift` の `diff`）で、構造化データへ変えると

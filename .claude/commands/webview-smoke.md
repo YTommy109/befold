@@ -22,6 +22,7 @@ swift scripts/webview-smoke.swift
    ネイティブ側の `RemoteLoadBlocker`。file:// 読み込みでは CSP の `img-src` は効かない）
 7. Markdown 内の data: iframe が DOMPurify または CSP でブロックされる
 8. 印刷・PDF 保存で全文が出る
+9. CSV（大きいものを含む）と Markdown の差分表示が描画される
 
 markdown-it / highlight.js / DOMPurify はバンドル同梱でグローバルに出ないため、
 「読み込めたか」ではなく**描画結果**で確認している（TASK-432.5）。
