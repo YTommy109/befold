@@ -19,6 +19,8 @@
 #   出力先の既定は "${TMPDIR:-/tmp}/befold-git-demo/lru-cache"。
 #   既存ディレクトリは毎回消して作り直す（撮影のたびに同じ状態にするため）。
 #   生成したパスを標準出力へ 1 行で返す。
+#   LRU_CACHE_DIR を渡すと、LRUCache.swift をそこの LRUCache.before.swift / LRUCache.after.swift に
+#   差し替える（紹介動画では、変更箇所が離れた長いファイルが要る。scripts/review-video/）。
 set -euo pipefail
 
 target="${1:-${TMPDIR:-/tmp}/befold-git-demo/lru-cache}"
@@ -219,6 +221,8 @@ EOF
     done
 } > docs/benchmark-runs.csv
 
+[ -z "${LRU_CACHE_DIR:-}" ] || cp "$LRU_CACHE_DIR/LRUCache.before.swift" Sources/LRUCache.swift
+
 git add -A
 git commit -qm "Add LRU cache"
 
@@ -336,6 +340,8 @@ LRU,256,20000,17780,2220,0.889
 LFU,64,1000,674,326,0.674
 LFU,128,10000,7981,2019,0.798
 EOF
+
+[ -z "${LRU_CACHE_DIR:-}" ] || cp "$LRU_CACHE_DIR/LRUCache.after.swift" Sources/LRUCache.swift
 
 git commit -qam "Make the eviction policy pluggable"
 
