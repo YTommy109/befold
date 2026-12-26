@@ -10,8 +10,12 @@
 
 2. **Swift テスト**
 
+   テストターゲットごとに別プロセスで回す（CI と同じ。理由は `.claude/CLAUDE.md` のテスト規約）。
+
    ```bash
-   (cd BefoldApp && swift test)
+   for t in befoldTests befoldWebKitTests befoldPDFTests befoldCLITests; do
+     (cd BefoldApp && swift test --filter "^$t\\.") || echo "失敗: $t"
+   done
    ```
 
 3. **JS テスト・lint・バンドル整合**（viewer-src/ / viewer.html 用）

@@ -21,17 +21,25 @@
 同一バンドル ID の `/Applications/befold.app` へ吸われる（どちらも古いメニューを観測して
 誤った結論を出す）。
 
+先に、動作中の befold が無いことを確かめる。何か出たら自分では終了させず、ユーザーへ終了を頼む
+（自分が起動したものだけは `kill <PID>` で止めてよい）。`pkill` や `killall` は、
+インストール版まで終了するので使わない。
+
+```bash
+ps -axo pid=,comm= | grep 'befold.app/Contents/MacOS/befold$'
+```
+
 ```bash
 ROOT=$(git rev-parse --show-toplevel)
 APP="$ROOT/BefoldApp/.build/xcode/Build/Products/Debug/befold.app"
-pkill -x befold; sleep 1
 mkdir -p "$ROOT/.tmp" && printf '# menu-audit\n\n本文\n' > "$ROOT/.tmp/menu-audit.md"
 open -a "$APP" "$ROOT/.tmp/menu-audit.md"; sleep 6
-# 起動したのが意図したバンドルかを確認する
-ps -eo pid,args | rg "befold.app/Contents/MacOS/befold" | rg -v rg
+# 起動したのが意図したバンドルかを確認し、PID を控える
+ps -axo pid=,comm= | grep 'befold.app/Contents/MacOS/befold$'
 ```
 
-`/Applications/...` が出たら別バンドルなので、`pkill` して `$APP` を直接指定し直す。
+`$APP` の配下でないパスが出たら別バンドルなので、そのまま測らない。いま起動したその PID だけを
+`kill` し、`$APP` を直接指定し直す。
 
 ### 2. メニューをダンプする
 
@@ -85,8 +93,10 @@ EOF
 
 ### 4. 片付ける
 
+1 で控えた PID だけを止める。
+
 ```bash
-pkill -x befold; rm -f "$(git rev-parse --show-toplevel)/.tmp/menu-audit.md"
+kill <PID>; rm -f "$(git rev-parse --show-toplevel)/.tmp/menu-audit.md"
 ```
 
 ## 報告
