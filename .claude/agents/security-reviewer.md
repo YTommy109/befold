@@ -12,7 +12,7 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 - 配布物は Developer ID 署名 + 公証済み（`.github/workflows/release.yml`）。App Sandbox は無効
   （`befold/befold.entitlements` が空）。
 - 自動アップデートは Sparkle 2。`AppUpdaterController`（`SPUStandardUpdaterController` を保持）が
-  `UpdateChannel.feedURLString` の appcast（配布サイト Worker が GitHub の appcast をプロキシ）を読み、
+  `UpdateChannel.feedURLString` の appcast（配布サイトの Worker が R2 から返し、R2 に無いときだけ GitHub から取得する）を読み、
   Info.plist の `SUPublicEDKey` で EdDSA 署名を検証する。ここが破られると全ユーザーへの
   任意コード実行に直結する。
 
@@ -32,7 +32,7 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch
 
 1. **アップデートの真正性**: EdDSA 署名検証（`SUPublicEDKey`）を無効化・迂回する変更が無いか。
    フィード URL（`UpdateChannel` / `AppUpdaterController.feedURLString(for:)`）が https と想定ホストに固定されているか。
-2. **フィード経路**: appcast をプロキシする配布サイト（`site/`）側で、appcast の中身やダウンロード URL を差し替えられる経路ができていないか。
+2. **フィード経路**: appcast を R2（無ければ GitHub）から返す配布サイト（`site/`）側で、appcast の中身やダウンロード URL を差し替えられる経路ができていないか。
 3. **ダウングレード**: チャンネル切替（stable / develop）で古い版を掴ませられないか。
 4. **WKWebView**: `allowingReadAccessTo` の範囲、`evaluateJavaScript` に渡す文字列の
    エスケープ（`JSONEncoder`）、ScriptMessageHandler の入力検証、CSP の有無と内容、

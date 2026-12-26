@@ -1,8 +1,8 @@
 # /webview-smoke — WKWebView スモークテスト
 
-テスト規約で WebView / GUI 層は自動テスト対象外だが、CSP や `viewer.html` を
-触ったときの回帰は `scripts/webview-smoke.swift` で自動確認できる。実アプリと
-同じ `loadFileURL(allowingReadAccessTo:)` 経路で viewer.html を読み込み、GUI を
+CSP や `viewer.html` を触ったときの回帰を `scripts/webview-smoke.swift` で確かめる
+（`befoldWebKitTests` の自動テストとは別に回す）。実アプリと同じ
+`loadFileURL(allowingReadAccessTo:)` 経路で viewer.html を読み込み、GUI を
 目視せずに以下を検証する。
 
 ## 実行
