@@ -12,6 +12,15 @@ struct SidebarHeaderControl: Equatable {
         case filter
         /// ソート順・不可視ファイルを畳んだオーバーフローメニュー。
         case overflow
+
+        /// 同じ操作をするメニュー項目。ツールチップのショートカットを引く。
+        var command: ButtonCommand? {
+            switch self {
+            case .layoutMode: .sidebarTreeLayout
+            case .changedFilesOnly: .changedFilesOnly
+            case .filter, .overflow: nil
+            }
+        }
     }
 
     let kind: Kind
