@@ -44,7 +44,8 @@ final class HostedPanelPresenter {
             numberPreference: stores.csvNumberFormatPreference,
             onNumberChange: { [weak windowManager] in
                 windowManager?.display.applyCsvNumberFormatToAllWindows()
-            }
+            },
+            shortcutHintPreference: stores.shortcutHintPreference
         )
         return HostedPanelWindowController(
             rootView: view,

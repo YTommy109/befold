@@ -49,6 +49,7 @@ extension ViewerToolbarController {
                 systemImage: symbol,
                 accessibilityLabel: label,
                 primaryOffset: offset,
+                onClick: { [weak self] in self?.historyButtonClicked(by: offset) },
                 onNavigate: { [weak self] offset in self?.host?.navigateHistory(by: offset) }
             )
         case .modeSegments:

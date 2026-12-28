@@ -50,6 +50,7 @@ struct ViewerWindowKindTests {
         #expect(!kind.isRestorable)
         #expect(!kind.recordsUsageHistory)
         #expect(!kind.acceptsReopen)
+        #expect(!kind.showsShortcutHint)
     }
 }
 

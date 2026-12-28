@@ -28,8 +28,8 @@ extension ViewerToolbarController {
         } else {
             button.updateState(isEnabled: history.canGoForward, entries: history.forwardEntries())
         }
-        let label = String(localized: isBack ? "toolbar.back" : "toolbar.forward", bundle: .l10n)
-        item.toolTip = (isBack ? ButtonCommand.back : .forward).tooltip(label)
+        let command: ButtonCommand = isBack ? .back : .forward
+        item.toolTip = host.toolbarTitle(of: command).map { command.tooltip($0) }
     }
 
     /// モード切替セグメントの選択状態・有効/無効を現在のファイル種別に合わせて反映する。
@@ -40,18 +40,17 @@ extension ViewerToolbarController {
         guard let host, let segmentedControl = item.view as? NSSegmentedControl else { return }
         for (index, side) in ModeSegments.all.enumerated() {
             segmentedControl.setEnabled(host.canSelect(side), forSegment: index)
-            let label = String(localized: ModeSegments.labelKey(for: side), bundle: .l10n)
-            let command: ButtonCommand = side.isSourceMode ? .source : .rendered
-            segmentedControl.setToolTip(command.tooltip(label), forSegment: index)
+            let command = ModeSegments.command(for: side)
+            segmentedControl.setToolTip(host.toolbarTitle(of: command).map { command.tooltip($0) }, forSegment: index)
         }
         segmentedControl.selectedSegment = ModeSegments.index(for: host.effectiveDisplayMode)
     }
 
     /// 差分ボタンの有効/無効・オンオフ表示・ツールチップを反映する。
     func applyDiffState(to item: NSToolbarItem) {
-        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        guard let host, let label = host.toolbarTitle(of: .diff), let control = item.view as? NSSegmentedControl
+        else { return }
         let isShown = host.effectiveDisplayMode.showsDiff
-        let label = ViewerCommandTitles.diff(isShown: isShown)
         control.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
         control.setAccessibilityLabel(label)
         ToolbarSegmentControls.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
@@ -69,12 +68,13 @@ extension ViewerToolbarController {
             symbol: Self.diffLayoutSymbol,
             isOn: host.isDiffLayoutSideBySide
         )
-        item.toolTip = ButtonCommand.diffLayout.tooltip(item.label)
+        item.toolTip = host.toolbarTitle(of: .diffLayout).map { ButtonCommand.diffLayout.tooltip($0) }
     }
 
     /// 行番号アイテムの有効/無効・オンオフ表示・ツールチップを現在の表示状態に合わせて反映する。
     func applyLineNumbersState(to item: NSToolbarItem) {
-        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        guard let host, let label = host.toolbarTitle(of: .lineNumbers), let control = item.view as? NSSegmentedControl
+        else { return }
         let canToggle = host.capabilities.canToggleLineNumbers
         control.isEnabled = canToggle
         // 設定はレンダリング表示中も残るが、行番号を出せない間はオンに見せない(押せないのに選択中に見える)。
@@ -83,7 +83,6 @@ extension ViewerToolbarController {
             symbol: "list.number",
             isOn: canToggle && host.store.showLineNumbers
         )
-        let label = ViewerCommandTitles.lineNumbers(isShown: host.store.showLineNumbers)
         item.toolTip = ButtonCommand.lineNumbers.tooltip(label)
         control.setAccessibilityLabel(label)
         item.menuFormRepresentation?.title = label
@@ -92,10 +91,10 @@ extension ViewerToolbarController {
     /// ブックマークアイテムのアイコン(bookmark/bookmark.fill)・選択表示・ツールチップを
     /// 現在ファイルのブックマーク状態に合わせて反映する。
     func applyBookmarkState(to item: NSToolbarItem) {
-        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        guard let host, let label = host.toolbarTitle(of: .bookmark), let control = item.view as? NSSegmentedControl
+        else { return }
         control.isEnabled = host.capabilities.canBookmark
         let isBookmarked = host.isBookmarked
-        let label = ViewerCommandTitles.bookmark(isBookmarked: isBookmarked)
         control.setAccessibilityLabel(label)
         ToolbarSegmentControls.setToggleSegment(
             control,

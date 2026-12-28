@@ -110,8 +110,12 @@ struct SidebarHeaderView: View {
     /// ヘッダーのボタン Kind → 動作の対応表。**ボタンの中に分岐を書かない**——
     /// ボタンを足したときに配線漏れが起きたかどうかを、この表のテスト
     /// (`SidebarDisplayChangeRoutingTests`)で測れる。テストから呼べるよう internal。
-    func selectControl(_ kind: SidebarHeaderControl.Kind) {
-        switch kind {
+    func selectControl(_ control: SidebarHeaderControl) {
+        // 機能名は操作で入れ替わるので、切り替える前に渡す。
+        if let command = control.kind.command {
+            delegate?.shortcutHint.buttonClicked(command, title: control.title)
+        }
+        switch control.kind {
         case .layoutMode: perform(.toggleLayoutMode)
         case .changedFilesOnly: perform(.toggleChangedFilesOnly)
         // 名前フィルターは delegate へ上げない。一覧の絞り込みは窓の一時状態で、

@@ -35,7 +35,10 @@ struct DocumentSurfaceLazyWebViewTests {
             pdfViewProxy: PDFViewProxy(),
             pdfPageIndicator: PDFPageIndicatorModel(pdfViewProxy: PDFViewProxy()),
             pdfActions: PDFSurfaceActions(onZoomChanged: { _ in }, onRotate: { _ in }),
-            diffDisplayPreference: DiffDisplayPreference(storage: storage)
+            diffDisplayPreference: DiffDisplayPreference(storage: storage),
+            shortcutHint: ShortcutHintModel(
+                preference: ShortcutHintPreference(storage: storage), isAllowed: true, mainMenu: { nil }
+            )
         )
     }
 

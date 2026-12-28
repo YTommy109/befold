@@ -75,10 +75,12 @@ struct SettingsViewSnapshotTests {
     }
 
     /// 地でない行が連続するかたまり(= テキストの行)の範囲を返す。
+    /// 上下の端の 1 行は数えない。中身の高さによって窓の縁がそこに濃く描かれ、文字の行と
+    /// 見分けられない(実測: 高さ 1174px で最下行の右端の画素だけが濃くなった / TASK-970)。
     private static func inkRowBands(in pixels: Pixels) -> [Range<Int>] {
         var bands: [Range<Int>] = []
         var start: Int?
-        for row in 0 ..< pixels.height {
+        for row in 1 ..< pixels.height - 1 {
             let hasInk = rowHasInk(in: pixels, row: row)
             if hasInk, start == nil {
                 start = row
@@ -88,7 +90,7 @@ struct SettingsViewSnapshotTests {
             }
         }
         if let began = start {
-            bands.append(began ..< pixels.height)
+            bands.append(began ..< pixels.height - 1)
         }
         return bands
     }
@@ -132,7 +134,8 @@ struct SettingsViewSnapshotTests {
                 preference: CodeFontPreference(storage: storage),
                 onChange: {},
                 numberPreference: numberPreference,
-                onNumberChange: {}
+                onNumberChange: {},
+                shortcutHintPreference: ShortcutHintPreference(storage: storage)
             ),
             title: "Settings",
             resizable: false,

@@ -27,6 +27,16 @@ enum ViewerCommandTitles {
             : String(localized: "menu.view.showDiff", bundle: .l10n)
     }
 
+    /// ツールバーの差分レイアウトのボタン。オン・オフで変わらない。
+    static var diffLayout: String {
+        String(localized: "menu.view.diffSideBySide", bundle: .l10n)
+    }
+
+    /// ツールバーの戻る / 進む。
+    static func history(isBack: Bool) -> String {
+        String(localized: isBack ? "toolbar.back" : "toolbar.forward", bundle: .l10n)
+    }
+
     /// View > ソース表示。ソース表示中なら「レンダリング表示へ」、それ以外なら「ソース表示へ」。
     static func sourceView(isSourceMode: Bool) -> String {
         isSourceMode

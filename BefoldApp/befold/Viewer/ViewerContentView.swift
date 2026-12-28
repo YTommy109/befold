@@ -46,6 +46,8 @@ struct ViewerContentView: View {
     let pdfActions: PDFSurfaceActions
     /// 差分のレイアウト設定。全ウィンドウ共有(差分を出すかどうかは store の表示モードが持つ)。
     let diffDisplayPreference: DiffDisplayPreference
+    /// 押したボタンのショートカット表示。
+    let shortcutHint: ShortcutHintModel
 
     /// プレビューエリアが表示すべき対象。サイドバーの選択からは導かない(ADR 0013)。
     private var previewTarget: PreviewTarget {
@@ -76,7 +78,8 @@ struct ViewerContentView: View {
                 pdfViewProxy: pdfViewProxy,
                 pdfPageIndicator: pdfPageIndicator,
                 pdfActions: pdfActions,
-                diffDisplayPreference: diffDisplayPreference
+                diffDisplayPreference: diffDisplayPreference,
+                shortcutHint: shortcutHint
             )
             .opacity(showsDocument ? 1 : 0)
             .accessibilityHidden(!showsDocument)
@@ -97,6 +100,9 @@ struct ViewerContentView: View {
             } else if previewTarget == .empty {
                 EmptyTabView()
             }
+
+            // フォルダー一覧や空タブでもサイドバーと履歴のボタンは押せるので、描画面の中ではなくここに重ねる。
+            ShortcutHintOverlay(model: shortcutHint)
         }
     }
 }

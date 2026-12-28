@@ -6,10 +6,10 @@ import Testing
 /// サイドバーヘッダーの表示切り替え 4 種が、注入クロージャではなく
 /// `FileListViewDelegate` を通って上位へ届くことの担保(TASK-586 / TASK-590)。
 ///
-/// GUI 層は自動テスト対象外なので、ボタンそのものは押せない。ボタンが発行する Kind を
+/// GUI 層は自動テスト対象外なので、ボタンそのものは押せない。ボタンが発行する記述を
 /// 受ける `SidebarHeaderView.selectControl(_:)` を直接呼び、**Kind →
 /// `SidebarDisplayChange` の対応表ごと** delegate に届く値で固定する。対応を入れ替えると
-/// 落ちる。テストが通らないのは SwiftUI `Button` の中の `onSelectControl(control.kind)`
+/// 落ちる。テストが通らないのは SwiftUI `Button` の中の `onSelectControl(control)`
 /// 1 行だけで、そこに判断は無い。
 ///
 /// ⋯ メニューの項目はここでは測らない(TASK-592)。項目が持つ `change` は
@@ -31,6 +31,10 @@ struct SidebarDisplayChangeRoutingTests {
         SidebarHeaderView(model: model ?? makeModel(), delegate: delegate)
     }
 
+    private func makeControl(_ kind: SidebarHeaderControl.Kind) -> SidebarHeaderControl {
+        SidebarHeaderControl(kind: kind, systemImage: "circle", helpKey: "sidebar.more", isAccented: false)
+    }
+
     @Test("ヘッダーのボタン Kind は対応する表示切り替えとして delegate へ届く", arguments: [
         (SidebarHeaderControl.Kind.layoutMode, SidebarDisplayChange.toggleLayoutMode),
         (SidebarHeaderControl.Kind.changedFilesOnly, SidebarDisplayChange.toggleChangedFilesOnly),
@@ -40,7 +44,7 @@ struct SidebarDisplayChangeRoutingTests {
         let spy = store.makeSpy()
         let header = makeHeader(delegate: spy)
 
-        header.selectControl(kind)
+        header.selectControl(makeControl(kind))
 
         #expect(spy.displayChanges == [expected])
     }
@@ -67,9 +71,9 @@ struct SidebarDisplayChangeRoutingTests {
         let model = makeModel()
         let header = makeHeader(model: model, delegate: spy)
 
-        header.selectControl(.filter)
+        header.selectControl(makeControl(.filter))
         #expect(model.transient.isFilterActive)
-        header.selectControl(.filter)
+        header.selectControl(makeControl(.filter))
         #expect(!model.transient.isFilterActive)
 
         #expect(spy.displayChanges.isEmpty)
@@ -82,7 +86,7 @@ struct SidebarDisplayChangeRoutingTests {
         let spy = store.makeSpy()
         let header = makeHeader(delegate: spy)
 
-        header.selectControl(.overflow)
+        header.selectControl(makeControl(.overflow))
 
         #expect(spy.displayChanges.isEmpty)
     }

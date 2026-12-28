@@ -46,6 +46,7 @@ struct ViewerWindowControllerFixture {
         gitFileIndex: any GitFileIndexing = DisabledGitFileIndex(),
         sidebarGit: (any SidebarGitReading)? = nil,
         documentRenderer: (any DocumentRendering)? = nil,
+        mainMenu: @escaping () -> NSMenu? = { nil },
         openFileElsewhere: @escaping (URL, OpenDisposition, NewTabPlacement, NSWindow?) -> Void = { _, _, _, _ in },
         externalOpener: @escaping (URL) -> Void = { _ in }
     ) {
@@ -65,7 +66,7 @@ struct ViewerWindowControllerFixture {
             shared: makeViewerWindowDependencies(
                 storage: storage, displayDefaults: displayDefaults,
                 diffDisplayPreference: diffDisplayPreference,
-                zoomStore: zoomStore, bookmarkStore: bookmarkStore
+                zoomStore: zoomStore, bookmarkStore: bookmarkStore, mainMenu: mainMenu
             ),
             diffLoader: diffLoader,
             gitFileIndex: gitFileIndex,

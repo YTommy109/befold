@@ -36,6 +36,10 @@ enum ModeSegments {
         side.isSourceMode ? "toolbar.mode.source" : "toolbar.mode.preview"
     }
 
+    static func command(for side: ViewerDisplayMode) -> ButtonCommand {
+        side.isSourceMode ? .source : .rendered
+    }
+
     /// View メニューの ⌘1 / ⌘2 の項目名のローカライズキー。
     static func menuLabelKey(for side: ViewerDisplayMode) -> String.LocalizationValue {
         side.isSourceMode ? "menu.view.showSource" : "menu.view.showRendered"

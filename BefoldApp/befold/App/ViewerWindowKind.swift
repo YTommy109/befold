@@ -62,6 +62,12 @@ enum ViewerWindowKind: Equatable {
         self == .viewer
     }
 
+    /// 押したボタンのショートカットを画面下部に出すか(TASK-970)。
+    /// スライド窓は人に見せている画面なので出さない。
+    var showsShortcutHint: Bool {
+        self == .viewer
+    }
+
     /// 保存された寸法がまだ無いときの既定サイズ。
     ///
     /// スライド窓だけ **16:9** にする(TASK-593.5)。映す先は画面共有(Zoom / Google Meet)か

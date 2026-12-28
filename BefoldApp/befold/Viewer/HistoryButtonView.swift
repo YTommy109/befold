@@ -3,20 +3,25 @@ import AppKit
 /// 戻る/進むのツールバーボタン。クリックで primary 移動(戻る/進む 1 段)、
 /// 長押し・右クリック・Cmd/Ctrl+クリックで履歴メニューをポップアップする。
 final class HistoryButtonView: NSButton {
-    /// クリック時に移動する履歴オフセット(-1=戻る / +1=進む)。
+    /// 履歴の向き(-1=戻る / +1=進む)。メニュー項目のオフセットの符号に使う。
     private var primaryOffset = -1
     /// 履歴メニューに表示するエントリ(現在位置に近い順)。
     private var entries: [HistoryEntry] = []
+    /// クリックで 1 段移動する。履歴メニューの選択(`onNavigate`)とは分ける。
+    private var onClick: (() -> Void)?
+    /// 履歴メニューで選んだ項目へ移動する。
     private var onNavigate: ((Int) -> Void)?
 
     convenience init(
         systemImage: String,
         accessibilityLabel: String,
         primaryOffset: Int,
+        onClick: @escaping () -> Void,
         onNavigate: @escaping (Int) -> Void
     ) {
         self.init(frame: .zero)
         self.primaryOffset = primaryOffset
+        self.onClick = onClick
         self.onNavigate = onNavigate
         bezelStyle = .texturedRounded
         imagePosition = .imageOnly
@@ -63,7 +68,7 @@ final class HistoryButtonView: NSButton {
         highlight(false)
 
         if clickedInside {
-            onNavigate?(primaryOffset)
+            onClick?()
         } else if !mouseUp {
             showMenu()
         }
@@ -105,7 +110,8 @@ final class HistoryButtonView: NSButton {
         }
     }
 
-    @objc private func menuItemClicked(_ sender: NSMenuItem) {
+    /// 履歴メニューの選択。テストから呼べるよう internal にしてある。
+    @objc func menuItemClicked(_ sender: NSMenuItem) {
         onNavigate?(sender.tag)
     }
 }

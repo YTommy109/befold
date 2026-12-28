@@ -28,8 +28,36 @@ protocol ViewerToolbarHost: AnyObject {
     func navigateHistory(by offset: Int)
     /// 行番号ボタン・メニュー表現から呼ばれる行番号表示トグル。
     func toggleLineNumbers(_ sender: Any?)
+    /// 押したボタンのショートカット表示。
+    var shortcutHint: ShortcutHintModel { get }
     /// 現在ファイルがブックマーク済みかどうか。ブックマークボタンのアイコン・色に使う。
     var isBookmarked: Bool { get }
     /// ブックマークボタン・メニュー表現から呼ばれるブックマークトグル。
     func toggleBookmark(_ sender: Any?)
+}
+
+extension ViewerToolbarHost {
+    /// ツールバーのボタンが押されたときのショートカット表示(TASK-970)。
+    ///
+    /// 機能名は操作で入れ替わるので、**操作を実行する前に呼ぶ**。» メニューの項目も同じアクションを
+    /// 使うため、メニューから来たものには出さない。
+    func showShortcutHint(_ command: ButtonCommand, from sender: Any?) {
+        guard !(sender is NSMenuItem), let title = toolbarTitle(of: command) else { return }
+        shortcutHint.buttonClicked(command, title: title)
+    }
+
+    /// ツールバーのボタンの、いまの状態での機能名。ツールバーに無いボタンは nil。
+    /// ツールチップと、押したときの表示の両方がここから引く。
+    func toolbarTitle(of command: ButtonCommand) -> String? {
+        switch command {
+        case .back, .forward: ViewerCommandTitles.history(isBack: command == .back)
+        case .rendered, .source:
+            String(localized: ModeSegments.labelKey(for: command == .source ? .source : .rendered), bundle: .l10n)
+        case .lineNumbers: ViewerCommandTitles.lineNumbers(isShown: store.showLineNumbers)
+        case .diff: ViewerCommandTitles.diff(isShown: effectiveDisplayMode.showsDiff)
+        case .diffLayout: ViewerCommandTitles.diffLayout
+        case .bookmark: ViewerCommandTitles.bookmark(isBookmarked: isBookmarked)
+        case .sidebarTreeLayout, .changedFilesOnly, .findNext, .findPrevious: nil
+        }
+    }
 }

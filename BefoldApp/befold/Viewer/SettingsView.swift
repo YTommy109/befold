@@ -13,27 +13,32 @@ struct SettingsView: View {
     private let onChange: () -> Void
     private let numberPreference: CsvNumberFormatPreference
     private let onNumberChange: () -> Void
+    private let shortcutHintPreference: ShortcutHintPreference
 
     @State private var fontFamily: String?
     @State private var fontSizePoints: Double
     @State private var csvGrouping: Bool
     @State private var csvNegativeStyle: CsvNegativeStyle
+    @State private var showsShortcutHint: Bool
     private let familyNames: [String]
 
     init(
         preference: CodeFontPreference,
         onChange: @escaping () -> Void,
         numberPreference: CsvNumberFormatPreference,
-        onNumberChange: @escaping () -> Void
+        onNumberChange: @escaping () -> Void,
+        shortcutHintPreference: ShortcutHintPreference
     ) {
         self.preference = preference
         self.onChange = onChange
         self.numberPreference = numberPreference
         self.onNumberChange = onNumberChange
+        self.shortcutHintPreference = shortcutHintPreference
         _fontFamily = State(initialValue: preference.fontFamily)
         _fontSizePoints = State(initialValue: preference.fontSizePoints ?? CodeFontPreference.defaultPoints)
         _csvGrouping = State(initialValue: numberPreference.grouping)
         _csvNegativeStyle = State(initialValue: numberPreference.negativeStyle)
+        _showsShortcutHint = State(initialValue: shortcutHintPreference.isEnabled)
         familyNames = MonospaceFontCatalog.systemMonospaceFamilyNames()
     }
 
@@ -76,6 +81,17 @@ struct SettingsView: View {
                     .font(previewFont)
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.vertical, 4)
+            }
+
+            Section(String(localized: "settings.shortcutHint.section", bundle: .l10n)) {
+                // 値はボタンが押されるたびに読まれるので、開いている窓へ配り直さない。
+                Toggle(
+                    String(localized: "settings.shortcutHint.toggle", bundle: .l10n),
+                    isOn: $showsShortcutHint
+                )
+                .onChange(of: showsShortcutHint) { _, newValue in
+                    shortcutHintPreference.isEnabled = newValue
+                }
             }
 
             // 数値表示はコードフォントと別の関心なので Section を分ける。

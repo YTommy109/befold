@@ -29,6 +29,8 @@ struct ViewerWindowDefaultContentTests {
                 headingJumpLevelDefaults: WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels),
                 codeFontPreference: CodeFontPreference(storage: storage),
                 csvNumberFormatPreference: CsvNumberFormatPreference(storage: storage),
+                shortcutHintPreference: ShortcutHintPreference(storage: storage),
+                mainMenu: { nil },
                 zoomStore: ZoomStore(storage: storage),
                 sidebarCollapseDefaults: WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed),
                 bookmarkStore: BookmarkStore(storage: storage),
