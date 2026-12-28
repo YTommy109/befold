@@ -37,10 +37,10 @@ struct PDFFindOverlay: View {
                 .foregroundStyle(.secondary)
                 .frame(minWidth: 52)
                 .lineLimit(1)
-            navButton(symbol: "chevron.up", labelKey: "viewer.pdf.find.previous") {
+            navButton(symbol: "chevron.up", labelKey: "viewer.pdf.find.previous", command: .findPrevious) {
                 model.moveToPrevious()
             }
-            navButton(symbol: "chevron.down", labelKey: "viewer.pdf.find.next") {
+            navButton(symbol: "chevron.down", labelKey: "viewer.pdf.find.next", command: .findNext) {
                 model.moveToNext()
             }
             navButton(symbol: "xmark", labelKey: "viewer.pdf.find.close") {
@@ -116,7 +116,10 @@ struct PDFFindOverlay: View {
     }
 
     private func navButton(
-        symbol: String, labelKey: String.LocalizationValue, action: @escaping () -> Void
+        symbol: String,
+        labelKey: String.LocalizationValue,
+        command: ButtonCommand? = nil,
+        action: @escaping () -> Void
     ) -> some View {
         let label = String(localized: labelKey, bundle: .l10n)
         return Button(action: action) {
@@ -127,6 +130,6 @@ struct PDFFindOverlay: View {
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
-        .help(label)
+        .help(command?.tooltip(label) ?? label)
     }
 }

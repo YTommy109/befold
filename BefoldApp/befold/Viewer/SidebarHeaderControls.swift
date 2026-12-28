@@ -47,16 +47,14 @@ struct SidebarHeaderControls: View {
 
     /// - Parameter helpDetail: ツールチップの 2 行目(あれば)。
     private func button(_ control: SidebarHeaderControl, helpDetail: String? = nil) -> some View {
-        Button {
+        let title = String(localized: String.LocalizationValue(control.helpKey), bundle: .l10n)
+        return Button {
             onSelectControl(control.kind)
         } label: {
             icon(control)
         }
         .buttonStyle(.borderless)
-        .help(
-            String(localized: String.LocalizationValue(control.helpKey), bundle: .l10n)
-                + (helpDetail.map { "\n" + $0 } ?? "")
-        )
+        .help((control.kind.command?.tooltip(title) ?? title) + (helpDetail.map { "\n" + $0 } ?? ""))
     }
 
     private func overflowMenu(_ control: SidebarHeaderControl) -> some View {

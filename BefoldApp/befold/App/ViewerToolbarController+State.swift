@@ -28,7 +28,8 @@ extension ViewerToolbarController {
         } else {
             button.updateState(isEnabled: history.canGoForward, entries: history.forwardEntries())
         }
-        item.toolTip = String(localized: isBack ? "toolbar.back" : "toolbar.forward", bundle: .l10n)
+        let label = String(localized: isBack ? "toolbar.back" : "toolbar.forward", bundle: .l10n)
+        item.toolTip = (isBack ? ButtonCommand.back : .forward).tooltip(label)
     }
 
     /// モード切替セグメントの選択状態・有効/無効を現在のファイル種別に合わせて反映する。
@@ -39,6 +40,9 @@ extension ViewerToolbarController {
         guard let host, let segmentedControl = item.view as? NSSegmentedControl else { return }
         for (index, side) in ModeSegments.all.enumerated() {
             segmentedControl.setEnabled(host.canSelect(side), forSegment: index)
+            let label = String(localized: ModeSegments.labelKey(for: side), bundle: .l10n)
+            let command: ButtonCommand = side.isSourceMode ? .source : .rendered
+            segmentedControl.setToolTip(command.tooltip(label), forSegment: index)
         }
         segmentedControl.selectedSegment = ModeSegments.index(for: host.effectiveDisplayMode)
     }
@@ -51,7 +55,7 @@ extension ViewerToolbarController {
         control.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
         control.setAccessibilityLabel(label)
         ToolbarSegmentControls.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
-        item.toolTip = label
+        item.toolTip = ButtonCommand.diff.tooltip(label)
         item.menuFormRepresentation?.title = label
     }
 
@@ -65,6 +69,7 @@ extension ViewerToolbarController {
             symbol: Self.diffLayoutSymbol,
             isOn: host.isDiffLayoutSideBySide
         )
+        item.toolTip = ButtonCommand.diffLayout.tooltip(item.label)
     }
 
     /// 行番号アイテムの有効/無効・オンオフ表示・ツールチップを現在の表示状態に合わせて反映する。
@@ -78,9 +83,10 @@ extension ViewerToolbarController {
             symbol: "list.number",
             isOn: canToggle && host.store.showLineNumbers
         )
-        item.toolTip = ViewerCommandTitles.lineNumbers(isShown: host.store.showLineNumbers)
-        control.setAccessibilityLabel(item.toolTip)
-        item.menuFormRepresentation?.title = item.toolTip ?? item.label
+        let label = ViewerCommandTitles.lineNumbers(isShown: host.store.showLineNumbers)
+        item.toolTip = ButtonCommand.lineNumbers.tooltip(label)
+        control.setAccessibilityLabel(label)
+        item.menuFormRepresentation?.title = label
     }
 
     /// ブックマークアイテムのアイコン(bookmark/bookmark.fill)・選択表示・ツールチップを
@@ -96,6 +102,6 @@ extension ViewerToolbarController {
             symbol: isBookmarked ? "bookmark.fill" : "bookmark",
             isOn: isBookmarked
         )
-        item.toolTip = label
+        item.toolTip = ButtonCommand.bookmark.tooltip(label)
     }
 }

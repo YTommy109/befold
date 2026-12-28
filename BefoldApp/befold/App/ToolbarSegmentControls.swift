@@ -40,9 +40,9 @@ enum ToolbarSegmentControls {
             action: action
         )
         // シンボルごとの固有幅に引きずられて 2 つのセグメント幅が揃わないよう、幅を明示的に固定する。
-        for (index, label) in labels.enumerated() {
+        // ツールチップは状態の反映（`applyModeToggleState`）で付ける。
+        for index in labels.indices {
             segmentedControl.setWidth(segmentWidth, forSegment: index)
-            segmentedControl.setToolTip(label, forSegment: index)
         }
         return segmentedControl
     }
