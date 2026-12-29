@@ -88,6 +88,10 @@ struct PackageProjectTargetParityTests {
                 .appendingPathComponent(".github/workflows/ci.yml"),
             encoding: .utf8
         )
+        // 途中で終わったテストを失敗にするのは test-watchdog.sh なので、通さない行を作らない。
+        let unguarded = workflow.components(separatedBy: "\n")
+            .filter { $0.contains("--filter '^") && !$0.contains("scripts/test-watchdog.sh ") }
+        #expect(unguarded.isEmpty, "test-watchdog.sh を通さずにテストを回している: \(unguarded)")
         let project = try Self.lines(of: "project.yml")
         for target in testTargets {
             // build-and-test と thread-sanitizer の 2 か所。
