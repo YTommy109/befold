@@ -71,6 +71,8 @@ final class ViewerWindowController: NSWindowController {
     let codeFontPreference: CodeFontPreference
     /// CSV/TSV の数値表示設定。ViewerWindowManager と同じ 1 個を受け取る。
     let csvNumberFormatPreference: CsvNumberFormatPreference
+    /// 押したボタンのショートカット表示。ツールバー・サイドバー・PDF 検索バーが共有する。
+    let shortcutHint: ShortcutHintModel
     /// ブックマークの永続化。使うのはブックマークのトグルと状態参照(`+MenuActions`)だけ。
     let bookmarkStore: BookmarkStore
     /// ウィンドウ生成時のサイドバー初期開閉状態。解決(記憶の引き継ぎ・CLI からの強制表示など)は
@@ -280,6 +282,7 @@ final class ViewerWindowController: NSWindowController {
         headingJump = shared.headingJumpLevelDefaults.binding()
         codeFontPreference = shared.codeFontPreference
         csvNumberFormatPreference = shared.csvNumberFormatPreference
+        shortcutHint = ShortcutHintModel(shared: shared, kind: kind)
         bookmarkStore = shared.bookmarkStore
         self.gitFileIndex = gitFileIndex
         self.initialSidebarCollapsed = initialSidebarCollapsed
@@ -340,7 +343,7 @@ final class ViewerWindowController: NSWindowController {
 
 // MARK: - ViewerToolbarHost
 
-/// ツールバーが要る 12 個の要求は、責務ごとの拡張(`+Capabilities` / `+MenuActions` /
+/// ツールバーの要求は、stored property の `shortcutHint` と、責務ごとの拡張(`+Capabilities` / `+MenuActions` /
 /// `+FileNavigation`)と、協働オブジェクトへ委譲する本体のファサード
 /// (`ViewerDocumentPresenter` 宛の「提示状態の遷移」節と、`ViewerDiffPresenter` 宛の
 /// `isDiffShown` / `isDiffLayoutSideBySide`)がそれぞれ満たしている。

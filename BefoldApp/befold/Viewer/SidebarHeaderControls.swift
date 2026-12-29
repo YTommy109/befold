@@ -4,12 +4,12 @@ import SwiftUI
 /// サイドバーヘッダーの操作行のボタン群。
 ///
 /// 何をどこに出すかは `SidebarHeaderControlsModel` が決める。ここは受け取った記述を
-/// 描いて、押されたら**どのボタンが押されたか(Kind)を発行するだけ**にしてある。
+/// 描いて、押されたら**どのボタンが押されたかを発行するだけ**にしてある。
 /// 押した先で何をするかの対応表は `SidebarHeaderView.selectControl(_:)` が 1 箇所で持つ。
 ///
 /// **ボタンごとにクロージャを持たない(TASK-590)。** トグルごとの optional クロージャを
 /// 並べると、対応の入れ替えや `{}` での埋め忘れがコンパイルを通り、ユニットテストの
-/// 通らない場所(SwiftUI ビューの中)に配線が残る。Kind を 1 本で発行すれば、この型に
+/// 通らない場所(SwiftUI ビューの中)に配線が残る。ボタンの記述を 1 本で発行すれば、この型に
 /// 残る判断は無くなり、対応表はテストで固定できる場所へ移る。
 struct SidebarHeaderControls: View {
     /// 左群と右群のどちらを描くか。
@@ -21,7 +21,7 @@ struct SidebarHeaderControls: View {
     let controls: SidebarHeaderControlsModel
     let placement: Placement
     /// ボタンが押された。`.overflow` は `Menu` が自前で開くので、ここからは発行されない。
-    let onSelectControl: (SidebarHeaderControl.Kind) -> Void
+    let onSelectControl: (SidebarHeaderControl) -> Void
     /// ⋯ の項目が選ばれた。項目は自分が起こす切り替えを持っているので、**ここでも
     /// 対応表を挟まない**(TASK-592)。
     let onSelectOverflowItem: (SidebarDisplayChange) -> Void
@@ -47,9 +47,9 @@ struct SidebarHeaderControls: View {
 
     /// - Parameter helpDetail: ツールチップの 2 行目(あれば)。
     private func button(_ control: SidebarHeaderControl, helpDetail: String? = nil) -> some View {
-        let title = String(localized: String.LocalizationValue(control.helpKey), bundle: .l10n)
+        let title = control.title
         return Button {
-            onSelectControl(control.kind)
+            onSelectControl(control)
         } label: {
             icon(control)
         }
@@ -72,7 +72,7 @@ struct SidebarHeaderControls: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(String(localized: String.LocalizationValue(control.helpKey), bundle: .l10n))
+        .help(control.title)
     }
 
     /// クリックで絞り込みの ON/OFF、▾ で比較基準を選ぶ。

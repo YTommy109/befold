@@ -2519,6 +2519,40 @@
         }
       }
     },
+    "settings.shortcutHint.section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keyboard Shortcuts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キーボードショートカット"
+          }
+        }
+      }
+    },
+    "settings.shortcutHint.toggle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show shortcut when clicking a button"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボタンをクリックしたときにショートカットを表示"
+          }
+        }
+      }
+    },
     "settings.windowTitle": {
       "localizations": {
         "en": {

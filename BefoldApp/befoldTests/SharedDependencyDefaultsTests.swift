@@ -96,6 +96,7 @@ struct SharedDependencyDefaultsTests {
             "headingJumpLevelDefaults: WindowDefault<HeadingJumpLevels>",
             "codeFontPreference: CodeFontPreference",
             "csvNumberFormatPreference: CsvNumberFormatPreference",
+            "shortcutHintPreference: ShortcutHintPreference",
             "zoomStore: ZoomStore",
             "sidebarCollapseDefaults: WindowDefault<Bool>",
             "lineNumberDefaults: WindowDefault<Bool>",

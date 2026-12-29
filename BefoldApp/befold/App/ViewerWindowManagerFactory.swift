@@ -1,3 +1,4 @@
+import AppKit
 import BefoldKit
 import Foundation
 
@@ -18,6 +19,8 @@ enum ViewerWindowManagerFactory {
                 headingJumpLevelDefaults: stores.headingJumpLevelDefaults,
                 codeFontPreference: stores.codeFontPreference,
                 csvNumberFormatPreference: stores.csvNumberFormatPreference,
+                shortcutHintPreference: stores.shortcutHintPreference,
+                mainMenu: { NSApplication.shared.mainMenu },
                 zoomStore: stores.zoomStore,
                 sidebarCollapseDefaults: stores.sidebarCollapseDefaults,
                 bookmarkStore: stores.bookmarkStore,

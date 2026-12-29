@@ -104,6 +104,7 @@ func makeViewerWindowDependencies(
     zoomStore: ZoomStore? = nil,
     bookmarkStore: BookmarkStore? = nil,
     gitIndexWatchHub: GitIndexWatchHub? = nil,
+    mainMenu: @escaping () -> NSMenu? = { nil },
     home: URL = FileManager.default.temporaryDirectory
 ) -> ViewerWindowDependencies {
     ViewerWindowDependencies(
@@ -113,6 +114,8 @@ func makeViewerWindowDependencies(
         headingJumpLevelDefaults: WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels),
         codeFontPreference: CodeFontPreference(storage: storage),
         csvNumberFormatPreference: CsvNumberFormatPreference(storage: storage),
+        shortcutHintPreference: ShortcutHintPreference(storage: storage),
+        mainMenu: mainMenu,
         zoomStore: zoomStore ?? ZoomStore(storage: storage),
         sidebarCollapseDefaults: WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed),
         bookmarkStore: bookmarkStore ?? BookmarkStore(storage: storage),

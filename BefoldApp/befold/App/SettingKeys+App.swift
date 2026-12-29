@@ -54,6 +54,7 @@ extension SettingKeys {
     static let codeFontSizePoints = AppSetting<Double?>.optionalDouble("CodeFontSizePoints")
     static let csvNumberGrouping = AppSetting<Bool>.bool("CsvNumberGrouping", default: true)
     static let csvNegativeStyle = AppSetting<CsvNegativeStyle>.rawRepresentable("CsvNegativeStyle", default: .plain)
+    static let showsClickShortcutHint = AppSetting<Bool>.bool("ShowsClickShortcutHint", default: true)
     /// 書き手はアプリに無い(`defaults write` で切り替える)。
     static let updateChannel = AppSetting<UpdateChannel>.rawRepresentable("UpdateChannel", default: .stable)
 }

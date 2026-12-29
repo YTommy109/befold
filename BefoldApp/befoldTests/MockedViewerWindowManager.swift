@@ -105,7 +105,7 @@ struct MockedViewerWindowManager {
     init(
         files: [URL], directories: [URL] = [], prefix: String = "ViewerWindowManagerTests",
         contents: String = "graph TD;", repositoryRoot: URL? = nil,
-        diffReader: (any GitDiffReading)? = nil
+        diffReader: (any GitDiffReading)? = nil, mainMenu: @escaping () -> NSMenu? = { nil }
     ) {
         let storage = InMemoryKeyValueStorage()
         let fileReader = InMemoryFileReader(
@@ -134,7 +134,7 @@ struct MockedViewerWindowManager {
         let shared = makeViewerWindowDependencies(
             storage: storage, displayDefaults: displayDefaults,
             diffDisplayPreference: diffDisplayPreference,
-            zoomStore: zoomStore, bookmarkStore: bookmarkStore
+            zoomStore: zoomStore, bookmarkStore: bookmarkStore, mainMenu: mainMenu
         )
         manager = ViewerWindowManager(
             sessionStore: sessionStore,

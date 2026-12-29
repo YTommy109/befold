@@ -29,6 +29,11 @@ struct SidebarHeaderControl: Equatable {
     let helpKey: String
     /// 絞り込みが効いていることをアクセント色で示すか。
     let isAccented: Bool
+
+    /// ツールチップとショートカット表示に出す機能名。
+    var title: String {
+        String(localized: String.LocalizationValue(helpKey), bundle: .l10n)
+    }
 }
 
 /// オーバーフローメニュー 1 項目分の記述。

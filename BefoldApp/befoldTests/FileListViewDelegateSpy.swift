@@ -18,6 +18,8 @@ final class FileListViewDelegateSpy: FileListViewDelegate {
     private(set) var expandedEntries: [FileListEntry] = []
     private(set) var collapsedEntries: [FileListEntry] = []
     private(set) var displayChanges: [SidebarDisplayChange] = []
+    /// キーを引くメニューを渡したテストだけが、押したボタンの表示を測れる。
+    var shortcutHint = makeShortcutHint(mainMenu: { nil })
     var comparisonTarget: GitComparisonTarget = .windowDefault
     private(set) var comparisonTargets: [GitComparisonTarget] = []
 

@@ -55,6 +55,8 @@ struct DocumentSurfaceStack: View {
     let pdfActions: PDFSurfaceActions
     /// 差分のレイアウト設定。全ウィンドウ共有（差分を出すかどうかは store の表示モードが持つ）。
     let diffDisplayPreference: DiffDisplayPreference
+    /// PDF の検索バーのボタンを押したときのショートカット表示。
+    let shortcutHint: ShortcutHintModel
 
     /// レンダラへ渡す差分の状態。差分表示モードでなければ本文があっても差分を出さない
     /// (取得側が止まっていても、表示側でも同じ答えになるようにする)。
@@ -220,7 +222,8 @@ struct DocumentSurfaceStack: View {
                         onToggleCaseSensitive: {
                             findOptionsPreference.caseSensitive.toggle()
                             pdfFind.reapplyOptions()
-                        }
+                        },
+                        shortcutHint: shortcutHint
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 } else {

@@ -18,7 +18,8 @@ struct HostedPanelWindowControllerTests {
                 preference: CodeFontPreference(storage: storage),
                 onChange: {},
                 numberPreference: CsvNumberFormatPreference(storage: storage),
-                onNumberChange: {}
+                onNumberChange: {},
+                shortcutHintPreference: ShortcutHintPreference(storage: storage)
             ),
             title: "Settings",
             resizable: false,

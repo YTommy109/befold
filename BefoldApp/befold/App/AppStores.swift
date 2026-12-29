@@ -24,6 +24,7 @@ struct AppStores {
     let headingJumpLevelDefaults: WindowDefault<HeadingJumpLevels>
     let codeFontPreference: CodeFontPreference
     let csvNumberFormatPreference: CsvNumberFormatPreference
+    let shortcutHintPreference: ShortcutHintPreference
     let zoomStore: ZoomStore
     /// サイドバー開閉の保存値(ADR 0002「窓の状態」)。ライブ値は窓ごと(`ViewerSplitViewController`)にあり、
     /// これは起点の窓が無い新規ウィンドウと再起動後の初期値にだけ使う。書くのは利用者の開閉操作だけで、
@@ -50,6 +51,7 @@ struct AppStores {
         headingJumpLevelDefaults = WindowDefault(storage: storage, key: SettingKeys.headingJumpLevels)
         codeFontPreference = CodeFontPreference(storage: storage)
         csvNumberFormatPreference = CsvNumberFormatPreference(storage: storage)
+        shortcutHintPreference = ShortcutHintPreference(storage: storage)
         zoomStore = ZoomStore(storage: storage)
         sidebarCollapseDefaults = WindowDefault(storage: storage, key: SettingKeys.sidebarLastToggledCollapsed)
         lineNumberDefaults = WindowDefault(storage: storage, key: SettingKeys.showLineNumbers)

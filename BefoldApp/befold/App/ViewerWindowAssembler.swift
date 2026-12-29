@@ -162,7 +162,8 @@ enum ViewerWindowAssembler {
                     controller?.documentPresenter.rotate(byDegrees: degrees)
                 }
             ),
-            diffDisplayPreference: controller.diffDisplayPreference
+            diffDisplayPreference: controller.diffDisplayPreference,
+            shortcutHint: controller.shortcutHint
         ))
         let splitViewController = makeSidebarSplit(
             sidebar: FileListView(model: controller.fileListModel, delegate: controller), content: content,

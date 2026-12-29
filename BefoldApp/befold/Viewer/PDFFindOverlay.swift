@@ -28,6 +28,8 @@ struct PDFFindOverlay: View {
     let caseSensitive: Bool
     /// 大文字小文字の区別を切り替える。設定の保存は窓の外が持つ。
     let onToggleCaseSensitive: () -> Void
+    /// 前へ / 次へを押したときのショートカット表示。
+    let shortcutHint: ShortcutHintModel
 
     var body: some View {
         HStack(spacing: 4) {
@@ -38,10 +40,10 @@ struct PDFFindOverlay: View {
                 .frame(minWidth: 52)
                 .lineLimit(1)
             navButton(symbol: "chevron.up", labelKey: "viewer.pdf.find.previous", command: .findPrevious) {
-                model.moveToPrevious()
+                stepClicked(forward: false)
             }
             navButton(symbol: "chevron.down", labelKey: "viewer.pdf.find.next", command: .findNext) {
-                model.moveToNext()
+                stepClicked(forward: true)
             }
             navButton(symbol: "xmark", labelKey: "viewer.pdf.find.close") {
                 model.close()
@@ -64,6 +66,14 @@ struct PDFFindOverlay: View {
         // **入力欄に居るあいだの Esc は入力欄が受ける**（`onExitCommand` は first
         // responder が SwiftUI 側に無いと呼ばれない）ので、両方を繋いである。
         .onExitCommand { model.close() }
+    }
+
+    /// 前へ / 次へのボタンが押された。Enter と ⌘G は `model` を直接動かすので、ここを通らない。
+    /// テストから呼べるよう internal。
+    func stepClicked(forward: Bool) {
+        let title = String(localized: forward ? "viewer.pdf.find.next" : "viewer.pdf.find.previous", bundle: .l10n)
+        shortcutHint.buttonClicked(forward ? .findNext : .findPrevious, title: title)
+        if forward { model.moveToNext() } else { model.moveToPrevious() }
     }
 
     private var inputField: some View {
