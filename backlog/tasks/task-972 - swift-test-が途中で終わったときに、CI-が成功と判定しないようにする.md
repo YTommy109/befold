@@ -4,10 +4,10 @@ title: swift test が途中で終わったときに、CI が成功と判定し�
 status: Done
 assignee: []
 created_date: '2026-12-28T13:12:59Z'
-updated_date: '2026-12-29T09:07:30Z'
+updated_date: '2026-12-29T10:52:36Z'
 field_updated_at:
   status: '2026-12-29T09:07:30.636Z'
-  content: '2026-12-29T09:07:30.636Z'
+  content: '2026-12-29T10:52:36.578Z'
 labels: []
 dependencies: []
 references:
@@ -108,7 +108,7 @@ test-watchdog.sh は swift test 以外のコマンドも受け取るため（sel
 - shellcheck は SC2064 の 1 件だけで、main と同じ。swiftlint は main との差分なし。xcodebuild は成功
 - docs/dev への反映は不要(このスクリプトの説明は docs/dev に無い)。CLAUDE.md とも食い違わない
 - 完了の行の形は、main で成功した thread-sanitizer の 4 回(run 52481867632 / 52159129658 / 51995498350 / 51945806985)、4 ターゲットの計 16 行が判定の正規表現に一致することを、レビュー係がログで確認した
-- 未確認: 新しいスクリプトを通した GitHub Actions 上での実行(ThreadSanitizer 付きを含む)
+- 新しいスクリプトを通した GitHub Actions 上での実行: main の CI(run 52491924833、ce363018)で、thread-sanitizer を含む 3 ジョブとも 4 ターゲットが完了し、成功と判定された
 <!-- SECTION:NOTES:END -->
 
 ## Final Summary

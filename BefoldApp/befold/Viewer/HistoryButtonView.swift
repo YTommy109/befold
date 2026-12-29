@@ -1,7 +1,8 @@
 import AppKit
 
 /// 戻る/進むのツールバーボタン。クリックで primary 移動(戻る/進む 1 段)、
-/// 長押し・右クリック・Cmd/Ctrl+クリックで履歴メニューをポップアップする。
+/// 長押し・右クリック・Cmd+クリックで履歴メニューをポップアップする。
+/// ツールバーの中では、Ctrl+クリックではツールバー自身のメニューが出る(実機で確認)。
 final class HistoryButtonView: NSButton {
     /// 履歴の向き(-1=戻る / +1=進む)。メニュー項目のオフセットの符号に使う。
     private var primaryOffset = -1
@@ -31,6 +32,14 @@ final class HistoryButtonView: NSButton {
             accessibilityDescription: accessibilityLabel
         )
         isEnabled = false
+        // VoiceOver やキーボードで押したときは mouseDown を通らず、AppKit がこの action を送る。
+        target = self
+        action = #selector(primaryClicked(_:))
+    }
+
+    /// クリックもマウス以外の押し方も、ここだけを通る。
+    @objc private func primaryClicked(_ sender: Any?) {
+        onClick?()
     }
 
     /// 履歴状態の変化をボタンへ反映する。
@@ -68,7 +77,7 @@ final class HistoryButtonView: NSButton {
         highlight(false)
 
         if clickedInside {
-            onClick?()
+            sendAction(action, to: target)
         } else if !mouseUp {
             showMenu()
         }

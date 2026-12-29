@@ -111,7 +111,7 @@ struct ShortcutHintMenuTests {
         )
         button.updateState(isEnabled: true, entries: [])
 
-        try fixture.click(button)
+        try fixture.press(button, by: .click)
         #expect(clicks == 1)
         #expect(offsets.isEmpty)
 

@@ -61,9 +61,14 @@ final class FindCountingRenderer: DocumentRendering {
 private final class MouseUpWindow: NSWindow {
     static let clickPoint = NSPoint(x: 30, y: 25)
 
-    func mouseEvent(_ type: NSEvent.EventType) -> NSEvent? {
+    /// ボタンを離す位置。nil なら離さない(追跡ループの期限切れ = 長押し)。
+    var releasePoint: NSPoint? = clickPoint
+
+    func mouseEvent(
+        _ type: NSEvent.EventType, at point: NSPoint = clickPoint, modifiers: NSEvent.ModifierFlags = []
+    ) -> NSEvent? {
         NSEvent.mouseEvent(
-            with: type, location: Self.clickPoint, modifierFlags: [], timestamp: 0,
+            with: type, location: point, modifierFlags: modifiers, timestamp: 0,
             windowNumber: windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0
         )
     }
@@ -71,8 +76,17 @@ private final class MouseUpWindow: NSWindow {
     override func nextEvent(
         matching _: NSEvent.EventTypeMask, until _: Date?, inMode _: RunLoop.Mode, dequeue _: Bool
     ) -> NSEvent? {
-        mouseEvent(.leftMouseUp)
+        releasePoint.flatMap { mouseEvent(.leftMouseUp, at: $0) }
     }
+}
+
+/// 履歴ボタンの押し方。
+enum HistoryButtonPress: CaseIterable {
+    case click, performClick, accessibilityPress
+    case longPress, rightClick, commandClick, controlClick, releaseOutside
+
+    /// 1 段移動する押し方。残りは履歴メニューを開くか、何もしない。
+    static let primary: [Self] = [.click, .performClick, .accessibilityPress]
 }
 
 /// ショートカット表示の配線を測るテストが共有する窓と、ボタンの押し方。
@@ -109,7 +123,8 @@ struct ShortcutHintFixture {
         try #require(controller.window?.toolbar?.items.first { $0.itemIdentifier == identifier })
     }
 
-    func click(_ button: HistoryButtonView) throws {
+    /// 履歴メニューを開く押し方は、`entries` が空のボタンにだけ使う(空でないとメニューが開いて止まる)。
+    func press(_ button: HistoryButtonView, by press: HistoryButtonPress) throws {
         let window = MouseUpWindow(
             contentRect: NSRect(x: 0, y: 0, width: 100, height: 60), styleMask: [], backing: .buffered, defer: false
         )
@@ -118,11 +133,25 @@ struct ShortcutHintFixture {
         button.frame = NSRect(x: 10, y: 10, width: 40, height: 30)
         window.contentView?.addSubview(button)
         // 窓に載っていないとクリックが完結せず、長押し扱いで履歴メニューが開いて止まる。
-        try #require(button.window === window && button.isEnabled)
-        try button.mouseDown(with: #require(window.mouseEvent(.leftMouseDown)))
+        try #require(button.window === window)
+        switch press {
+        case .performClick: button.performClick(nil)
+        // 戻り値は見ない。アクションが届いても false を返す(実測)。
+        case .accessibilityPress: _ = button.accessibilityPerformPress()
+        case .rightClick: try button.rightMouseDown(with: #require(window.mouseEvent(.rightMouseDown)))
+        case .click, .longPress, .commandClick, .controlClick, .releaseOutside:
+            if press == .longPress { window.releasePoint = nil }
+            if press == .releaseOutside { window.releasePoint = NSPoint(x: 90, y: 55) }
+            let modifiers: NSEvent.ModifierFlags = switch press {
+            case .commandClick: .command
+            case .controlClick: .control
+            default: []
+            }
+            try button.mouseDown(with: #require(window.mouseEvent(.leftMouseDown, modifiers: modifiers)))
+        }
     }
 
-    /// ツールバーに載っていない、同じ配線の履歴ボタン。`click` は自前の窓へ載せるので、
+    /// ツールバーに載っていない、同じ配線の履歴ボタン。`press` は自前の窓へ載せるので、
     /// ツールバーが持っているビューを抜き取らずに済むよう、新しく作ったものを渡す。
     func detachedButton(
         _ identifier: NSToolbarItem.Identifier, in controller: ViewerWindowController

@@ -22,15 +22,7 @@ struct ShortcutHintRoutingTests {
 
             switch item.view {
             case is HistoryButtonView:
-                // ツールチップの元は NSApp.mainMenu なので、ここでは同じメニューから組み直して比べる。
-                let isBack = spec.identifier == ViewerToolbarController.backItemIdentifier
-                let before = controller.fileURL
-                try fixture.click(fixture.detachedButton(spec.identifier, in: controller))
-                #expect(
-                    controller.shortcutHint.text == expected(isBack ? .back : .forward, in: item),
-                    "\(spec.identifier)"
-                )
-                #expect(controller.fileURL != before, "\(spec.identifier) で移動していない")
+                try expectHistoryButtonMovesOneStep(item, in: controller, by: .click)
             case let control as NSSegmentedControl
                 where spec.identifier == ViewerToolbarController.modeToggleItemIdentifier:
                 for (index, command) in [ButtonCommand.rendered, .source].enumerated() {
@@ -48,6 +40,34 @@ struct ShortcutHintRoutingTests {
                 Issue.record("押し方の分からないボタン: \(spec.identifier)")
             }
         }
+    }
+
+    @Test("戻る / 進むは、マウス以外で押しても 1 段移動して同じ文言が出る", arguments: [
+        true, false,
+    ], [HistoryButtonPress.performClick, .accessibilityPress])
+    func historyButtonsWorkWithoutMouse(isBack: Bool, press: HistoryButtonPress) async throws {
+        let identifier = isBack
+            ? ViewerToolbarController.backItemIdentifier : ViewerToolbarController.forwardItemIdentifier
+        let controller = await fixture.makeController()
+        defer { controller.close() }
+        try expectHistoryButtonMovesOneStep(fixture.toolbarItem(identifier, in: controller), in: controller, by: press)
+    }
+
+    /// 履歴の端から押して、真ん中の文書に着くことを見る。真ん中から押すと、二重に移動しても
+    /// 端で止まって 1 段と同じ結果になる。
+    private func expectHistoryButtonMovesOneStep(
+        _ item: NSToolbarItem, in controller: ViewerWindowController, by press: HistoryButtonPress
+    ) throws {
+        let isBack = item.itemIdentifier == ViewerToolbarController.backItemIdentifier
+        let middle = controller.fileURL
+        controller.navigateHistory(by: isBack ? 1 : -1)
+        try #require(controller.fileURL != middle)
+
+        try fixture.press(fixture.detachedButton(item.itemIdentifier, in: controller), by: press)
+
+        #expect(controller.fileURL == middle, "\(item.itemIdentifier) で 1 段だけ移動していない")
+        // ツールチップの元は NSApp.mainMenu なので、ここでは同じメニューから組み直して比べる。
+        #expect(controller.shortcutHint.text == expected(isBack ? .back : .forward, in: item))
     }
 
     private static let toggleCommands: [NSToolbarItem.Identifier: ButtonCommand] = [
