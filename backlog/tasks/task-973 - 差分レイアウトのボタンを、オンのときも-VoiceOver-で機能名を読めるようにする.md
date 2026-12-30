@@ -4,11 +4,14 @@ title: 差分レイアウトのボタンを、オンのときも VoiceOver で�
 status: To Do
 assignee: []
 created_date: '2026-12-29T11:53:39Z'
+updated_date: '2026-12-30T10:16:00Z'
+field_updated_at:
+  content: '2026-12-30T10:16:00.507Z'
 labels: []
 dependencies: []
 references:
   - TASK-971
-priority: medium
+priority: low
 type: bug
 ordinal: 920000
 workflow_history:
@@ -31,8 +34,15 @@ workflow_history:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 実際のアプリで、差分レイアウト・行番号・差分・ブックマークのボタンをオンとオフにしたとき、VoiceOver が読む名前を確かめ、Notes に記録している
-- [ ] #2 差分レイアウトのボタンは、オンでもオフでも機能名が読まれる
-- [ ] #3 ほかの 3 つのボタンも、オンのときにシンボル名が機能名の代わりに読まれない
-- [ ] #4 読み上げ名の設定を外すと落ちるテストがある
+- [ ] #1 差分レイアウトのボタンに、行番号・差分・ブックマークと同じ形で読み上げ名を付け、オンでもオフでも機能名になっている
+- [ ] #2 読み上げ名の設定を外すと落ちるテストがある
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-30 利用者の決定: 範囲を縮め、優先度を Low に下げた。単独では着手せず、ツールバーを次に触るときに一緒に直す。
+- 外したもの: 実際のアプリで 4 つのボタンを VoiceOver で確かめることと、ほかの 3 つのボタンの中の区画がシンボル名になる件
+- 理由: 現時点の利用者はほぼ作者だけで、作者は VoiceOver を使っていない。手間の大半が実機での確認にある
+- VoiceOver の利用者から要望が届いたら、外した範囲も見直す
+<!-- SECTION:NOTES:END -->
