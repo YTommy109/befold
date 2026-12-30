@@ -31,7 +31,7 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// ディレクトリのイベントを通知するかの判断。`resolvedPath` と同じく監視キュー上で触る。
     private var folderEventFilter: FolderEventFilter
     private var fileSource: DispatchSourceFileSystemObject?
-    private var dirSource: DispatchSourceFileSystemObject?
+    private let folderMonitor: FolderMonitor
     private let debouncer: Debouncer
     /// 通知先。監視キュー上で呼ばれる。MainActor へ渡すのは通常の init が包む。
     private let onChange: @Sendable () -> Void
@@ -81,10 +81,11 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
         folderEventFilter = FolderEventFilter(target: path, notifiesOnEveryEvent: notifiesOnEveryFolderEvent)
         self.renameSettleDelay = renameSettleDelay
         queue = DispatchQueue(label: "com.degino.befold.filewatcher", qos: .utility)
+        folderMonitor = FolderMonitor(queue: queue)
         debouncer = Debouncer(delay: debounceDelay, queue: queue)
         self.onChange = onChange
         self.onRename = onRename
-        // fileSource / dirSource はイベントハンドラ（監視キュー上）でも
+        // fileSource / folderMonitor はイベントハンドラ（監視キュー上）でも
         // 解放・再割り当てされるため、初期化時の書き込みも同じ監視キューへ
         // 直列化して競合を防ぐ。
         //
@@ -139,39 +140,12 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
         scheduleNotify()
     }
 
-    // MARK: - Monitor Helpers
-
-    /// DispatchSource 生成の定型処理を共通化する。
-    /// open(path) → fd 検査 → makeFileSystemObjectSource → handler/cancel 設定 → resume。
-    private func makeMonitor(
-        path: String,
-        mask: DispatchSource.FileSystemEvent,
-        handler: @escaping (DispatchSourceFileSystemObject) -> Void
-    ) -> DispatchSourceFileSystemObject? {
-        let fd = open(path, O_EVTONLY)
-        guard fd >= 0 else { return nil }
-        let source = DispatchSource.makeFileSystemObjectSource(
-            fileDescriptor: fd,
-            eventMask: mask,
-            queue: queue
-        )
-        source.setEventHandler { handler(source) }
-        source.setCancelHandler { close(fd) }
-        source.resume()
-        return source
-    }
+    // MARK: - File Monitoring
 
     private func stopFileMonitor() {
         fileSource?.cancel()
         fileSource = nil
     }
-
-    private func stopDirectoryMonitor() {
-        dirSource?.cancel()
-        dirSource = nil
-    }
-
-    // MARK: - File Monitoring
 
     /// ファイルの書き込み・削除・リネームを監視する。
     /// 削除時は同じパスを開き直す。無ければ、ディレクトリ監視側で再作成を検知する。
@@ -179,25 +153,29 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     private func startFileMonitor() {
         stopFileMonitor()
 
-        fileSource = makeMonitor(
-            path: resolvedPath.path,
-            mask: [.write, .delete, .rename, .attrib],
-            handler: { [weak self] source in
-                guard let self else { return }
-                let flags = source.data
-                if flags.contains(.rename) {
-                    scheduleRenameResolution(fd: source.handle)
-                    return
-                }
-                if flags.contains(.delete) {
-                    // rename での置き換えでは、ここに来た時点で新しいファイルが同じパスにある。
-                    // ディレクトリのイベントが先に処理されていると、ここで張り直さない限り
-                    // 新しいファイルは監視されず、以後の上書きが届かない。
-                    startFileMonitor()
-                }
-                scheduleNotify()
-            }
+        let fd = open(resolvedPath.path, O_EVTONLY)
+        guard fd >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: fd,
+            eventMask: [.write, .delete, .rename, .attrib],
+            queue: queue
         )
+        source.setEventHandler { [weak self] in
+            guard let self else { return }
+            let flags = source.data
+            if flags.contains(.rename) {
+                scheduleRenameResolution(fd: source.handle)
+                return
+            }
+            if flags.contains(.delete) {
+                // 同じパスに新しいファイルが既にあれば、そちらへ移る。
+                startFileMonitor()
+            }
+            scheduleNotify()
+        }
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        fileSource = source
     }
 
     /// ファイル本体の .rename イベントを受けて、追従判定を settle 待ち後に予約する。
@@ -250,8 +228,6 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
         resolvedPath = newPath
         folderEventFilter.retarget(to: newPath)
 
-        stopFileMonitor()
-        stopDirectoryMonitor()
         startMonitors()
 
         onRename?(newPath)
@@ -278,25 +254,30 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
 
     /// 親ディレクトリの変更を監視し、ファイルが再作成された場合にファイル監視を再開する。
     private func startDirectoryMonitor() {
-        stopDirectoryMonitor()
-
-        let dirPath = resolvedPath.deletingLastPathComponent().path
-        dirSource = makeMonitor(
-            path: dirPath,
-            mask: [.write],
-            handler: { [weak self] _ in self?.handleDirectoryEvent() }
-        )
+        folderMonitor.start(folder: resolvedPath.deletingLastPathComponent()) { [weak self] in
+            self?.handleDirectoryEvent()
+        }
     }
 
-    /// 途切れているファイルの監視を始め直し、監視対象に関わる変化だけを通知する。
+    /// 今あるファイルを監視できていなければ始め直し、監視対象に関わる変化だけを通知する。
     private func handleDirectoryEvent() {
-        let wasMonitoringFile = fileSource != nil
-        if !wasMonitoringFile {
-            startFileMonitor()
-        }
-        let resumedFileMonitor = !wasMonitoringFile && fileSource != nil
+        let resumedFileMonitor = resumeFileMonitorIfReplaced()
         guard folderEventFilter.shouldNotify(resumedFileMonitor: resumedFileMonitor) else { return }
         scheduleNotify()
+    }
+
+    /// 監視対象のパスにあるファイルが監視中のものと違えば、監視を始め直す。
+    ///
+    /// 親ディレクトリごと退避されると、退避先のファイルの監視が生きたまま残る。監視の有無だけを
+    /// 見ていると、作り直されたファイルへ移れない。
+    ///
+    /// パスにファイルが無ければ、今の監視を残す。手放すと、判定待ちの rename の移動先を失う。
+    /// - Returns: 始め直せたら true。
+    private func resumeFileMonitorIfReplaced() -> Bool {
+        guard let current = FileIdentity(path: resolvedPath.path) else { return false }
+        if let fileSource, FileIdentity(fd: fileSource.handle) == current { return false }
+        startFileMonitor()
+        return fileSource != nil
     }
 
     // MARK: - Notification
@@ -309,18 +290,18 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
 
     /// 全監視を停止しリソースを解放する。
     func stop() {
-        // fileSource / dirSource へのアクセスをイベントハンドラと同じ監視キューに
+        // fileSource / folderMonitor へのアクセスをイベントハンドラと同じ監視キューに
         // 直列化する。stop() は MainActor（windowWillClose など）からのみ呼ばれ、
         // 監視キュー上からは呼ばれないため queue.sync でデッドロックしない。
         // deinit は監視キュー上で走りうるので stop() を呼ばない（deinit の doc を参照）。
         queue.sync {
             stopFileMonitor()
-            stopDirectoryMonitor()
+            folderMonitor.stop()
             debouncer.cancel()
         }
     }
 
-    /// `stop()` を呼ばず、監視キューへ直列化せずに片付ける。
+    /// `stop()` を呼ばずに片付ける。`folderMonitor` だけは、監視キューへ非同期に渡して止める。
     ///
     /// **deinit は監視キュー上で走りうる。** init の `queue.async { self... }` は self を
     /// 強参照で持つため、その実行前・実行中に持ち主が手放すと、最後の解放はブロックの
@@ -328,11 +309,12 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// 強参照も同じ。そこで `queue.sync` すると libdispatch が「自分が持つキューへの
     /// dispatch_sync」として trap し、テストプロセスごと落ちていた(TASK-663)。
     ///
-    /// 直列化が要らないのは、deinit に入った時点で self を持つ者が他に居ないから。
-    /// ハンドラは weak で self を取り直すため、以後は何もせずに戻る。
+    /// 自分の状態に直列化が要らないのは、deinit に入った時点で self を持つ者が他に居ないから。
+    /// ハンドラは weak で self を取り直すため、以後は何もせずに戻る。`folderMonitor` は自分の
+    /// ハンドラにも持たれ、監視キュー上で付け直しの途中かもしれないので、同じキューで止める。
     deinit {
         stopFileMonitor()
-        stopDirectoryMonitor()
+        queue.async { [folderMonitor] in folderMonitor.stop() }
         debouncer.cancel()
     }
 }
