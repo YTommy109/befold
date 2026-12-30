@@ -159,7 +159,7 @@ struct ViewerWindowControllerToolbarTests {
 
     /// ⌘\\ やメニューからレイアウトを変えたときも、実アイテムのオン・オフが追従する。
     /// view ベースのアイテムは validate を通らないため、再同期でしか更新されない(ADR 0002)。
-    @Test("差分レイアウトの変更がレイアウトボタンの選択表示へ反映される")
+    @Test("差分レイアウトの変更がレイアウトボタンの選択表示へ反映され、読み上げ名は機能名のまま")
     func diffLayoutChangeUpdatesLayoutButton() async throws {
         let file = URL(fileURLWithPath: "/mock/a.swift")
         let preference = DiffDisplayPreference(storage: InMemoryKeyValueStorage())
@@ -173,10 +173,12 @@ struct ViewerWindowControllerToolbarTests {
         preference.layout = .inline
         controller.toolbarController?.refreshToolbarState()
         #expect(!button.isSelected(forSegment: 0))
+        #expect(button.accessibilityLabel() == ViewerCommandTitles.diffLayout)
 
         preference.layout = .sideBySide
         controller.toolbarController?.refreshToolbarState()
         #expect(button.isSelected(forSegment: 0))
+        #expect(button.accessibilityLabel() == ViewerCommandTitles.diffLayout)
     }
 
     /// 差分のオン・オフは行番号ボタンと同じくボタンの選択表示とツールチップで示す。

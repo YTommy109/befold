@@ -52,8 +52,7 @@ extension ViewerToolbarController {
         else { return }
         let isShown = host.effectiveDisplayMode.showsDiff
         control.isEnabled = host.effectiveDisplayMode.togglingDiff(canSelect: host.canSelect) != nil
-        control.setAccessibilityLabel(label)
-        ToolbarSegmentControls.setToggleSegment(control, symbol: Self.diffSymbol, isOn: isShown)
+        ToolbarSegmentControls.setToggleSegment(control, symbol: Self.diffSymbol, label: label, isOn: isShown)
         item.toolTip = ButtonCommand.diff.tooltip(label)
         item.menuFormRepresentation?.title = label
     }
@@ -61,14 +60,16 @@ extension ViewerToolbarController {
     /// 差分レイアウトボタン。左右分割のときにオン(選択)にする。
     /// 設定はアプリ全体共有なので、⌘\\ やメニューからの変更は全窓の再同期で届く。
     func applyDiffLayoutState(to item: NSToolbarItem) {
-        guard let host, let control = item.view as? NSSegmentedControl else { return }
+        guard let host, let label = host.toolbarTitle(of: .diffLayout), let control = item.view as? NSSegmentedControl
+        else { return }
         control.isEnabled = host.capabilities.canToggleDiffLayout
         ToolbarSegmentControls.setToggleSegment(
             control,
             symbol: Self.diffLayoutSymbol,
+            label: label,
             isOn: host.isDiffLayoutSideBySide
         )
-        item.toolTip = host.toolbarTitle(of: .diffLayout).map { ButtonCommand.diffLayout.tooltip($0) }
+        item.toolTip = ButtonCommand.diffLayout.tooltip(label)
     }
 
     /// 行番号アイテムの有効/無効・オンオフ表示・ツールチップを現在の表示状態に合わせて反映する。
@@ -81,10 +82,10 @@ extension ViewerToolbarController {
         ToolbarSegmentControls.setToggleSegment(
             control,
             symbol: "list.number",
+            label: label,
             isOn: canToggle && host.store.showLineNumbers
         )
         item.toolTip = ButtonCommand.lineNumbers.tooltip(label)
-        control.setAccessibilityLabel(label)
         item.menuFormRepresentation?.title = label
     }
 
@@ -95,10 +96,10 @@ extension ViewerToolbarController {
         else { return }
         control.isEnabled = host.capabilities.canBookmark
         let isBookmarked = host.isBookmarked
-        control.setAccessibilityLabel(label)
         ToolbarSegmentControls.setToggleSegment(
             control,
             symbol: isBookmarked ? "bookmark.fill" : "bookmark",
+            label: label,
             isOn: isBookmarked
         )
         item.toolTip = ButtonCommand.bookmark.tooltip(label)
