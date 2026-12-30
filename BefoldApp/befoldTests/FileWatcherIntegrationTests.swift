@@ -33,6 +33,7 @@ struct FileWatcherIntegrationTests {
             path: file,
             debounceDelay: testDebounceDelay,
             renameSettleDelay: testRenameSettleDelay,
+            notifiesOnEveryFolderEvent: false,
             onChangeOnWatcherQueue: onChange,
             onRenameOnWatcherQueue: onRename
         )
@@ -185,6 +186,7 @@ struct FileWatcherIntegrationTests {
             path: file,
             debounceDelay: testDebounceDelay,
             renameSettleDelay: testRenameSettleDelay,
+            notifiesOnEveryFolderEvent: false,
             onChangeOnWatcherQueue: {
                 count.update { $0 += 1 }
             },

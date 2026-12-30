@@ -303,6 +303,40 @@ struct ViewerStoreFileGoneTests {
         store.close()
     }
 
+    /// 見るのは、不在の通知が猶予より短い間隔で届き続ける場合だけ。
+    @Test("不在の通知が続く間は猶予を数え直し、止むと確定する")
+    func repeatedMissingNotificationsRestartGracePeriod() async {
+        let clock = TestClock()
+        let file = URL(fileURLWithPath: "/files/test.mmd")
+        let reader = InMemoryFileReader()
+        reader.setFile("graph TD; A-->B", at: file)
+        let onChangeBox = LockedBox<(@MainActor @Sendable () -> Void)?>(nil)
+        let store = makeSource(
+            reader: reader, onChangeBox: onChangeBox, clock: clock,
+            watcherDebounceDelay: FileWatcher.defaultDebounceDelay
+        )
+        nonisolated(unsafe) var firedCount = 0
+        store.onFileGone = { firedCount += 1 }
+        await openAndLoad(store, file)
+
+        reader.setFile(nil, at: file)
+        for _ in 0 ..< 3 {
+            onChangeBox.get()?()
+            await awaitLoad(store)
+            await clock.waitForPendingSleepers(atLeast: 1)
+            // 合計では猶予の 1 秒を超えるが、通知のたびに数え直すので確定しない。
+            clock.advance(by: .milliseconds(600))
+            await yieldMainActor()
+            #expect(firedCount == 0)
+        }
+
+        clock.advance(by: .milliseconds(400))
+        await waitUntilYielding { firedCount == 1 }
+        #expect(firedCount == 1)
+
+        store.close()
+    }
+
     @Test
     func fileGoneDetectionSurvivesRecreateAndRedelete() async {
         let clock = TestClock()

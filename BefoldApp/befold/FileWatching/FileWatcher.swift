@@ -7,6 +7,7 @@ protocol FileWatching: Sendable {
 /// ファイル変更を DispatchSource で監視し、変更時にコールバックを呼ぶ。
 /// ファイル削除後の再作成（アトミック保存）にも対応するため、
 /// ファイル本体とディレクトリの両方を監視する。
+/// 同じディレクトリの別のファイルの変化は、原則として通知しない(`FolderEventFilter`)。
 /// ファイルの rename / move を検知した場合は監視対象を新パスへ切り替え、
 /// onRename で通知する。
 final class FileWatcher: FileWatching, @unchecked Sendable {
@@ -27,6 +28,8 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// 現在の監視対象パス。rename 追従で書き換わるため var。
     /// 読み書きは常にイベントハンドラと同じ監視キュー上で直列化する。
     private var resolvedPath: URL
+    /// ディレクトリのイベントを通知するかの判断。`resolvedPath` と同じく監視キュー上で触る。
+    private var folderEventFilter: FolderEventFilter
     private var fileSource: DispatchSourceFileSystemObject?
     private var dirSource: DispatchSourceFileSystemObject?
     private let debouncer: Debouncer
@@ -36,10 +39,13 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     private let queue: DispatchQueue
 
     /// 通知を `@MainActor` へ渡す通常の口。
+    /// - Parameter notifiesOnEveryFolderEvent: 監視対象が変わっていなくても、親ディレクトリの
+    ///   変化を毎回通知するか。監視対象の隣のファイルの変化も知りたい場合だけ true にする。
     convenience init(
         path: URL,
         debounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay,
         renameSettleDelay: TimeInterval = FileWatcher.defaultRenameSettleDelay,
+        notifiesOnEveryFolderEvent: Bool = false,
         onChange: @escaping @MainActor @Sendable () -> Void,
         onRename: (@MainActor @Sendable (URL) -> Void)? = nil
     ) {
@@ -51,6 +57,7 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
             path: path,
             debounceDelay: debounceDelay,
             renameSettleDelay: renameSettleDelay,
+            notifiesOnEveryFolderEvent: notifiesOnEveryFolderEvent,
             onChangeOnWatcherQueue: { Task { @MainActor in onChange() } },
             onRenameOnWatcherQueue: renameOnMainActor
         )
@@ -60,14 +67,18 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// 混雑（並列実行で 1 回の配送が 10 秒級になる。`waitForMainActorDelivery` の
     /// doc を参照）に左右されずに完了を待てるようにするためのもの（TASK-662.4）。
     /// 呼び出しは直列だが、コールバックは監視キューを塞がない軽い処理に限ること。
+    /// `notifiesOnEveryFolderEvent` に既定値を置かないのは、通常の口からの渡し忘れを
+    /// コンパイルで落とすため。
     init(
         path: URL,
         debounceDelay: TimeInterval = FileWatcher.defaultDebounceDelay,
         renameSettleDelay: TimeInterval = FileWatcher.defaultRenameSettleDelay,
+        notifiesOnEveryFolderEvent: Bool,
         onChangeOnWatcherQueue onChange: @escaping @Sendable () -> Void,
         onRenameOnWatcherQueue onRename: (@Sendable (URL) -> Void)? = nil
     ) {
         resolvedPath = path.resolvingSymlinksInPath()
+        folderEventFilter = FolderEventFilter(target: path, notifiesOnEveryEvent: notifiesOnEveryFolderEvent)
         self.renameSettleDelay = renameSettleDelay
         queue = DispatchQueue(label: "com.degino.befold.filewatcher", qos: .utility)
         debouncer = Debouncer(delay: debounceDelay, queue: queue)
@@ -115,7 +126,8 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// までのディスパッチ待ち、(b) `DispatchSource.resume()` から kevent の
     /// カーネル登録が完了するまで。(b) は非同期化以前から存在していた
     /// （`confirmWatcherArmed` の doc コメントを参照）。どちらも `open()` の
-    /// 待ち時間とは桁が違うため、ここでは埋めない。
+    /// 待ち時間とは桁が違うため、ここでは埋めない。この区間の変化は、最初の
+    /// ディレクトリのイベントを必ず通知することで救う（`FolderEventFilter`）。
     ///
     /// `stop()` が先着した場合、この通知はデバウンサー経由で予約されているため
     /// `debouncer.cancel()` が一緒に取り消す。
@@ -162,7 +174,7 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     // MARK: - File Monitoring
 
     /// ファイルの書き込み・削除・リネームを監視する。
-    /// 削除時はソースを解放し、ディレクトリ監視側で再作成を検知する。
+    /// 削除時は同じパスを開き直す。無ければ、ディレクトリ監視側で再作成を検知する。
     /// リネーム時は移動後のパスを判別し、追従または削除扱いに振り分ける。
     private func startFileMonitor() {
         stopFileMonitor()
@@ -178,7 +190,10 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
                     return
                 }
                 if flags.contains(.delete) {
-                    stopFileMonitor()
+                    // rename での置き換えでは、ここに来た時点で新しいファイルが同じパスにある。
+                    // ディレクトリのイベントが先に処理されていると、ここで張り直さない限り
+                    // 新しいファイルは監視されず、以後の上書きが届かない。
+                    startFileMonitor()
                 }
                 scheduleNotify()
             }
@@ -233,6 +248,7 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
     /// 先に監視を張り直してから onRename を確定させる（変更通知はデバウンスされるため後着になる）。
     private func switchToNewPath(_ newPath: URL) {
         resolvedPath = newPath
+        folderEventFilter.retarget(to: newPath)
 
         stopFileMonitor()
         stopDirectoryMonitor()
@@ -268,14 +284,19 @@ final class FileWatcher: FileWatching, @unchecked Sendable {
         dirSource = makeMonitor(
             path: dirPath,
             mask: [.write],
-            handler: { [weak self] _ in
-                guard let self else { return }
-                if fileSource == nil {
-                    startFileMonitor()
-                }
-                scheduleNotify()
-            }
+            handler: { [weak self] _ in self?.handleDirectoryEvent() }
         )
+    }
+
+    /// 途切れているファイルの監視を始め直し、監視対象に関わる変化だけを通知する。
+    private func handleDirectoryEvent() {
+        let wasMonitoringFile = fileSource != nil
+        if !wasMonitoringFile {
+            startFileMonitor()
+        }
+        let resumedFileMonitor = !wasMonitoringFile && fileSource != nil
+        guard folderEventFilter.shouldNotify(resumedFileMonitor: resumedFileMonitor) else { return }
+        scheduleNotify()
     }
 
     // MARK: - Notification
