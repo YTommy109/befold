@@ -25,14 +25,21 @@ struct ViewerStoreIntegrationTests {
     /// 実 FileWatcher を短い debounce で生成する watcherFactory。
     /// debounceDelay は ViewerStore から渡された値(watcherDebounceDelay と同一)を
     /// そのまま使う。
-    private static func fastWatcherFactory() -> DocumentSource.WatcherFactory {
-        { url, debounceDelay, onChange, onRename in
+    ///
+    /// `changeCount` は監視キュー上で数える。監視の登録を、MainActor の混雑に左右されずに
+    /// `confirmWatcherArmed` で確かめるため。MainActor へは通常の init と同じ形で渡す
+    /// (通常の init そのものは `FileWatcherIntegrationTests.detectsAtomicSave` が通す)。
+    /// このスイートはリネームをしないので onRename は渡さずに捨てる(移動は削除として扱われる)。
+    private static func fastWatcherFactory(changeCount: LockedBox<Int>) -> DocumentSource.WatcherFactory {
+        { url, debounceDelay, onChange, _ in
             FileWatcher(
                 path: url,
                 debounceDelay: debounceDelay,
                 renameSettleDelay: debounceDelay,
-                onChange: onChange,
-                onRename: onRename
+                onChangeOnWatcherQueue: {
+                    changeCount.update { $0 += 1 }
+                    Task { @MainActor in onChange() }
+                }
             )
         }
     }
@@ -43,8 +50,9 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
+        let changeCount = LockedBox(0)
         let store = DocumentSource(
-            watcherFactory: Self.fastWatcherFactory(),
+            watcherFactory: Self.fastWatcherFactory(changeCount: changeCount),
             watcherDebounceDelay: testDebounceDelay
         )
         let firedCount = LockedBox(0)
@@ -56,20 +64,14 @@ struct ViewerStoreIntegrationTests {
         #expect(firedCount.get() == 0)
 
         // 削除は一度きり（エッジトリガー）で再実行できず、kevent 登録は resume 後に
-        // 非同期完了するため、登録前に削除するとイベントを取りこぼす。content を書き換えて
-        // 更新が届くのを待ち、file source の登録完了を観測してから削除する。
-        // content 更新は onFileGone に影響しないため静穏化は不要。
-        await waitUntilWithRetryOnMainActor(action: {
-            try? "graph TD; A-->\(Int.random(in: 0 ... 999))"
-                .write(to: file, atomically: false, encoding: .utf8)
-        }, until: {
-            store.contentState.content != "graph TD; A-->B"
-        })
+        // 非同期完了するため、登録前に削除するとイベントを取りこぼす。登録を確かめてから削除する。
+        _ = await confirmWatcherArmed(file: file, callbackCount: changeCount)
 
         try FileManager.default.removeItem(at: file)
 
-        // onFileGone 発火を待つ（ポーリングで CI 遅延に対応）
-        await waitUntil { firedCount.get() == 1 }
+        // 削除から発火までに MainActor の順番を 4 回待つので、壁時計の予算を持たせない
+        // (混雑だけで 60 秒の予算を超えうる)。
+        await waitForMainActorDelivery { firedCount.get() > 0 }
         #expect(firedCount.get() == 1)
 
         store.close()
@@ -81,8 +83,9 @@ struct ViewerStoreIntegrationTests {
         defer { withExtendedLifetime(tmp) {} }
         let file = try tmp.file(named: "test.mmd", contents: "graph TD; A-->B")
 
+        let changeCount = LockedBox(0)
         let store = DocumentSource(
-            watcherFactory: Self.fastWatcherFactory(),
+            watcherFactory: Self.fastWatcherFactory(changeCount: changeCount),
             watcherDebounceDelay: testDebounceDelay
         )
         store.openFile(file, documentID: 1)
@@ -90,13 +93,12 @@ struct ViewerStoreIntegrationTests {
         await store.loadTask?.value
         #expect(store.contentState.content == "graph TD; A-->B")
 
-        // 実ファイルを編集 → デバウンス後に content が更新される。
-        // 監視再開の遅れに強いよう、更新されるまで書き込みを繰り返す。
-        await waitUntilWithRetryOnMainActor(action: {
-            try? "graph TD; X-->Y".write(to: file, atomically: true, encoding: .utf8)
-        }, until: {
-            store.contentState.content == "graph TD; X-->Y"
-        })
+        // 監視の登録を確かめてから 1 回だけ書き、デバウンス後の着地を待つ。
+        // 着地を待つ間に書き込みを繰り返してはならない。書き込みのたびに読み込みの世代が進み、
+        // MainActor の 1 巡が書き込みの間隔より長いと、結果が着地前に捨てられ続ける。
+        _ = await confirmWatcherArmed(file: file, callbackCount: changeCount)
+        try "graph TD; X-->Y".write(to: file, atomically: true, encoding: .utf8)
+        await waitForDeliveryOnMainActor { store.contentState.content == "graph TD; X-->Y" }
         #expect(store.contentState.content == "graph TD; X-->Y")
 
         store.close()

@@ -170,6 +170,36 @@ TSan スローダウン + 8 テスト並列の負荷でディレクトリイベ�
    実 FS + 実 FileWatcher を使うため `@Suite(.serialized)` を付与し、
    短い debounce を `watcherFactory` 経由で注入するよう変更した。
 
+## 追加対策（2026-12-30 / TASK-975）
+
+<!-- derived-from #追加対策2026-07-11 -->
+
+`ViewerStoreIntegrationTests` の `deletingWatchedFileFiresOnFileGone` が、CI の strict ジョブで
+60 秒の予算を使い切って落ちた（run 52515059532 の初回）。
+
+### 実測の結果
+
+手元で MainActor を 1 巡 2 秒まで混雑させ、予算を 5 秒にして測った。
+
+- 監視キューは削除から 51 ミリ秒後に検知した。`onFileGone` は予算が切れた後、削除から 8.4 秒後に呼ばれた。
+  削除から発火までに MainActor の順番を 4 回待つため、1 巡が長いと検知できていても予算を超える
+- ほかの変更が無い専用のフォルダで、監視の登録を待ってから削除した。MainActor か CPU に負荷をかけた条件と、
+  かけない条件で合計 5000 回行い、取りこぼしは 0 回だった
+- 書き込みを 0.5 秒ごとに繰り返しながら着地を待つと、混雑が終わるまで着地しなかった
+  （30 秒間に 57 回読み込み、着地は 1 回）。書き込みのたびに `DocumentSource` の読み込みの世代が進み、
+  前の結果が捨てられるためである
+
+CI のログでは、最後の 60 秒のうちに、テストが 1 件も終わらない区間が 12〜18 秒ずつ 3 回あった。
+これは通知が遅れたという見方に合う。ただし、CI で監視キューが削除を検知していたかは記録が無く、断定できない。
+
+### 直したこと
+
+- 監視の登録は、監視キュー上で通知を数えて `confirmWatcherArmed` で確かめる。
+  「追加対策（2026-07-11）」の 4 にある、content の更新で確かめる方法は使わない
+- 登録を確かめた後の操作（削除・書き込み）は 1 回だけ行う。結果は `waitForMainActorDelivery` か
+  `waitForDeliveryOnMainActor` で待ち、上限は `.timeLimit` に任せる
+- 使う箇所が無くなった `waitUntilWithRetryOnMainActor` を削除した
+
 ## 参考
 
 - 失敗ログ抜粋（初回調査時）: `Test detectsChangeAfterRecreation() recorded an issue`

@@ -15,7 +15,7 @@ private let testRetryInterval: TimeInterval = testDebounceDelay * 4
 /// 検知ロジックのテストは通知を監視キュー上で受け取る(`onChangeOnWatcherQueue`)。
 /// `@MainActor` 経由だと並列実行時の混雑で 1 回の配送が 10 秒級になり(TASK-335)、
 /// 壁時計予算を持つ待機が使えなかったため(TASK-662.4)。MainActor へ渡ることは
-/// `detectsAtomicSave` と `ViewerStoreIntegrationTests` が見る。
+/// `detectsAtomicSave` が見る。
 @Suite
 struct FileWatcherIntegrationTests {
     /// 「TempDir に初期ファイルを作成し、短い debounce/renameSettleDelay で FileWatcher を
