@@ -52,7 +52,11 @@ final class GitIndexWatchHub {
     private let makeWatcher: WatcherFactory
     private var entries: [String: Entry] = [:]
 
-    init(makeWatcher: @escaping WatcherFactory = { url, onChange in FileWatcher(path: url, onChange: onChange) }) {
+    /// 既定のウォッチャは `.git` 直下の変化を毎回知らせる。`git reset --soft` のように index を
+    /// 変えない操作でも比較の基準は動き、窓は通知のたびに差分を取り直しているため。
+    init(makeWatcher: @escaping WatcherFactory = { url, onChange in
+        FileWatcher(path: url, notifiesOnEveryFolderEvent: true, onChange: onChange)
+    }) {
         self.makeWatcher = makeWatcher
     }
 

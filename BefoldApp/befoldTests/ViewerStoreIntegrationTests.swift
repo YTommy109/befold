@@ -36,6 +36,7 @@ struct ViewerStoreIntegrationTests {
                 path: url,
                 debounceDelay: debounceDelay,
                 renameSettleDelay: debounceDelay,
+                notifiesOnEveryFolderEvent: false,
                 onChangeOnWatcherQueue: {
                     changeCount.update { $0 += 1 }
                     Task { @MainActor in onChange() }

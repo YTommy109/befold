@@ -23,7 +23,7 @@ struct FileWatcherReleaseOnWatcherQueueTests {
         // 何度か繰り返して監視キュー上での解放を確実に踏ませる。
         let watchers = (0 ..< 20).map { _ in
             let weak = WeakWatcher()
-            weak.value = FileWatcher(path: file, onChangeOnWatcherQueue: {})
+            weak.value = FileWatcher(path: file, notifiesOnEveryFolderEvent: false, onChangeOnWatcherQueue: {})
             return weak
         }
 

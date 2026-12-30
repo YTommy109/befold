@@ -204,7 +204,7 @@ BefoldApp/
 ├── befold/                     # 本体アプリ（com.degino.befold）
 │   ├── App/                    # ライフサイクル・ウィンドウ管理・メニュー・各種永続化ストア
 │   ├── Viewer/                 # ビューア本体（ViewerWebView・サイドバー・検索・ナビゲーション）
-│   ├── FileWatching/           # FileWatcher, Debouncer, FileFingerprint
+│   ├── FileWatching/           # FileWatcher, FolderEventFilter, Debouncer, FileFingerprint
 │   ├── Updates/                # UpdateChannel（Sparkle の appcast フィード切替）
 │   └── Resources/               # AppIcon.icns, Localizable.xcstrings
 ├── BefoldQuickLook/            # QuickLook 拡張（app-extension、com.degino.befold.quicklook）
@@ -362,7 +362,28 @@ BefoldApp/
   ファイル本体とその親ディレクトリの両方を監視する
 - エディタの atomic save（rename で inode が変わるケース）に追従できるよう、
   削除 → 再作成の検知と rename/move 追従（新パスへ監視を切り替え、`onRename` で通知）を行う
-- シンボリックリンクは実パスに解決してから比較する
+- シンボリックリンクは実パスに解決して監視する。変化の判定だけは解決前のパスで行い、
+  リンク先の張り替えも変化として扱う
+- 親ディレクトリのイベントでは次のどれかに当たるときだけ通知する（`FolderEventFilter`）。すべてのイベントで通知すると、
+  同じフォルダで別のファイルの作成や削除が続く間、デバウンスが置き直され続けて更新が届かない
+  - 監視対象が存在しない
+  - 監視対象の指紋（`FileFingerprint`。inode・サイズ・更新時刻）が、前回のイベントから変わった。
+    監視の開始後と rename 追従後の最初のイベントは、必ず変わったものとして扱う
+    （監視が有効になる前の変化を見落とさないため）
+  - 途切れていたファイル本体の監視を再開できた
+- `GitIndexWatchHub` だけは `.git` 直下のイベントを毎回通知する設定
+  （`notifiesOnEveryFolderEvent`）で使う。`git reset --soft` のように index を変えない操作の後も、
+  差分を取り直すため
+- 監視対象が存在しない間は同じフォルダの変化を毎回通知し、通知が届くたびに削除のグレース期間を
+  数え直す。ファイルを消して作り直すビルドの途中で窓を閉じにくくするためで、変化が続く間は
+  閉じないという保証ではない。次の場合はビルドの途中でも削除の約 1.2 秒後に窓が閉じうる
+  - 削除の通知が届いた後、0.2 秒未満の間隔で変化が続く。デバウンスが置き直され続けて次の通知が
+    届かず、グレース期間を数え直せない
+  - 親フォルダごと消された。監視は消えたフォルダに付いたままなので、同じ場所に作り直しても
+    通知が届かない。グレース期間内に作り直されれば窓は残るが、以後の更新は届かない
+- 表示中のファイルが変わらなければ、同じフォルダの CSS や画像が変わっても再描画しない。
+  ビルドが HTML の後に CSS や画像を書き出すと、古い CSS や画像のまま表示が残ることがある
+  （再読み込みで更新できる）
 - イベント発生から既定 **0.2 秒のデバウンス**（`Debouncer`、`NSLock` で排他制御）後に読み込み・再描画する
 - ファイル消失時はグレース期間後にウィンドウを閉じる。ゴミ箱への移動は削除として扱う
 
