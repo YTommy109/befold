@@ -4,6 +4,11 @@ stable リリースのユーザー影響のある変更を記録する。
 dev リリースの全変更履歴は [GitHub Releases](https://github.com/YTommy109/befold/releases) を参照。
 v1.5.0 より前の履歴は GitHub Releases の各タグページを参照。
 
+## v1.32.2
+
+### 修正
+- ツールバーの差分レイアウトボタンに、VoiceOver 用の読み上げ名が付いていなかった不具合を修正しました。オンでもオフでも機能名が付きます。(#877)
+
 ## v1.32.1
 
 ### 修正
