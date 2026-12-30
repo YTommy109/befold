@@ -50,9 +50,10 @@ enum ToolbarSegmentControls {
     /// オン・オフのセグメントへ状態を反映する。1 区画のセグメントは選択中のアイコンを白で描き、
     /// 地のグレーに埋もれる(macOS 27 で実測。モード切替の選択は黒のまま)。選択中だけ文字色で塗った
     /// 画像に差し替えて、モード切替の選択と見た目を揃える。
-    static func setToggleSegment(_ control: NSSegmentedControl, symbol: String, isOn: Bool) {
+    /// 読み上げ名はコントロールに付ける。選択中の画像は説明が空なので、画像任せだと機能名が読まれない。
+    static func setToggleSegment(_ control: NSSegmentedControl, symbol: String, label: String, isOn: Bool) {
         control.setSelected(isOn, forSegment: 0)
-        let label = control.accessibilityLabel() ?? ""
+        control.setAccessibilityLabel(label)
         control.setImage(isOn ? selectedSymbolImage(symbol) : symbolImage(symbol, label: label), forSegment: 0)
     }
 

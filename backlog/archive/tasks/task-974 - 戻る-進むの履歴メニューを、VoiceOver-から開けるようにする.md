@@ -4,6 +4,9 @@ title: 戻る/進むの履歴メニューを、VoiceOver から開けるよう�
 status: To Do
 assignee: []
 created_date: '2026-12-29T11:53:43Z'
+updated_date: '2026-12-30T10:16:00Z'
+field_updated_at:
+  content: '2026-12-30T10:16:00.751Z'
 labels: []
 dependencies: []
 references:
@@ -37,3 +40,11 @@ workflow_history:
 - [ ] #3 クリック、長押し、右クリック、Cmd+クリックの動きが変わらない
 - [ ] #4 支援技術からメニューを開く経路を外すと落ちるテストがある
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-30 利用者の決定: 見送ってアーカイブする。
+- 理由: 現時点の利用者はほぼ作者だけで、作者は VoiceOver を使っていない。1 段ずつの戻る/進むは TASK-971 で VoiceOver からも押せるようにしてあり、代わりの手段がある
+- 再開の条件: VoiceOver の利用者から要望が届いたとき
+<!-- SECTION:NOTES:END -->
