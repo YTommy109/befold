@@ -198,6 +198,10 @@ public func waitUntilWithRetry(
 /// 見るため、打ち切り後に `action` を回し続けることはない / TASK-340)。
 /// 予算超過を `Issue.record` の 1 行で報告する `waitUntil` 系より診断は粗いので、
 /// **`@MainActor` 配送を待つ箇所にだけ**使うこと。
+///
+/// `DocumentSource` の着地を、書き込みを繰り返す `action` で待ってはならない。書き込みのたびに
+/// 読み込みの世代が進み、混雑中は結果が着地前に捨てられ続ける(実測: 30 秒の混雑で
+/// 57 回読み込み、着地は混雑が終わった後の 1 回だけ)。`confirmWatcherArmed` の後に 1 回だけ書いて待つ。
 public func waitForMainActorDelivery(
     interval: TimeInterval = 0.5,
     action: (@Sendable () -> Void)? = nil,
@@ -223,32 +227,6 @@ public func waitForMainActorDelivery(
 @MainActor
 public func waitForDeliveryOnMainActor(until condition: () -> Bool) async {
     _ = await pollUntil(deadline: nil, condition)
-}
-
-/// `waitUntilWithRetry` の MainActor 版。`@Observable` ストアなど MainActor 隔離の
-/// プロパティを条件・アクションから参照する場合に使う。
-@MainActor
-@discardableResult
-public func waitUntilWithRetryOnMainActor(
-    timeout: TimeInterval = testTimeoutSeconds(fallback: 15),
-    interval: TimeInterval = 0.5,
-    sourceLocation: SourceLocation = #_sourceLocation,
-    action: () -> Void,
-    until condition: () -> Bool
-) async -> Bool {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(timeout))
-    if await pollWithRetry(deadline: deadline, interval: interval, action: action, until: condition) {
-        return true
-    }
-    if condition() { return true }
-    // キャンセルでの離脱は予算超過ではない(報告するとテスト打ち切りの巻き添えで
-    // 無関係な失敗が増える)。呼び出し側は戻り値 false だけを受け取る。
-    if Task.isCancelled { return false }
-    Issue.record(
-        "waitUntilWithRetryOnMainActor が \(timeout) 秒以内に条件を満たさなかった",
-        sourceLocation: sourceLocation
-    )
-    return false
 }
 
 /// メインキューへ先に積まれたブロックが走り終わるまで待つ。同じキューへ後から積んだ
